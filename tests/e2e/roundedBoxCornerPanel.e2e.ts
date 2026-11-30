@@ -44,17 +44,20 @@ it("edits rounded-box corners independently and links them to the smallest curre
     expect(linked.checked).toBe(true);
     expect(values()).toEqual([10, 10, 10, 10]);
     act(() => linked.click());
-    enterRadius(cornerInputs()[2], "3");
-    enterRadius(cornerInputs()[3], "3");
-    expect(values()).toEqual([10, 10, 3, 3]);
-    expect(shape.cornerFillets).toEqual([10, 10, 3, 3]);
+    enterRadius(cornerInputs()[2], "1+2");
+    enterRadius(cornerInputs()[3], "4");
+    expect(values()).toEqual([10, 10, 3, 4]);
+    expect(shape.cornerFillets).toEqual([10, 10, 4, 3]);
+    expect(shape.formulas?.["cornerFillet-frontLeft"]).toBe("1+2");
 
     act(() => linked.click());
     expect(values()).toEqual([3, 3, 3, 3]);
     expect(shape.cornerFillets).toBeUndefined();
-    enterRadius(cornerInputs()[1], "6");
+    enterRadius(cornerInputs()[1], "2*3");
     expect(values()).toEqual([6, 6, 6, 6]);
     expect(shape.cornerFillet).toBe(6);
+    expect(shape.formulas?.cornerFillet).toBe("2*3");
+    expect(cornerInputs().map((input) => input.getAttribute("data-formula"))).toEqual(["", "", "", ""]);
   } finally {
     act(() => root.unmount());
     panel.remove();
