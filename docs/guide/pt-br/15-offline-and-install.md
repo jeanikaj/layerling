@@ -12,11 +12,11 @@ Se o seu navegador permitir, aparece na página inicial uma dica com {{ui:instal
 - **Chrome e Edge:** clique no ícone de instalação à direita da barra de endereços, ou escolha "Instalar como app" no menu do navegador.
 - **Safari no Mac:** menu "Arquivo", depois "Adicionar ao Dock".
 - **Safari no iPhone e no iPad:** ícone de compartilhar, depois "Adicionar à Tela de Início".
-- **Firefox:** não instala apps. Mesmo assim, o layerling abre offline numa aba.
+- **Firefox:** no Windows, a partir da versão 143, clique no ícone “Adicionar aba à barra de tarefas” à direita da barra de endereço; em janela privativa ele não aparece. Seus projetos continuam como estão. Nos outros sistemas, o layerling abre offline numa aba.
 
 Você pode fechar a dica na página inicial com {{ui:installHint.dismiss}}. No Chrome ou no Edge, abrir o app instalado uma segunda vez traz a janela já aberta para a frente, em vez de abrir outra.
 
-No computador, o layerling instalado no Chrome ou no Edge também se registra como programa para arquivos `.lyl`: no gerenciador de arquivos, um clique duplo num projeto abre o projeto no layerling, e [[Ctrl]]+[[S]] salva de volta nesse arquivo. No Android isso não funciona, porque lá o navegador não associa arquivos a web apps instalados; abra o projeto com {{ui:dashboard.importGeometry}} na página inicial.
+No computador, o layerling instalado no Chrome ou no Edge também se registra como programa para arquivos `.lyl`: no gerenciador de arquivos, um clique duplo num projeto abre o projeto no layerling, e [[Ctrl]]+[[S]] salva de volta nesse arquivo. O app instalado também se registra para abrir arquivos `.stl` e `.3mf`. Cada arquivo abre como um projeto novo, assim como quando você usa {{ui:dashboard.importGeometry}} na página inicial. Para abrir esses arquivos sempre com o layerling, escolha-o em "Abrir com" e defina-o como programa padrão. No Android isso não funciona, porque lá o navegador não associa arquivos a web apps instalados; abra o projeto com {{ui:dashboard.importGeometry}} na página inicial.
 
 ## Atualizações
 
@@ -40,11 +40,11 @@ layerling é software livre (AGPL-3.0) e pode rodar no seu próprio computador o
 - **Docker:** para NAS (dispositivos de armazenamento em rede) e servidores domésticos, sem precisar instalar o Node.js. Cada versão sai como uma imagem pronta `henmedia/layerling` no Docker Hub (também `ghcr.io/henmedia/layerling`) para amd64 e arm64; `docker run -d -p 3000:3000 -v layerling-thumbnails:/app/.codex/project-thumbnails henmedia/layerling:latest` inicia o layerling, e num NAS você procura a imagem no registro do gerenciador de contêineres. O volume `layerling-thumbnails` mantém as miniaturas da página inicial quando você atualiza; sem ele, elas somem toda vez que o contêiner é criado de novo, até você abrir o projeto.
 - **Exportação estática:** o resultado são arquivos simples que qualquer servidor web consegue servir. Eles precisam ficar na raiz de um endereço (`https://layerling.example.com/` ou `http://192.168.0.5:8080/`), não numa subpasta nem abertos direto do disco; o README traz o passo a passo. Se o servidor tiver PHP e houver uma pasta `store` gravável ao lado do `index.html`, a exportação também passa a ser o armazenamento compartilhado de projetos.
 
-A ponte MCP para assistentes de IA só existe no servidor de desenvolvimento; veja [Construindo com uma IA](chapter:ai-with-mcp).
+A ponte MCP para assistentes de IA só existe no servidor de desenvolvimento ou em uma cópia hospedada por você que a ative; veja [Construindo com uma IA](chapter:ai-with-mcp).
 
 ## Ajuda e feedback
 
-- No editor, a área {{ui:editor.group.help}} tem o {{ui:editor.guide}}, com as principais ações, e a visão geral dos [atalhos de teclado](chapter:shortcuts). Cada seção do guia rápido tem um ponto de interrogação que leva ao capítulo correspondente deste guia.
+- No editor, a área {{ui:editor.group.help}} tem o {{ui:editor.guide}}, com as principais ações, e a visão geral dos [atalhos de teclado](chapter:shortcuts). Cada seção do guia rápido tem um ponto de interrogação que leva ao capítulo correspondente deste guia. No topo do guia rápido, {{ui:guide.fullGuide}} abre este guia; a busca de comandos ([[Ctrl]]+[[K]]) também o encontra.
 
 ![O guia rápido no editor. Vídeos de outras pessoas aparecem no topo, e cada seção tem um ponto de interrogação.](shot:quick-guide)
 

@@ -83,6 +83,7 @@ apps/web/public/vejledning/
 apps/web/public/it/
 # Built Arabic user guide.
 apps/web/public/dalil/
+apps/web/public/madrich/
 # Built Simplified Chinese user guide.
 apps/web/public/zh-cn/
 # Built Traditional Chinese user guide.
@@ -100,3 +101,6 @@ apps/web/public/fonts/japanese/
 
 # Built European Portuguese user guide.
 apps/web/public/guia-pt-pt/
+
+# Built Swedish user guide.
+apps/web/public/handbok/

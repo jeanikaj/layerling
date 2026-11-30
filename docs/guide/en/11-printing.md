@@ -15,7 +15,7 @@ Three things happen:
 - In the corner of the workplane appear the printer's name and its build volume. If the writing gets in the way, switch it off with {{ui:workspace.showPlateLabels}} under {{ui:workspace.workplane}}; that also goes for the design's name at the front left.
 - layerling **warns** when something does not fit.
 
-The printer profiles come from OrcaSlicer, so they are the same ones your slicer knows. If you would rather work without a printer, choose {{ui:workspace.printerNone}}. You can also set the size of the workplane by hand.
+Most printer profiles come from OrcaSlicer. If you would rather work without a printer, choose {{ui:workspace.printerNone}}. You can also set the size of the workplane by hand.
 
 Delta printers such as those by FLSun or SeeMeCNC, or the Anycubic Predator, print on a round plate. With one of them the workplane is round too, as wide as the plate, and a body is too large as soon as it reaches past the rim. A round body is measured by its own outline, not by the box round it, so a cylinder nearly as wide as the plate still fits.
 
@@ -48,11 +48,69 @@ In the menu next to the eye ({{ui:editor.group.visibility}}), **Show overhangs**
 
 How steep your printer manages is set in the settings under {{ui:workspace.appearance}}: from 30° (careful) to 70° (for printers with good part cooling). A face resting on another body is still marked - layerling only looks at the face itself.
 
+## Support ribs for a tilted part
+
+A part printed tilted on one edge, at 45° say, often needs no supports: its faces are steep enough. But it stands on a thin edge and can fall over. The {{ui:supportRib.title}} holds it: a thin rib stands under its lower face a small gap away, on an oval foot, and tiny bridges hold the part to it. Turn the part onto its edge first and let it stand on the plate.
+
+1. Select the part and click {{ui:supportRib.title}} in the {{ui:editor.section.splitShape}} group of the ribbon, right-click the part, or find it with [[Ctrl]]+[[K]].
+2. Click the lower face where the rib should stand. The face must look down, slope between 15° and 75° and reach down to the plate; the rib stands straight down the face from your click. If the part's bottom edge is rounded or chamfered, the face may stop up to 3 mm above the plate: click the flat face above the rounding.
+3. Set {{ui:supportRib.nozzle}}, {{ui:supportRib.layerHeight}} and {{ui:supportRib.firstLayer}} as in your slicer. The rib is two lines of the nozzle thick, the gap to the part half a line; each bridge is one line wide and exactly one layer high and lies on a layer of the print, so the slicer prints it as one thin line that breaks off cleanly. {{ui:supportRib.height}} is how high the rib reaches up the face (half way to start), {{ui:supportRib.bridgeSpacing}} how far apart the bridges are, in whole layers.
+4. Under {{ui:supportRib.more}} the thickness, the gap, the bridges' width and the foot's thickness can be set by hand (until then they follow the nozzle and the layers), as can the foot's width and the roundings where the rib meets the foot and at its top. With {{ui:supportRib.bridgeGap}} above 0 the bridges no longer reach into the part but stop that far before it, measured in the layer: the slicer then prints each as a path of its own, which holds the part by the squash of its line and comes off without a mark (half a line, 0.2 mm for a 0.4 mm nozzle, is a good start). Make {{ui:supportRib.gap}} wider with it, so the bridges still cross part of it.
+5. {{ui:supportRib.apply}} adds the rib. With {{ui:supportRib.bundle}} (on to start) rib and part are bundled: they move together and go to the slicer as two bodies side by side, joined by the bridges in the print.
+
+The rib is a mesh body: to change it, delete it and make it again. Each click makes one rib; for more, click {{ui:supportRib.repick}} or repeat it with {{ui:editor.tool.array}}. The rib must not run into the part anywhere, and the part must stand on the plate - otherwise the window says why. Your settings are kept in this browser for the next rib.
+
+{{ui:clearance.title}} and {{ui:printCheck.title}} know the rib: that its bridges reach into the part, and that the rib and its bridges are thin and lie one layer high across the gap, is meant to be so and is not reported. A rib made with layerling 1.148.0 does not carry this mark yet; make it again and the checks leave it out.
+
 ## Wall thickness, clearance and chamfers
 
 - Walls should be at least two extrusion lines wide, so 0.8 mm with a 0.4 mm nozzle. Sturdy parts need 1.2 to 2 mm.
 - Where two parts fit into each other you need clearance: usually 0.2 to 0.4 mm, depending on the printer. Make a small test pair before you print the big part.
 - Many people lightly chamfer the lower edge that sits on the plate. That keeps the first layer from spreading ("elephant foot").
+
+## Your printer's play: the fit test
+
+Every printer prints holes a little smaller and pins a little thicker than they are drawn, each by its own amount, so the clearance two printed parts need is a guess at first. Measure it once instead. In the settings under {{ui:workspace.workplane}}, {{ui:workspace.fitTestMake}} puts a fit test on the plate: a 60 × 20 × 4 mm plate with seven holes for one 5 mm pin, each drawn 5 mm plus twice 0.05, 0.10, 0.15, 0.20, 0.25, 0.30 or 0.40 mm, the value raised beside it, and the 5 mm pin itself, standing beside the plate with a small chamfer on top. It is made of ordinary shapes, so it prints with the rest of the plate, without supports.
+
+On a printer whose bed moves back and forth, the tall, thin pin can wobble loose or come out wavy at its foot, brim or not. Tick {{ui:workspace.fitTestBase}} before you make the fit test: the pin then stands on a small 10 mm plate that holds on to the bed. It does not touch the plate's socket but rests on a small nub in its floor; once printed, bend the pin to and fro and it snaps off.
+
+Print it as it lies, then push the pin, chamfered end first, into the holes from the tightest on. **The snuggest hole the pin still turns in** gives your printer's play. Type its number under {{ui:workspace.printerPlay}}, or click it among the values below the field. The play is per side, in millimetres, and the browser keeps it for every design; an empty field means not measured.
+With several printers, choose the one you print on under {{ui:workspace.printer}} first: each printer keeps a play of its own, and new uses start from the play of the printer the design is set to. A printer without one uses the play set while no printer was chosen.
+
+From then on, new uses start from the play instead of the built-in value: {{ui:lid.gap}} and {{ui:lid.hingePinPlay}} in the {{ui:editor.tool.lid}} tool, the clearance of a new {{ui:shape.dovetail}} and {{ui:shape.snapFit}}, {{ui:prop.clearance}} of a new nut or tapped hole - twice the play, as that is the room across the whole diameter - and {{ui:clearance.threshold}} in {{ui:editor.tool.clearance}}. The same goes for {{ui:split.connectorClearance}} of the dowels, plugs and dovetails in {{ui:editor.tool.split}}. While such a field still holds that value, "{{ui:printerPlay.fromFitTest}}" beside it says where the number comes from. A hinge printed in place and the joints of the {{ui:editor.tool.flexi}} tool keep their 0.4 mm: printed in one piece, their gaps also have to stay open between the layers, which a pin printed apart does not measure. Room for pressing in a magnet or a Gridfinity key, and room for a bought socket or board, keep their own values too. Bodies already in a design never change, nor does a design you open.
+
+## Checking the size on paper
+
+A part that has to fit something - a fan, a circuit board, a pattern of screw holes - is quickly checked on paper before you print it in 3D. A sheet of paper takes seconds; a test print costs time and filament, and if a measure is off, it has to be printed again.
+
+1. Select the part, click {{ui:editor.export}} and choose the format **2D**, then PDF.
+2. Under {{ui:export.drawing.paper}} pick the paper in your printer, A4, A3, US Letter or US Tabloid. A bigger drawing is split over several pages of it.
+3. Print at 100 % or "actual size", never "fit to page".
+4. Measure one overall size on the sheet with a ruler. When it matches the number beside it, the print is at its true size: lay the real part on it.
+
+What the paper cannot show is how your printer deviates: the plastic shrinks a little and holes come out tighter. The fit test above shows that. More about the drawing in [Files, saving and sharing](chapter:files-and-saving).
+
+## Checking the print
+
+{{ui:editor.tool.printCheck}}, next to {{ui:editor.tool.clearance}} in {{ui:editor.group.combine}}, looks at the selected objects, or at every visible object when nothing is selected, and says in one window what would go wrong when printing. Each of its five lines is green when it found nothing, and orange with what and where when it did:
+
+- **{{ui:printCheck.thin.title}}**: places thinner than two lines of the nozzle - 0.8 mm with a 0.4 mm nozzle. The slicer leaves such a wall out or prints it as one weak line. Choose your nozzle under {{ui:printCheck.nozzle}} at the top of the window (0.2 to 0.8 with one click, any other in the field). The thin places are painted red with a light grid on the bodies, and the line names the thinnest place and how much surface is too thin. Places smaller than 1 mm² and sharp edges, such as the edge of a wedge, are left out.
+- **{{ui:printCheck.floating.title}}**: a body, or a separate part of one, that touches neither the plate nor another part (within 0.05 mm). It would be printed in the air. A part resting on a part that stands is fine.
+- **{{ui:printCheck.contact.title}}**: a part on the plate whose first layer is very small for its height, such as a sphere or a cone on its tip. It can come loose while it prints. The check warns below 0.5 mm² of footprint, measured 0.1 mm above the plate, for each millimetre of height: a sphere is always below that, a cube of 10 mm has 10.
+- **{{ui:printCheck.overhang.title}}**: the same figures as **Show overhangs**, at the angle set there.
+- **{{ui:printCheck.openMesh.title}}**: an imported mesh with open edges, or edges that three or more faces share. The slicer has to guess where such a mesh is inside.
+
+![A tray whose right wall is only 0.6 mm thick: Print check paints it red and names it in the window.](shot:print-check)
+
+{{ui:printCheck.show}} on a line takes the camera there; it selects the floating parts, those standing on too little and the open meshes, and for the overhangs it switches **Show overhangs** on. Bodies that overlap are checked joined, as the slicer joins them. If you change the design while the window is open, it shows {{ui:printCheck.stale}}; click that or {{ui:printCheck.checkAgain}}. [[Esc]] closes the window. Nothing in the design changes. An AI runs the same check with `layerling_check_print`. The window only checks, it does not print or save anything: to print, export the design for your slicer with {{ui:editor.export}} in {{ui:editor.group.file}}. {{ui:printCheck.openExport}} in the window closes the check and opens the export.
+
+### Print analysis and layer view
+
+{{ui:editor.tool.layerCheck}}, next to {{ui:editor.tool.printCheck}}, goes one step further: it cuts the selected objects (or every visible one) into the layers your printer lays down and compares each layer with the one below, all in one go. You do not have to page through layers to find a problem: the window lists its **findings**, problems (red) first, then hints (yellow), from the bottom up. Each line says where and how bad, for example "Layer 83–97 (16.6–19.4 mm): Overhang 62°, 1.4 cm²", and what helps. Layers in a row with the same problem at the same place make one finding.
+
+Before it looks at layers it checks the whole: a part that reaches into the print bed ({{ui:finding.kind.inBed}}; layers below the workplane are not counted), a part that floats above it, a mesh that is not closed, a part larger than the printer chosen in the settings. Then, layer by layer: {{ui:finding.kind.unsupported}} (a place that starts with nothing under it, such as the arms of a T), {{ui:finding.kind.overhang}} (a hint from 45°, a problem from 60° from the vertical), {{ui:finding.kind.bridge}} (a hint from a span of 10 mm), {{ui:finding.kind.thinWall}} (under two lines of the nozzle), {{ui:finding.kind.smallIsland}} (a separate place under 2 mm² that goes on for 2 mm or more) and {{ui:finding.kind.adhesion}}. Choose {{ui:layerCheck.layerHeight}} and {{ui:layerCheck.nozzle}} at the top; the limits are under {{ui:layerCheck.advanced}}. Places under 0.05 mm², such as a tip or the last layer, are not rated. The check runs in the background with a bar; {{ui:layerCheck.stop}} stops it at once.
+
+Click a finding: the **layer view** opens at the first layer it concerns, the camera goes to the place, the place is painted red or yellow on the layer, and the layers below stay visible. The slider stands upright beside a profile of the cross-section over the height; marks at its side show where findings are, a click on one jumps there. On the slider, [[↑]] and [[↓]] move one layer, [[Page Up]] and [[Page Down]] ten, [[Home]] and [[End]] go to the ends, [[Space]] plays, [[N]] goes to the next finding and [[Shift+N]] to the one before. {{ui:layerCheck.view.mode}} shows {{ui:layerCheck.view.mode.upTo}}, {{ui:layerCheck.view.mode.only}} or {{ui:layerCheck.view.mode.range}}; the layers still to come can show as a faint shadow. Where Layerling has a tool for the finding, a button opens it: {{ui:finding.action.dropToPlate}}, {{ui:finding.action.layFlat}} or {{ui:finding.action.supportRib}}. After a change the list is marked as out of date until you click {{ui:layerCheck.checkAgain}}. Closing the window puts the camera back where it was. This is no slicer preview: supports, infill and print time come from your slicer.
 
 ## When you are ready
 

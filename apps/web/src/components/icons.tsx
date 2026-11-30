@@ -1,4 +1,4 @@
-import { SearchCheck } from "lucide-react";
+import { Layers3, PrinterCheck, SearchCheck } from "lucide-react";
 import type { CSSProperties, SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
@@ -10,7 +10,7 @@ type SpriteRect = {
 };
 
 const toolbarSprite = "assets/editor/toolbar-sprite.svg?v=2";
-const vectorToolbarSprite = "assets/editor/vector-toolbar-icons.svg?v=1";
+const vectorToolbarSprite = "assets/editor/vector-toolbar-icons.svg?v=2";
 
 // The drawn height of a sprite icon comes from --sprite-icon-size (35px unless
 // a stylesheet sets it), so the toolbar size setting can scale it from CSS.
@@ -66,8 +66,9 @@ function VectorToolbarSpriteIcon({ rect, className, style }: IconProps & { rect:
   );
 }
 
+// A plain cube: the plus beside it went when the button got the chevron tab of the other menus (Discussion #1506).
 export function ToolbarShapeAddIcon(props: IconProps) {
-  return <VectorToolbarSpriteIcon rect={{ x: 104, y: 0, width: 29, height: 27 }} {...props} />;
+  return <VectorToolbarSpriteIcon rect={{ x: 104, y: 0, width: 24, height: 27 }} {...props} />;
 }
 
 export function ToolbarHideSelectedIcon(props: IconProps) {
@@ -123,6 +124,16 @@ export function ToolbarClearanceIcon({ className, ...props }: IconProps) {
   return <SearchCheck className={["toolbar-vector-art-icon", className].filter(Boolean).join(" ")} {...props} />;
 }
 
+/** The print check: a printer with a tick, beside the clearance check's magnifier; the same class for the dimming. */
+export function ToolbarPrintCheckIcon({ className, ...props }: IconProps) {
+  return <PrinterCheck className={["toolbar-vector-art-icon", className].filter(Boolean).join(" ")} {...props} />;
+}
+
+/** The print analysis (Druckanalyse): layers stacked, as the slicer lays them down; the same class for the dimming. */
+export function ToolbarLayerCheckIcon({ className, ...props }: IconProps) {
+  return <Layers3 className={["toolbar-vector-art-icon", className].filter(Boolean).join(" ")} {...props} />;
+}
+
 export function ToolbarAlignIcon(props: IconProps) {
   return <ToolbarSpriteIcon rect={{ x: 97.3, y: 46.7, width: 29.1, height: 32.5 }} {...props} />;
 }
@@ -134,6 +145,7 @@ export {
   SketchHalfCircleIcon,
   SketchPieSliceIcon,
   ToolbarAttachmentsIcon,
+  ToolbarBuildPlatesIcon,
   ToolbarCenterOnWorkplaneIcon,
   ToolbarChamferIcon,
   ToolbarCookieCutterIcon,
@@ -152,6 +164,7 @@ export {
   ToolbarSimplifyIcon,
   ToolbarMakeExactIcon,
   ToolbarSurfaceTextureIcon,
+  ToolbarPaintIcon,
   ToolbarBundleIcon,
   ToolbarGroupIcon,
   ToolbarGuideIcon,
@@ -162,12 +175,16 @@ export {
   ToolbarRotationPivotIcon,
   ToolbarPatternIcon,
   ToolbarHolePatternIcon,
+  ToolbarThreadInsertIcon,
   ToolbarFaceToolIcon,
+  ToolbarSupportRibIcon,
+  ToolbarStencilBridgeIcon,
   ToolbarConstructionLineIcon,
   ToolbarMiddleLineIcon,
   ToolbarLayFlatIcon,
   ToolbarLidIcon,
   ToolbarContainerGridIcon,
+  ToolbarMoldIcon,
   ToolbarCableChannelIcon,
   ToolbarMateFacesIcon,
   ToolbarNoteIcon,

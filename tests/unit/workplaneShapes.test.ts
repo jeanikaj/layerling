@@ -1,4 +1,6 @@
+import { restoreShapeBeforeEdgeTreatment } from "@/lib/edgeTreatmentHistory";
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
 import type { WorkplaneShape } from "@/types/layerling";
 import {
   canonicalizeShape,
@@ -10,6 +12,7 @@ import {
   mirroredAxisCount,
   mirrorSign,
   normalizeDegrees,
+  shapeLocalOffset,
   proportionalResizeScale,
   preservesEdgeTreatmentSize,
   resizedImportedCoordinates,
@@ -22,6 +25,7 @@ import {
   shapeHasShapeDeform,
   shapeHasTaper,
   shapeSupportsTaper,
+  shapeSupportsExtrudeDeform,
   shapeOverallFootprintDimensions,
   shapeTransformShouldRemainEditable,
   shapeWithParametricSource,
@@ -419,7 +423,8 @@ describe("workplane shape helpers", () => {
 
   it("tapers and twists every shape but those with fixed measures or a top of their own (#111)", () => {
     for (const kind of ["box", "slot", "roundedBox", "star", "heart", "crescent", "honeycomb", "dovetail", "knurl"] as const) expect(shapeSupportsTaper(kind)).toBe(true);
-    for (const kind of ["gear", "thread", "spring", "hinge", "pyramid", "bentTube", "teardrop", "port", "counterbore", "countersink", "doubleCountersink", "ruler"] as const) expect(shapeSupportsTaper(kind)).toBe(false);
+    for (const kind of ["gear", "thread", "spring", "hinge", "pyramid", "bentTube", "teardrop", "port", "counterbore", "countersink", "doubleCountersink", "ruler", "screwBoss", "snapFit", "rib", "patties"] as const) expect(shapeSupportsTaper(kind)).toBe(false);
+    for (const kind of ["screwBoss", "snapFit", "rib"] as const) expect(shapeSupportsExtrudeDeform(kind)).toBe(false);
   });
 
   it("hollows a resized hollow body again instead of keeping bands at its sides", () => {
@@ -488,6 +493,39 @@ describe("workplane shape helpers", () => {
     const reference = shellRebuildReference(resized, entry!);
     expect(reference.appliedFrame).toEqual(filletFrame);
     expect(hollowStretchSincePicture(resized, reference)).toEqual({ x: 0.5, z: 1, height: 1 });
+  });
+
+  it("keeps a filleted hollow body where it is when it was moved between the hollowing and the fillets (#1314)", () => {
+    // Hollowed at -31.75 / 237.75 on the plate, moved to -51.5 / 92 and 2.5 up, filleted there, then copied to -267.5 / -1.2.
+    const shellFrame = { x: -31.75, z: 237.75, elevation: 0, width: 30, depth: 30, height: 2, rotation: 0, rotationX: 0, rotationZ: 0, mirrorX: false, mirrorY: false, mirrorZ: false };
+    const filletFrame = { ...shellFrame, x: -51.5, z: 92, elevation: 2.5 };
+    const shell = { kind: "shell" as const, amount: 1.5, edgeCount: 0, openings: "top-bottom" as const };
+    const fillet = { kind: "fillet" as const, amount: 0.33, edgeCount: 4, edgeIds: [16, 22, 23, 17] };
+    const box = shape({ kind: "box", x: -31.75, z: 237.75, width: 30, depth: 30, height: 2 });
+    const body = shape({
+      kind: "mesh",
+      x: -267.5,
+      z: -1.2,
+      elevation: 2.5,
+      width: 30,
+      depth: 30,
+      height: 4,
+      edgeResizeMode: "preserve",
+      edgeTreatments: [shell, fillet],
+      edgeTreatmentHistory: [
+        { id: "h", createdAt: 1, feature: shell, before: box, appliedFrame: shellFrame },
+        { id: "f", createdAt: 2, feature: fillet, before: shape({ kind: "mesh", x: -51.5, z: 92, elevation: 2.5, width: 30, depth: 30, height: 2 }), appliedFrame: filletFrame },
+      ],
+      importedMesh: { positions: [-15, 0, -15, 15, 2, 15], baseWidth: 30, baseDepth: 30, baseHeight: 2, triangleCount: 1, sourceFormat: "json" },
+    });
+    const entry = shellNeedingRebuild(body);
+    expect(entry?.id).toBe("h");
+    const before = restoreShapeBeforeEdgeTreatment(body, shellRebuildReference(body, entry!));
+    expect(before.kind).toBe("box");
+    expect(before.x).toBeCloseTo(-267.5, 6);
+    expect(before.z).toBeCloseTo(-1.2, 6);
+    expect(before.elevation).toBeCloseTo(2.5, 6);
+    expect(before.height).toBeCloseTo(4, 6);
   });
 
   it("reads the stretch of a hollow body in the axes of the shape it was hollowed from, a quarter turn apart (#729)", () => {
@@ -605,3 +643,16 @@ describe("workplane shape helpers", () => {
   });
 });
 
+
+describe("shapeLocalOffset", () => {
+  it("turns a move in the shape's own frame into one on the plate, as three.js turns the shape", () => {
+    expect(shapeLocalOffset({ rotation: 0 }, 10, 0)).toEqual({ x: 10, z: 0 });
+    const quarter = shapeLocalOffset({ rotation: 90 }, 10, 0);
+    expect(quarter.x).toBeCloseTo(0, 9);
+    expect(quarter.z).toBeCloseTo(-10, 9);
+    const turned = new THREE.Vector3(3, 0, -4).applyEuler(new THREE.Euler(THREE.MathUtils.degToRad(0), THREE.MathUtils.degToRad(37), 0, "XYZ"));
+    const offset = shapeLocalOffset({ rotation: 37 }, 3, -4);
+    expect(offset.x).toBeCloseTo(turned.x, 9);
+    expect(offset.z).toBeCloseTo(turned.z, 9);
+  });
+});

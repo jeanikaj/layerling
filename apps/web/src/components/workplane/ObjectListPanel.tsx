@@ -1,8 +1,10 @@
 "use client";
 
 import { GuideHelpLink } from "@/components/GuideHelpLink";
+import { SelectionSetsSection } from "@/components/workplane/SelectionSetsSection";
+import type { SelectionSet } from "@/lib/selectionSets";
 import { useMemo, useState, useRef, useEffect, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement } from "react";
-import { ArrowDownAZ, ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, FolderOpen, GripVertical, ListTree, Lock, Pencil, Search, Unlock, X } from "lucide-react";
+import { ArrowDownAZ, ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, FolderOpen, GripVertical, LayoutGrid, ListTree, Lock, Pencil, Search, Shield, ShieldCheck, Unlock, X } from "lucide-react";
 import { ToolbarBundleIcon, ToolbarGroupIcon } from "@/components/toolbarIcons";
 import { useLanguage } from "@/lib/useLanguage";
 import { useMovablePanel, type MovablePanelOptions } from "@/lib/useMovablePanel";
@@ -18,6 +20,8 @@ import {
   sortObjectList,
   type ObjectListOrder,
 } from "@/lib/objectListSearch";
+import { objectListAnchor, objectListClickSelection } from "@/lib/objectListSelection";
+import { shapesOnPlate, type PlateWorkspace } from "@/lib/buildPlates";
 import type { WorkplaneShape } from "@/types/layerling";
 
 export interface ObjectListPanelProps {
@@ -26,20 +30,71 @@ export interface ObjectListPanelProps {
   shapes: WorkplaneShape[];
   selectedIds: string[];
   onSelectShape: (id: string | string[], mode?: "replace" | "toggle") => void;
+  /** Select multiple is on (the menu item or the round button of a touch screen): a tap on a row adds it or takes it out, as Ctrl-click does. */
+  multiSelect?: boolean;
+  /** A long press on a row with a finger or pen turns Select multiple on; the row is added to the selection. */
+  onStartMultiSelect?: () => void;
+  /** A click on a row's colour swatch selects every visible shape of that colour; `add` keeps the selection (Discussion #1839). */
+  onSelectSameColor?: (id: string, add: boolean) => void;
   onToggleLock: (id: string) => void;
+  /** Puts the shape lock on a part or takes it off with the shield in its row (#1277). */
+  onToggleShapeLock?: (id: string) => void;
   onToggleHidden: (id: string) => void;
   onRenameShape?: (id: string, name: string) => void;
   /** Starts editing a group, so its parts can be changed one by one. */
   onOpenGroup?: (id: string) => void;
+  /** Opens the group and selects this one of its parts (Discussion #1316): a click on a part in the expanded list. */
+  onOpenGroupPart?: (groupId: string, partId: string) => void;
   /** Moves a shape in front of another one, or to the end when `beforeId` is null (#1233). */
   onMoveShape?: (id: string, beforeId: string | null) => void;
+  /** Puts loose shapes into a group, dropped on it while it is expanded (Discussion #1338). */
+  onAddToGroup?: (shapeIds: string[], groupId: string, joinPreviousStep?: boolean) => Promise<unknown> | void;
+  /** Takes a part out of an expanded group, in front of `beforeId` (null: last); `partIds` names it loose (#1338). */
+  onTakeOutOfGroup?: (groupId: string, partId: string, beforeId: string | null) => Promise<{ ok: boolean; partIds?: string[] }>;
   /** The loose parts of the innermost group being edited; only groups among them can be edited next. */
   openGroupPartIds?: string[];
+  /** The build plates of a design with several: the list can show only what stands on the active one. */
+  plates?: { workspace: PlateWorkspace; active: number };
+  /** The named selections of the design (Discussion #1472). */
+  selectionSets?: {
+    sets: SelectionSet[];
+    renaming: string | null;
+    onSave: () => void;
+    onSelect: (name: string, add: boolean) => void;
+    onRename: (name: string, next: string) => void;
+    onRemove: (name: string) => void;
+    onRenameStarted: () => void;
+  };
   onClose: () => void;
 }
 
+/** Where a dragged row would land: in front of a shape (null: last), or into an expanded group. */
+type DropTarget = { before: string | null } | { into: string };
+
 const COLLAPSED_STORAGE_KEY = "layerling.editor.objectListCollapsed";
 const ORDER_STORAGE_KEY = "layerling.editor.objectListOrder";
+const PLATE_ONLY_STORAGE_KEY = "layerling.editor.objectListPlateOnly";
+
+const WIDTH_STORAGE_KEY = "layerling.editor.objectListWidth";
+/** The width the panel can be dragged to at its lower right corner (Discussion #1636); min-width in globals.css. */
+const MIN_PANEL_WIDTH = 240;
+const MAX_PANEL_WIDTH = 600;
+/** A finger held this long (ms) on a row without moving more than this (px) starts Select multiple, as in the view. */
+const LONG_PRESS_MS = 550;
+const LONG_PRESS_SLOP_PX = 8;
+
+/**
+ * Solid or hole as one letter, the first of the word, with the word as its tooltip (Discussion #1636): the
+ * whole word took the room the name needed. The first letters differ in every language.
+ */
+function SolidHoleBadge({ hole, small = false }: { hole: boolean; small?: boolean }) {
+  const word = hole ? t("outliner.hole") : t("outliner.solid");
+  return (
+    <span className={`outliner-badge ${small ? "small" : ""} ${hole ? "badge-hole" : "badge-solid"}`} title={word} aria-label={word}>
+      {Array.from(word)[0]?.toLocaleUpperCase(getLanguage())}
+    </span>
+  );
+}
 
 /** Docked just right of the view cube - where .outliner-panel puts it in globals.css. */
 const OBJECT_LIST_PANEL: MovablePanelOptions = {
@@ -51,12 +106,21 @@ export function ObjectListPanel({
   shapes,
   selectedIds,
   onSelectShape,
+  multiSelect = false,
+  onStartMultiSelect,
+  onSelectSameColor,
   onToggleLock,
+  onToggleShapeLock,
   onToggleHidden,
   onRenameShape,
   onOpenGroup,
+  onOpenGroupPart,
   onMoveShape,
+  onAddToGroup,
+  onTakeOutOfGroup,
   openGroupPartIds,
+  plates,
+  selectionSets,
   onClose,
 }: ObjectListPanelProps) {
   const openParts = useMemo(() => new Set(openGroupPartIds ?? []), [openGroupPartIds]);
@@ -72,6 +136,12 @@ export function ObjectListPanel({
   const movable = useMovablePanel("layerling.editor.objectListPosition", OBJECT_LIST_PANEL);
   const [collapsed, setCollapsed] = useState(false);
   const [order, setOrder] = useState<ObjectListOrder>("added");
+  /** Only the objects on the active build plate; without several plates it has no effect. */
+  const [plateOnly, setPlateOnly] = useState(false);
+  /** The width dragged at the lower right corner (Discussion #1636); null keeps the 300 px of globals.css. */
+  const [width, setWidth] = useState<number | null>(null);
+  const widthRef = useRef(width);
+  widthRef.current = width;
 
   // Remembered in this browser, like the panel's position; read after mounting so the first render matches the server's.
   useEffect(() => {
@@ -79,16 +149,50 @@ export function ObjectListPanel({
       setCollapsed(window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === "true");
       const storedOrder = window.localStorage.getItem(ORDER_STORAGE_KEY);
       if (isObjectListOrder(storedOrder)) setOrder(storedOrder);
+      setPlateOnly(window.localStorage.getItem(PLATE_ONLY_STORAGE_KEY) === "true");
+      const storedWidth = Number(window.localStorage.getItem(WIDTH_STORAGE_KEY));
+      if (storedWidth >= MIN_PANEL_WIDTH && storedWidth <= MAX_PANEL_WIDTH) setWidth(Math.round(storedWidth));
     } catch {
       // Blocked storage: the panel starts expanded, in the order the shapes were added.
     }
   }, []);
+
+  // The browser's own resize grip writes the new width into the panel's style; keep it from there. A window too
+  // narrow for it only squeezes the panel (max-width) and leaves the wish as it was.
+  useEffect(() => {
+    const panel = movable.panelRef.current;
+    if (!panel || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const dragged = Number.parseFloat(panel.style.width);
+      if (!Number.isFinite(dragged)) return;
+      const next = Math.round(Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, dragged)));
+      if (next === widthRef.current) return;
+      setWidth(next);
+      try {
+        window.localStorage.setItem(WIDTH_STORAGE_KEY, String(next));
+      } catch {
+        // Blocked storage: the width holds until the panel closes.
+      }
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [movable.panelRef]);
 
   const toggleOrder = () => {
     const next: ObjectListOrder = order === "name" ? "added" : "name";
     setOrder(next);
     try {
       window.localStorage.setItem(ORDER_STORAGE_KEY, next);
+    } catch {
+      // Blocked storage: the choice holds until the panel closes.
+    }
+  };
+
+  const togglePlateOnly = () => {
+    const next = !plateOnly;
+    setPlateOnly(next);
+    try {
+      window.localStorage.setItem(PLATE_ONLY_STORAGE_KEY, String(next));
     } catch {
       // Blocked storage: the choice holds until the panel closes.
     }
@@ -145,6 +249,8 @@ export function ObjectListPanel({
 
   const startRename = (shape: WorkplaneShape, e: MouseEvent) => {
     e.stopPropagation();
+    // Lock shape (#1836): the name is held with the shape, so no field opens that would refuse what is typed into it.
+    if (shape.shapeLocked) return;
     setEditingId(shape.id);
     setEditingDraft(getShapeDisplayName(shape));
   };
@@ -168,13 +274,62 @@ export function ObjectListPanel({
     }
   };
 
+  /** The entry clicked last, where a Shift-click starts its run (Discussion #1683). */
+  const lastClickedRef = useRef<string | null>(null);
+
+  // As in a file manager (Discussion #1683): Ctrl or Cmd adds or takes away one entry, Shift selects the run of
+  // entries from the last clicked one, in the order the list shows them; Ctrl+Shift adds that run.
   const handleRowClick = (shapeId: string, e: MouseEvent) => {
-    if (e.shiftKey) {
-      onSelectShape(shapeId, "toggle");
-    } else {
-      onSelectShape(shapeId, "replace");
-    }
+    const listedIds = listedShapes.map((shape) => shape.id);
+    const click = { toggle: e.ctrlKey || e.metaKey || multiSelect, range: e.shiftKey };
+    const anchor = objectListAnchor(listedIds, selectedIds, lastClickedRef.current);
+    const { ids, mode } = objectListClickSelection(listedIds, selectedIds, anchor, shapeId, click);
+    // A run keeps its start, so the next Shift-click measures from the same entry.
+    lastClickedRef.current = click.range && anchor ? anchor : shapeId;
+    onSelectShape(ids, mode);
   };
+
+  // A long press on a row: a tablet has no Ctrl, and a body inside another one can often only be reached in the list.
+  const longPressRef = useRef<{ pointerId: number; x: number; y: number; timer: number } | null>(null);
+  // The click that follows the release of a long press, which would take the row straight out again.
+  const swallowClickRef = useRef(false);
+  const cancelLongPress = () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+    longPressRef.current = null;
+  };
+  useEffect(() => cancelLongPress, []);
+  const longPressHandlers = (shapeId: string) => onStartMultiSelect ? {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      cancelLongPress();
+      swallowClickRef.current = false;
+      if (e.pointerType === "mouse" || !(e.target instanceof Element)) return;
+      // Not on a control in the row, and not on a part of an expanded group, whose own row lies inside this one.
+      if (e.target.closest("button, input, textarea, select, a") || e.target.closest("li") !== e.currentTarget) return;
+      const timer = window.setTimeout(() => {
+        longPressRef.current = null;
+        swallowClickRef.current = true;
+        onStartMultiSelect();
+        if (!selectedIds.includes(shapeId)) onSelectShape(shapeId, "toggle");
+      }, LONG_PRESS_MS);
+      longPressRef.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, timer };
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const press = longPressRef.current;
+      if (press && e.pointerId === press.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= LONG_PRESS_SLOP_PX) cancelLongPress();
+    },
+    onPointerUp: cancelLongPress,
+    onPointerCancel: cancelLongPress,
+    onClickCapture: (e: MouseEvent) => {
+      if (!swallowClickRef.current) return;
+      swallowClickRef.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    // The browser's own menu for a long press (Android) does not belong here.
+    onContextMenu: (e: MouseEvent) => {
+      if (longPressRef.current || swallowClickRef.current) e.preventDefault();
+    },
+  } : {};
 
   useEffect(() => setSearchExpandedGroups({}), [query]);
 
@@ -182,55 +337,102 @@ export function ObjectListPanel({
   const shapeMatches = (shape: WorkplaneShape) => shapeMatchesSearch(shape, query, searchLabels);
   const hasMatchingPart = (shape: WorkplaneShape) => partMatchesSearch(shape, query, searchLabels);
 
+  const plateFilter = plateOnly && plates ? plates : null;
+  const plateWorkspace = plateFilter?.workspace ?? null;
+  const plateIndex = plateFilter?.active ?? 0;
+  const plateShapes = useMemo(
+    () => (plateWorkspace ? shapesOnPlate(plateWorkspace, shapes, plateIndex) : shapes),
+    [shapes, plateWorkspace, plateIndex],
+  );
   const filteredShapes = useMemo(() => {
-    if (!query) return shapes;
-    return shapes.filter((shape) => showInObjectList(shape, query, searchLabels));
-  }, [shapes, query]);
+    if (!query) return plateShapes;
+    return plateShapes.filter((shape) => showInObjectList(shape, query, searchLabels));
+  }, [plateShapes, query]);
 
   // Sorted on every render, as the shown names follow the interface language.
   const sortShapes = (list: WorkplaneShape[]) => sortObjectList(list, order, hasOwnShapeName, getShapeDisplayName, getLanguage());
   const listedShapes = sortShapes(filteredShapes);
 
   // The handle on each row puts a shape elsewhere in the design's own order; a sorted or filtered list has no such order to change.
-  const canReorder = Boolean(onMoveShape) && order === "added" && !query && listedShapes.length > 1;
+  const canReorder = Boolean(onMoveShape) && order === "added" && !query && !plateFilter && listedShapes.length > 1;
   const [draggedId, setDraggedId] = useState<string | null>(null);
-  // The shape the dragged one would go in front of; null is the end of the list, undefined none yet.
-  const [dropBeforeId, setDropBeforeId] = useState<string | null | undefined>(undefined);
-  // The same id as a ref, so a quick press and release still finds it before the next render.
-  const draggedRef = useRef<string | null>(null);
+  // The group a dragged part comes from: dropped back on it, it stays where it is.
+  const [draggedFrom, setDraggedFrom] = useState<string | undefined>(undefined);
+  // Where the dragged one would go: in front of a shape (null is the end of the list) or into an expanded group.
+  const [dropTarget, setDropTarget] = useState<DropTarget | undefined>(undefined);
+  const dropBeforeId = dropTarget && "before" in dropTarget ? dropTarget.before : undefined;
+  const dropIntoId = dropTarget && "into" in dropTarget ? dropTarget.into : undefined;
+  // The same as a ref, so a quick press and release still finds it before the next render; `fromGroup` for a group's part.
+  const draggedRef = useRef<{ id: string; fromGroup?: string } | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  const dropTargetAt = (clientY: number): string | null => {
+  /**
+   * The upper half of a row's own line puts the dragged shape in front of it; below that, an expanded group
+   * takes it in, down to its last part (Discussion #1338).
+   */
+  const dropTargetAt = (clientY: number): DropTarget => {
     const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>(":scope > li[data-shape-id]") ?? []);
-    const row = rows.find((candidate) => {
-      const box = candidate.getBoundingClientRect();
-      return clientY < box.top + box.height / 2;
-    });
-    return row?.dataset.shapeId ?? null;
+    for (const row of rows) {
+      const line = (row.querySelector<HTMLElement>(":scope > .outliner-row-main") ?? row).getBoundingClientRect();
+      if (clientY < line.top + line.height / 2) return { before: row.dataset.shapeId ?? null };
+      if (row.dataset.takesParts && clientY < row.getBoundingClientRect().bottom) return { into: row.dataset.shapeId ?? "" };
+    }
+    return { before: null };
   };
 
-  const startDrag = (id: string, e: PointerEvent<HTMLElement>) => {
+  const startDrag = (id: string, e: PointerEvent<HTMLElement>, fromGroup?: string) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    draggedRef.current = id;
+    draggedRef.current = { id, fromGroup };
     setDraggedId(id);
-    setDropBeforeId(undefined);
+    setDraggedFrom(fromGroup);
+    setDropTarget(undefined);
   };
 
   const moveDrag = (e: PointerEvent<HTMLElement>) => {
-    if (draggedRef.current) setDropBeforeId(dropTargetAt(e.clientY));
+    if (draggedRef.current) setDropTarget(dropTargetAt(e.clientY));
   };
 
   const endDrag = (e: PointerEvent<HTMLElement>, drop: boolean) => {
-    if (draggedRef.current && drop) onMoveShape?.(draggedRef.current, dropTargetAt(e.clientY));
+    const dragged = draggedRef.current;
     draggedRef.current = null;
     setDraggedId(null);
-    setDropBeforeId(undefined);
+    setDraggedFrom(undefined);
+    setDropTarget(undefined);
+    if (!dragged || !drop) return;
+    const target = dropTargetAt(e.clientY);
+    const { id, fromGroup } = dragged;
+    if (!fromGroup) {
+      if ("into" in target) {
+        if (target.into !== id) void onAddToGroup?.([id], target.into);
+      } else {
+        onMoveShape?.(id, target.before);
+      }
+      return;
+    }
+    // A part dropped back on its own group stays in it.
+    if ("into" in target && target.into === fromGroup) return;
+    if (!onTakeOutOfGroup) return;
+    if ("before" in target) {
+      void onTakeOutOfGroup(fromGroup, id, target.before);
+      return;
+    }
+    // Onto another expanded group: out of the one, into the other.
+    const into = target.into;
+    void onTakeOutOfGroup(fromGroup, id, into).then((outcome) => {
+      const loose = outcome.ok ? outcome.partIds?.[0] : undefined;
+      // One step to undo for the whole move.
+      if (loose) return onAddToGroup?.([loose], into, true);
+    });
   };
 
-  /** Arrow keys on a focused handle move the shape one place. */
+  /**
+   * Arrow keys on a focused handle move the shape one place. They stay with the handle: the editor
+   * would otherwise move the selected part or turn the view at the same time (#1277).
+   */
   const handleKeyDown = (id: string, e: KeyboardEvent<HTMLElement>) => {
+    if (e.key.startsWith("Arrow")) e.stopPropagation();
     const index = listedShapes.findIndex((shape) => shape.id === id);
     if (e.key === "ArrowUp" && index > 0) {
       e.preventDefault();
@@ -245,17 +447,52 @@ export function ObjectListPanel({
    * A group's parts; while searching, only the matches and the groups that lead to them, nested as deep as needed.
    * A group found by its own name shows all its parts, or opening it would show nothing.
    */
-  const renderGroupParts = (parts: WorkplaneShape[], depth: number, showAll: boolean): ReactElement[] =>
+  const renderGroupParts = (parts: WorkplaneShape[], depth: number, showAll: boolean, group?: WorkplaneShape): ReactElement[] =>
     sortShapes(parts).flatMap((child, index) => {
       const leadsToMatch = hasMatchingPart(child);
       if (!showAll && !shapeMatches(child) && !leadsToMatch) return [];
       const childDisplayName = getShapeDisplayName(child);
+      // A part of a group in the list opens the group with that part selected (Discussion #1316); Done puts it back.
+      const openPart = group && onOpenGroupPart && child.id ? () => onOpenGroupPart(group.id, child.id) : undefined;
+      const openTitle = group ? t(group.groupOperation === "bundle" ? "group.editBundle" : "group.edit") : undefined;
+      // A part of an editable group has a handle too: dragged out, it lies loose again (Discussion #1338).
+      const canTakeOut = Boolean(group && order === "added" && !query && !plateFilter && onTakeOutOfGroup && child.id && !depth && !openParts.size && !group.shapeLocked);
       const row = (
         <li
           key={child.id || `${depth}-${index}`}
-          className="outliner-child-item"
+          className={`outliner-child-item ${openPart ? "opens-group" : ""} ${draggedId && draggedId === child.id ? "dragging" : ""}`}
           style={depth ? { paddingLeft: depth * 14 } : undefined}
+          {...(openPart ? {
+            role: "button",
+            tabIndex: 0,
+            title: openTitle,
+            "data-testid": "outliner-group-part",
+            onClick: (event: MouseEvent) => { event.stopPropagation(); openPart(); },
+            onKeyDown: (event: KeyboardEvent) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              event.stopPropagation();
+              openPart();
+            },
+          } : {})}
         >
+          {canTakeOut && group ? (
+            <button
+              type="button"
+              className="outliner-drag-handle"
+              title={t("outliner.takeOutOfGroup")}
+              aria-label={t("outliner.takeOutOfGroup")}
+              data-testid="outliner-part-handle"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => startDrag(child.id, e, group.id)}
+              onPointerMove={moveDrag}
+              onPointerUp={(e) => endDrag(e, true)}
+              onPointerCancel={(e) => endDrag(e, false)}
+            >
+              <GripVertical size={12} />
+            </button>
+          ) : null}
           <span
             className={`outliner-swatch small ${child.hole ? "swatch-hole" : ""}`}
             style={{ backgroundColor: child.hole ? undefined : child.color }}
@@ -263,9 +500,7 @@ export function ObjectListPanel({
           <span className="outliner-child-name" title={childDisplayName}>
             {childDisplayName}
           </span>
-          <span className={`outliner-badge small ${child.hole ? "badge-hole" : "badge-solid"}`}>
-            {child.hole ? t("outliner.hole") : t("outliner.solid")}
-          </span>
+          <SolidHoleBadge hole={Boolean(child.hole)} small />
         </li>
       );
       return leadsToMatch && child.groupedShapes ? [row, ...renderGroupParts(child.groupedShapes, depth + 1, false)] : [row];
@@ -275,7 +510,7 @@ export function ObjectListPanel({
     <div
       ref={movable.panelRef}
       className={`outliner-panel ${movable.dragging ? "moving" : ""} ${collapsed ? "collapsed" : ""}`}
-      style={movable.style}
+      style={width === null ? movable.style : { ...movable.style, width }}
       inert={inert}
       role="region"
       aria-label={t("outliner.title")}
@@ -295,9 +530,21 @@ export function ObjectListPanel({
           </button>
           <ListTree size={16} aria-hidden="true" className="outliner-header-icon" />
           <strong>{t("outliner.title")}</strong>
-          <span className="outliner-count-badge">{shapes.length}</span>
+          <span className="outliner-count-badge">{plateFilter ? `${plateShapes.length}/${shapes.length}` : shapes.length}</span>
         </div>
         <div className="outliner-header-actions">
+          {collapsed || !plates ? null : (
+            <button
+              className={`outliner-close-button outliner-sort-button ${plateOnly ? "active" : ""}`}
+              type="button"
+              aria-pressed={plateOnly}
+              aria-label={t(plateOnly ? "outliner.allPlates" : "outliner.plateOnly")}
+              title={t(plateOnly ? "outliner.allPlates" : "outliner.plateOnly")}
+              onClick={togglePlateOnly}
+            >
+              <LayoutGrid size={16} />
+            </button>
+          )}
           {collapsed ? null : (
             <button
               className={`outliner-close-button outliner-sort-button ${order === "name" ? "active" : ""}`}
@@ -322,6 +569,19 @@ export function ObjectListPanel({
         </div>
       </header>
 
+      {!collapsed && selectionSets ? (
+        <SelectionSetsSection
+          sets={selectionSets.sets}
+          shapes={shapes}
+          selectedIds={selectedIds}
+          renaming={selectionSets.renaming}
+          onSave={selectionSets.onSave}
+          onSelect={selectionSets.onSelect}
+          onRename={selectionSets.onRename}
+          onRemove={selectionSets.onRemove}
+          onRenameStarted={selectionSets.onRenameStarted}
+        />
+      ) : null}
       {!collapsed && shapes.length > 4 ? (
         <div className="outliner-search-wrap">
           <Search size={14} className="outliner-search-icon" aria-hidden="true" />
@@ -349,7 +609,7 @@ export function ObjectListPanel({
         <div className="outliner-list-wrap">
           {listedShapes.length === 0 ? (
             <div className="outliner-empty-state">
-              <span>{filterText ? t("outliner.noMatches") : t("outliner.empty")}</span>
+              <span>{t(filterText ? "outliner.noMatches" : plateFilter && shapes.length > 0 ? "outliner.emptyPlate" : "outliner.empty")}</span>
             </div>
           ) : (
             <ul ref={listRef} className="outliner-list" role="listbox" aria-multiselectable="true">
@@ -362,19 +622,23 @@ export function ObjectListPanel({
                   : Boolean(expandedGroups[shape.id]);
                 const displayName = getShapeDisplayName(shape);
                 const subtitle = getShapeKindSubtitle(shape);
+                // An expanded group takes in a shape dropped on its parts (Discussion #1338); a collapsed one is only a place in the order.
+                const takesParts = isGroup && isExpanded && canReorder && Boolean(onAddToGroup) && !openParts.size && !shape.locked && !shape.shapeLocked;
 
                 return (
                   <li
                     key={shape.id}
                     data-shape-id={shape.id}
-                    className={`outliner-item ${draggedId === shape.id ? "dragging" : ""} ${draggedId && dropBeforeId === shape.id ? "drop-before" : ""} ${draggedId && dropBeforeId === null && shape.id === listedShapes[listedShapes.length - 1].id ? "drop-after" : ""} ${isSelected ? "selected" : ""} ${shape.hidden ? "hidden-shape" : ""} ${shape.locked ? "locked-shape" : ""} ${openParts.has(shape.id) ? "open-group-part" : ""}`}
+                    data-takes-parts={takesParts ? "true" : undefined}
+                    className={`outliner-item ${draggedId === shape.id ? "dragging" : ""} ${draggedId && dropIntoId === shape.id && draggedId !== shape.id && draggedFrom !== shape.id ? "drop-into" : ""} ${draggedId && dropBeforeId === shape.id ? "drop-before" : ""} ${draggedId && dropBeforeId === null && shape.id === listedShapes[listedShapes.length - 1].id ? "drop-after" : ""} ${isSelected ? "selected" : ""} ${shape.hidden ? "hidden-shape" : ""} ${shape.locked ? "locked-shape" : ""} ${openParts.has(shape.id) ? "open-group-part" : ""}`}
                     role="option"
                     aria-selected={isSelected}
                     onMouseDown={(e) => {
-                      // Shift-click would otherwise highlight text across the rows.
-                      if (e.shiftKey && !(e.target instanceof HTMLInputElement)) e.preventDefault();
+                      // Shift- and Ctrl-click would otherwise highlight text across the rows.
+                      if ((e.shiftKey || e.ctrlKey || e.metaKey) && !(e.target instanceof HTMLInputElement)) e.preventDefault();
                     }}
                     onClick={(e) => handleRowClick(shape.id, e)}
+                    {...longPressHandlers(shape.id)}
                   >
                     <div className="outliner-row-main">
                       {canReorder ? (
@@ -406,11 +670,27 @@ export function ObjectListPanel({
                         <span className="outliner-expand-spacer" />
                       )}
 
-                      <span
-                        className={`outliner-swatch ${shape.hole ? "swatch-hole" : ""}`}
-                        style={{ backgroundColor: shape.hole ? undefined : shape.color }}
-                        title={shape.hole ? t("outliner.hole") : t("outliner.solid")}
-                      />
+                      {onSelectSameColor ? (
+                        // The swatch selects every visible shape of its colour; Ctrl, Cmd or Shift adds them (Discussion #1839).
+                        <button
+                          type="button"
+                          className={`outliner-swatch ${shape.hole ? "swatch-hole" : ""}`}
+                          style={{ backgroundColor: shape.hole ? undefined : shape.color }}
+                          title={t("outliner.selectSameColor")}
+                          aria-label={t("outliner.selectSameColor")}
+                          data-testid="outliner-same-colour"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectSameColor(shape.id, e.ctrlKey || e.metaKey || e.shiftKey);
+                          }}
+                        />
+                      ) : (
+                        <span
+                          className={`outliner-swatch ${shape.hole ? "swatch-hole" : ""}`}
+                          style={{ backgroundColor: shape.hole ? undefined : shape.color }}
+                          title={shape.hole ? t("outliner.hole") : t("outliner.solid")}
+                        />
+                      )}
 
                       <div className="outliner-info">
                         {editingId === shape.id ? (
@@ -440,9 +720,7 @@ export function ObjectListPanel({
                       </div>
 
                       <div className="outliner-badges">
-                        <span className={`outliner-badge ${shape.hole ? "badge-hole" : "badge-solid"}`}>
-                          {shape.hole ? t("outliner.hole") : t("outliner.solid")}
-                        </span>
+                        <SolidHoleBadge hole={Boolean(shape.hole)} />
                       </div>
 
                       <div className="outliner-row-actions">
@@ -460,7 +738,7 @@ export function ObjectListPanel({
                             <FolderOpen size={13} />
                           </button>
                         ) : null}
-                        {onRenameShape && editingId !== shape.id ? (
+                        {onRenameShape && editingId !== shape.id && !shape.shapeLocked ? (
                           <button
                             type="button"
                             className="outliner-action-btn rename-btn"
@@ -469,6 +747,25 @@ export function ObjectListPanel({
                             onClick={(e) => startRename(shape, e)}
                           >
                             <Pencil size={13} />
+                          </button>
+                        ) : null}
+                        {shape.shapeLocked || onToggleShapeLock ? (
+                          // The shield locks the shape and unlocks it, as in the settings (#1277). A locked shape always
+                          // shows it; the open one only on the selected row and under the mouse, so the list stays narrow.
+                          <button
+                            type="button"
+                            className={`outliner-action-btn ${shape.shapeLocked ? "active-locked" : "shape-lock-btn"}`}
+                            title={shape.shapeLocked ? t("contextMenu.unlockShape") : t("contextMenu.lockShapeHint")}
+                            aria-label={shape.shapeLocked ? t("contextMenu.unlockShape") : t("contextMenu.lockShape")}
+                            aria-pressed={Boolean(shape.shapeLocked)}
+                            data-testid="outliner-shape-lock"
+                            disabled={!onToggleShapeLock}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleShapeLock?.(shape.id);
+                            }}
+                          >
+                            {shape.shapeLocked ? <ShieldCheck size={14} /> : <Shield size={14} />}
                           </button>
                         ) : null}
                         <button
@@ -500,7 +797,7 @@ export function ObjectListPanel({
 
                     {isGroup && isExpanded && shape.groupedShapes ? (
                       <ul className="outliner-children-list">
-                        {renderGroupParts(shape.groupedShapes, 0, !query || shapeMatches(shape))}
+                        {renderGroupParts(shape.groupedShapes, 0, !query || shapeMatches(shape), (!openParts.size || openParts.has(shape.id)) && !shape.locked ? shape : undefined)}
                       </ul>
                     ) : null}
                   </li>

@@ -80,6 +80,15 @@ function mutateProject(bytes: Uint8Array, mutate: (document: LylProjectDocumentV
 describe("layerling .lyl project packages", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("restores corner radii saved by builds before the corner order was unified", async () => {
+    const bytes = await exportLylProject(input([shape("roundedBox", "mixed")]));
+    const legacy = mutateProject(bytes, (document) => {
+      document.states[0].nodes[0].definition.roundedBoxCornerFillets = [2, 10, 0, 5];
+    });
+    const restored = await importLylProject(legacy);
+    expect(restored.shapes[0].cornerFillets).toEqual([2, 10, 5, 0]);
+  });
+
   it("round-trips every supported native shape kind and editable properties", async () => {
     const nativeKinds: ShapeKind[] = [
       "box", "roundedBox", "cylinder", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "roof", "text", "roundRoof",
@@ -91,7 +100,7 @@ describe("layerling .lyl project packages", () => {
       hidden: index === 4,
       mirrorX: index === 5,
       sides: index + 3,
-      roundedBoxCornerFillets: kind === "roundedBox" ? [2, 10, 0, 5] : undefined,
+      cornerFillets: kind === "roundedBox" ? [2, 10, 5, 0] : undefined,
       teeth: kind === "gear" ? 18 : undefined,
       toothSize: kind === "gear" ? 3.25 : undefined,
       toothWidth: kind === "gear" ? 2.75 : undefined,
@@ -151,11 +160,46 @@ describe("layerling .lyl project packages", () => {
     await expect(importLylProject(broken)).rejects.toThrow(/textEdge/);
   });
 
+  it("keeps a body's paint through saving and opening, and refuses a stroke that is none", async () => {
+    const paint = [
+      { mode: "fill" as const, color: "#f2cf10", size: [20, 20, 20] as [number, number, number], point: [0, 20, 0] as [number, number, number], normal: [0, 1, 0] as [number, number, number], angle: 30 },
+      { mode: "circle" as const, size: [20, 20, 20] as [number, number, number], point: [0, 10, 10] as [number, number, number], normal: [0, 0, 1] as [number, number, number], diameter: 6 },
+      { mode: "lasso" as const, color: "#2f9e44", size: [20, 20, 20] as [number, number, number], origin: [0, 10, 80] as [number, number, number], right: [1, 0, 0] as [number, number, number], up: [0, 1, 0] as [number, number, number], forward: [0, 0, -1] as [number, number, number], perspective: true, outline: [[0, 0], [0.1, 0], [0, 0.1]] as Array<[number, number]> },
+    ];
+    const painted = shape("box", "painted", { paint });
+    const bytes = await exportLylProject(input([painted]));
+    const restored = await importLylProject(bytes);
+    expect(restored.shapes[0].paint).toEqual(paint);
+    const broken = mutateProject(bytes, (document) => {
+      document.states.forEach((state) => state.nodes.forEach((node) => {
+        const definition = node.definition as Record<string, unknown>;
+        if (definition.paint) definition.paint = [{ mode: "spray", size: [1, 1, 1] }];
+      }));
+    });
+    await expect(importLylProject(broken)).rejects.toThrow(/paint/);
+  });
+
   it("keeps a group's Multicolor choice through saving and opening", async () => {
     const group = shape("box", "group-1", { multicolor: false });
     const other = shape("box", "group-2", { multicolor: true });
     const restored = await importLylProject(await exportLylProject(input([group, other])));
     expect(restored.shapes.map((entry) => entry.multicolor)).toEqual([false, true]);
+  });
+
+  it("keeps what a group does with its parts when it is resized, and refuses another word (#526)", async () => {
+    const keeping = shape("box", "group-1", { groupResize: "keepParts" });
+    const stretching = shape("box", "group-2");
+    const bytes = await exportLylProject(input([keeping, stretching]));
+    const restored = await importLylProject(bytes);
+    expect(restored.shapes.map((entry) => entry.groupResize)).toEqual(["keepParts", undefined]);
+    const broken = mutateProject(bytes, (document) => {
+      expect(JSON.stringify(document)).toContain("keepParts");
+      document.states.forEach((state) => state.nodes.forEach((node) => {
+        const definition = node.definition as Record<string, unknown>;
+        if (definition.groupResize) definition.groupResize = "sideways";
+      }));
+    });
+    await expect(importLylProject(broken)).rejects.toThrow(/groupResize/);
   });
 
   it("loads an old cylinder with mismatched width and depth as circular instead of refusing it", async () => {
@@ -831,6 +875,34 @@ describe("layerling .lyl project packages", () => {
 });
 
 describe("history timestamps", () => {
+  it("keeps what a lid remembers of its body, and refuses a link that is none", async () => {
+    const link = { body: "box-1", options: { type: "plug", labelSide: "inside", labels: ["M3", "", "M5"] }, parts: ["pin-1"], rooms: [[-20, -10], [20, -10], [0, 15]] as [number, number][], up: [0, -1, 0] as [number, number, number] };
+    const lid = shape("box", "lid-1", { lidFor: link });
+    const restored = await importLylProject(await exportLylProject(input([shape("box", "box-1"), lid])));
+    expect(restored.shapes[1].lidFor).toEqual(link);
+    expect(restored.shapes[0].lidFor).toBeUndefined();
+    for (const broken of [
+      { body: "", options: {} },
+      { body: "box-1", options: [] },
+      { body: "box-1", options: {}, parts: [1] },
+      { body: "box-1", options: {}, rooms: [[1, "a"]] },
+      { body: "box-1", options: {}, up: [0, 1] },
+      { body: "box-1", options: {}, up: [0, 2, 0] },
+      "box-1",
+    ]) {
+      await expect(importLylProject(await exportLylProject(input([{ ...lid, lidFor: broken as unknown as WorkplaneShape["lidFor"] }])))).rejects.toThrow(/lidFor/);
+    }
+  });
+
+  it("keeps the box a loose insert belongs to, and refuses a link that is none", async () => {
+    const insert = shape("box", "insert-1", { insertFor: { body: "box-1" } });
+    const restored = await importLylProject(await exportLylProject(input([shape("box", "box-1"), insert])));
+    expect(restored.shapes[1].insertFor).toEqual({ body: "box-1" });
+    for (const broken of [{ body: "" }, { body: 4 }, "box-1", []]) {
+      await expect(importLylProject(await exportLylProject(input([{ ...insert, insertFor: broken as unknown as WorkplaneShape["insertFor"] }])))).rejects.toThrow(/insertFor/);
+    }
+  });
+
   it("round-trips the time a state was recorded and tolerates states without one", async () => {
     const before = editorHistoryEntry([shape("box")], []);
     const after = editorHistoryEntry([shape("box", "box-1", { x: 40 })], [], [], undefined, Date.UTC(2026, 9, 7, 12, 30));

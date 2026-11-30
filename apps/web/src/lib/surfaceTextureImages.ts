@@ -5,6 +5,8 @@
  * kept with the settings as Base64.
  */
 
+import { SURFACE_IMAGE_OUTLINE_MAX_POINTS, SURFACE_IMAGE_OUTLINE_UNITS } from "@/lib/surfaceImageOutline";
+
 /** The ready images, by the name the settings keep. */
 export const SURFACE_TEXTURE_IMAGE_PRESETS = ["topography", "wood", "woodRift", "guilloche", "terrazzo", "craquelure", "cord", "moire", "mosaic", "folds", "fingerprint", "rosettes"] as const;
 export type SurfaceTextureImagePreset = (typeof SURFACE_TEXTURE_IMAGE_PRESETS)[number];
@@ -28,11 +30,15 @@ export const SURFACE_TEXTURE_IMAGE_TILE: Record<SurfaceTextureImagePreset, numbe
 /** A grey image: values 0 to 255, a row at a time from the top. */
 export type GreyImage = { width: number; height: number; data: Uint8Array };
 
-/** One's own image as the settings keep it: its size and its grey values as Base64. */
-export type SurfaceTextureOwnImage = { width: number; height: number; data: string };
+/**
+ * One's own image as the settings keep it: its size and its grey values as Base64. A drawing in two tones (an SVG) also
+ * keeps its outlines (#1268): closed rings [u0, v0, u1, v1, ...] in whole numbers from 0 to SURFACE_IMAGE_OUTLINE_UNITS
+ * across the image, v up, filled even-odd. Pressed on once, the surface is cut along them, as along a text's letters.
+ */
+export type SurfaceTextureOwnImage = { width: number; height: number; data: string; outline?: number[][] };
 
 /** One's own image has at most this many points on its longer side (kept in the design, in every undo step). */
-export const SURFACE_TEXTURE_OWN_IMAGE_SIZE = 256;
+export const SURFACE_TEXTURE_OWN_IMAGE_SIZE = 512;
 
 const TAU = 2 * Math.PI;
 const fract = (x: number) => x - Math.floor(x);
@@ -271,18 +277,23 @@ export function sampleGreyImage(image: GreyImage, u: number, v: number, clamp = 
   return (top * (1 - fy) + bottom * fy) / 255;
 }
 
-/** Softened over `radius` points (three box filters, close to a Gaussian), without a seam over the tile's borders. */
-export function blurGreyImage(image: GreyImage, radius: number): GreyImage {
+/**
+ * Softened over `radius` points (three box filters, close to a Gaussian), without a seam over the tile's borders. An
+ * image pressed on once has no neighbour beyond its border (`clampEdges`): softened round the tile, its left edge ran
+ * over into its right one and drew a line there (#1268).
+ */
+export function blurGreyImage(image: GreyImage, radius: number, clampEdges = false): GreyImage {
   const r = Math.round(radius);
   if (r <= 0) return image;
   const { width: w, height: h } = image;
+  const index = clampEdges ? (i: number, n: number) => Math.min(n - 1, Math.max(0, i)) : wrap;
   let a = Float64Array.from(image.data);
   let b = new Float64Array(a.length);
   for (let pass = 0; pass < 3; pass += 1) {
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         let sum = 0;
-        for (let k = -r; k <= r; k += 1) sum += a[y * w + wrap(x + k, w)];
+        for (let k = -r; k <= r; k += 1) sum += a[y * w + index(x + k, w)];
         b[y * w + x] = sum / (2 * r + 1);
       }
     }
@@ -290,7 +301,7 @@ export function blurGreyImage(image: GreyImage, radius: number): GreyImage {
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         let sum = 0;
-        for (let k = -r; k <= r; k += 1) sum += a[wrap(y + k, h) * w + x];
+        for (let k = -r; k <= r; k += 1) sum += a[index(y + k, h) * w + x];
         b[y * w + x] = sum / (2 * r + 1);
       }
     }
@@ -327,28 +338,58 @@ export function base64ToBytes(text: string) {
 /** One's own image as the settings may keep it: whole numbers within the size, and exactly as many grey values; else null. */
 export function normalizeSurfaceTextureOwnImage(input: unknown): SurfaceTextureOwnImage | null {
   if (!input || typeof input !== "object") return null;
-  const { width, height, data } = input as { width?: unknown; height?: unknown; data?: unknown };
+  const { width, height, data, outline } = input as { width?: unknown; height?: unknown; data?: unknown; outline?: unknown };
   if (typeof width !== "number" || typeof height !== "number" || typeof data !== "string") return null;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2) return null;
   if (width > SURFACE_TEXTURE_OWN_IMAGE_SIZE || height > SURFACE_TEXTURE_OWN_IMAGE_SIZE) return null;
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(data) || base64ToBytes(data).length !== width * height) return null;
-  return { width, height, data };
+  const rings = normalizeOwnImageOutline(outline);
+  return rings.length ? { width, height, data, outline: rings } : { width, height, data };
+}
+
+/** The outlines as the settings may keep them: rings of at least three points in whole parts of the image, within the budget; the rest dropped. */
+function normalizeOwnImageOutline(input: unknown): number[][] {
+  if (!Array.isArray(input)) return [];
+  const out: number[][] = [];
+  let budget = SURFACE_IMAGE_OUTLINE_MAX_POINTS * 2;
+  for (const ring of input) {
+    if (!Array.isArray(ring) || ring.length < 6 || ring.length % 2 !== 0 || ring.length > budget) continue;
+    if (!ring.every((value) => Number.isInteger(value) && value >= 0 && value <= SURFACE_IMAGE_OUTLINE_UNITS)) continue;
+    out.push(ring.slice());
+    budget -= ring.length;
+  }
+  return out;
 }
 
 /**
  * Pixels of a picture (RGBA, as a canvas gives them) as one's own image: grey by brightness, transparent counted as
  * dark, made smaller to SURFACE_TEXTURE_OWN_IMAGE_SIZE on its longer side by averaging.
+ *
+ * A dark drawing on a transparent ground - black lines, a black logo, as an SVG often is - would come out all dark
+ * that way, the drawing as dark as its ground, and the texture showed nothing (#1268). On a transparent ground a dark
+ * drawing counts by how dark it is: its ink becomes the full depth and the ground stays.
  */
 export function surfaceTextureOwnImage(rgba: ArrayLike<number>, width: number, height: number): SurfaceTextureOwnImage {
   const scale = Math.min(1, SURFACE_TEXTURE_OWN_IMAGE_SIZE / Math.max(width, height));
   const w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
   const sum = new Float64Array(w * h), count = new Float64Array(w * h);
+  const brightness = (o: number) => 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+  // Whether the picture has a transparent ground (some of it see-through), and how bright what is drawn on it is.
+  let clear = 0, ink = 0, opacity = 0;
+  for (let o = 0; o < width * height * 4; o += 4) {
+    const alpha = rgba[o + 3] / 255;
+    if (alpha < 0.5) clear += 1;
+    ink += brightness(o) * alpha;
+    opacity += alpha;
+  }
+  // Clearly dark (a quarter of white at most, as black or navy ink is): a picture of all tones keeps its own.
+  const darkDrawing = clear > 0 && opacity > 0 && ink / opacity < 64;
   for (let y = 0; y < height; y += 1) {
     const ty = Math.min(h - 1, Math.floor((y * h) / height));
     for (let x = 0; x < width; x += 1) {
       const tx = Math.min(w - 1, Math.floor((x * w) / width));
       const o = (y * width + x) * 4;
-      const grey = (0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2]) * (rgba[o + 3] / 255);
+      const grey = (darkDrawing ? 255 - brightness(o) : brightness(o)) * (rgba[o + 3] / 255);
       sum[ty * w + tx] += grey;
       count[ty * w + tx] += 1;
     }
@@ -361,6 +402,11 @@ export function surfaceTextureOwnImage(rgba: ArrayLike<number>, width: number, h
 export function ownImageKey(own: SurfaceTextureOwnImage) {
   let h = 2166136261;
   for (let i = 0; i < own.data.length; i += 1) h = Math.imul(h ^ own.data.charCodeAt(i), 16777619);
+  // The outlines count too: the same grey values with other outlines is another image.
+  for (const ring of own.outline ?? []) {
+    h = Math.imul(h ^ ring.length, 16777619);
+    for (const value of ring) h = Math.imul(h ^ value, 16777619);
+  }
   return `${own.width}x${own.height}:${(h >>> 0).toString(36)}`;
 }
 

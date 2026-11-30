@@ -19,6 +19,7 @@ export {
   measureKeyForHandle,
   normalizedRotationPlaneBasis,
   rotateHandleArrow,
+  rotationNeedleAngle,
   rotationPlaneDirectionSign,
   screenSpaceDimensionMark,
   transformBoundsIntersectClipVolume,
@@ -42,7 +43,10 @@ export {
   type TransformHandleKind,
   type TransformOverlayState,
 } from "@/components/workplane/transformOverlayTypes";
+import { sizeDimensionAxis } from "@/lib/dimensionAxisColors";
 import { selectWholeValue } from "@/lib/numberField";
+import { angleBadgePoint } from "@/lib/rotateArrowSpacing";
+import { touchModeShowsHandle } from "@/lib/touchHandleMode";
 import { useTouchSecondTap } from "@/lib/touchSecondTap";
 import { visibleWorkArea, type VisibleWorkArea } from "@/lib/visibleWorkArea";
 
@@ -60,6 +64,18 @@ function overlayPoint(area: VisibleWorkArea, x: number, y: number): CSSPropertie
   } as CSSProperties;
 }
 
+/** The arrow of the X, Y and lift handles, drawn pointing right; the handle turns it. */
+function MoveArrowIcon() {
+  return (
+    <svg className="slide-handle-icon" viewBox="-16 -8 32 16" aria-hidden="true" focusable="false">
+      {/* A light rim under the arrow: the red one has to show on a red body too. */}
+      <path className="slide-arrow-rim" d="M-14 0 H4 M2 -5.5 L14 0 L2 5.5 Z" />
+      <path className="slide-arrow-shaft" d="M-14 0 H4" />
+      <path className="slide-arrow-head" d="M2 -5.5 L14 0 L2 5.5 Z" />
+    </svg>
+  );
+}
+
 export function TransformOverlay({
   box,
   measureKey,
@@ -69,6 +85,9 @@ export function TransformOverlay({
   rotationReadout,
   angleBadge = null,
   locked = false,
+  sizeLocked = false,
+  showSlideArrows = true,
+  handleMode = "all",
   showRotationWheel,
   hideSelectionChrome,
   hideDimensionMarks,
@@ -97,7 +116,7 @@ export function TransformOverlay({
   onCommitRotationEdit,
   onCancelRotationEdit,
 }: TransformOverlayProps) {
-  // With no handle hovered or pinned, a lone selection shows the marks listed
+  // With no handle hovered or pinned, the selection shows the marks listed
   // in alwaysVisibleDimensionKeys. That list is filled when "Dimensions always
   // visible" is on, so the marks appear as soon as the shape is selected.
   const rootRef = useRef<HTMLDivElement>(null);
@@ -128,6 +147,7 @@ export function TransformOverlay({
       y2: Math.sin(radians) * outer,
     };
   });
+  const badgePoint = angleBadgePoint(box.handles, touchModeShowsHandle(handleMode, "rotate") ? box.rotateHandles : []);
   const activeAngle = rotationReadout?.angle ?? 0;
   const activeRadians = rotationReadout?.pointerAngle === undefined
     ? THREE.MathUtils.degToRad(activeAngle - 90)
@@ -222,9 +242,10 @@ export function TransformOverlay({
         <button
           key={`${mark.key}-label`}
           className={armed === mark.key ? "dimension-label armed" : "dimension-label"}
+          data-axis={sizeDimensionAxis(mark.axis)}
           type="button"
           style={overlayPoint(keepVisible, mark.labelX, mark.labelY)}
-          disabled={locked}
+          disabled={locked || sizeLocked}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={() => { if (accept(mark.key)) onBeginDimensionEdit(mark); }}
         >
@@ -233,7 +254,8 @@ export function TransformOverlay({
       ))}
       {editingDimension ? (
         <input
-          className="dimension-input"
+          className="dimension-input" autoComplete="off"
+          data-axis={sizeDimensionAxis(editingDimension.axis)}
           style={overlayPoint(keepVisible, editingDimension.x, editingDimension.y)}
           value={editingDimension.value}
           autoFocus
@@ -259,8 +281,9 @@ export function TransformOverlay({
       {editingCorner?.entries.map((entry, index) => (
         <input
           key={entry.key}
-          className="dimension-input"
+          className="dimension-input" autoComplete="off"
           data-corner-input="true"
+          data-axis={sizeDimensionAxis(entry.axis)}
           style={overlayPoint(keepVisible, entry.x, entry.y)}
           value={entry.value}
           autoFocus={index === 0}
@@ -302,7 +325,9 @@ export function TransformOverlay({
           <span>&deg;</span>
         </label>
       ) : null}
-      {box.handles.map((handle) => (
+      {/* Lock shape (#1277): no handle that changes the size; the lift arrow and the turns stay. */}
+      {/* On a touch screen the camera bar can leave only moving, the size or turning to the finger (Discussion #1747). */}
+      {box.handles.filter((handle) => (!sizeLocked || (handle.kind !== "scale" && handle.kind !== "height")) && touchModeShowsHandle(handleMode, handle.kind)).map((handle) => (
         <button
           key={handle.key}
           className={`transform-handle ${handle.className}`}
@@ -341,15 +366,18 @@ export function TransformOverlay({
               onBeginCornerEdit(handle.key);
             }
           }}
-        />
+        >
+          {handle.kind === "lift" ? <MoveArrowIcon /> : null}
+        </button>
       ))}
-      {box.rotateHandles.map((handle) => (
+      {touchModeShowsHandle(handleMode, "rotate") ? box.rotateHandles.map((handle) => (
         <button
           key={handle.key}
           className={`rotate-handle ${handle.className}`}
           style={{
             "--overlay-x": `${handle.x}px`,
             "--overlay-y": `${handle.y}px`,
+            "--rotate-room": `${handle.room}px`,
           } as CSSProperties}
           title={locked ? t("status.objectLocked") : t("transform.rotateHandle")}
           onPointerDown={(event) => {
@@ -374,6 +402,32 @@ export function TransformOverlay({
             </svg>
           </span>
         </button>
+      )) : null}
+      {/* The X and Y arrows (Discussion #1434) only move the selection; a locked one keeps still and shows none, and the settings can leave them out. */}
+      {locked || !showSlideArrows || !touchModeShowsHandle(handleMode, "slide") ? null : box.slideHandles.map((handle) => (
+        <button
+          key={handle.key}
+          className={`slide-handle ${handle.className}`}
+          style={{
+            "--overlay-x": `${handle.x}px`,
+            "--overlay-y": `${handle.y}px`,
+            "--slide-handle-angle": `${handle.angle}deg`,
+          } as CSSProperties}
+          title={handle.title}
+          aria-label={handle.title}
+          onPointerEnter={() => onHoverMeasure(null)}
+          onPointerDown={(event) => {
+            if (event.button === 0) {
+              onBeginTransform("slide", handle.key, event);
+            }
+          }}
+          onPointerMove={(event) => onMoveTransform(event.clientX, event.clientY, event.shiftKey, event.altKey)}
+          onPointerUp={onFinishTransform}
+          onPointerCancel={onFinishTransform}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <MoveArrowIcon />
+        </button>
       ))}
       {liftHandle ? (
         <span
@@ -394,13 +448,10 @@ export function TransformOverlay({
         />
       ) : null}
       {!hideDimensionMarks && !rotationReadout && angleBadge && box.handles.length > 0 ? (
-        // Below the lowest handle, centred under the selection.
+        // Below the lowest handle, centred under the selection, clear of the rotate arrows (#2020).
         <div
           className="rotation-angle-badge"
-          style={{
-            "--overlay-x": `${box.handles.reduce((sum, handle) => sum + handle.x, 0) / box.handles.length}px`,
-            "--overlay-y": `${Math.max(...box.handles.map((handle) => handle.y)) + 30}px`,
-          } as CSSProperties}
+          style={{ "--overlay-x": `${badgePoint.x}px`, "--overlay-y": `${badgePoint.y}px` } as CSSProperties}
         >
           {angleBadge}
         </div>

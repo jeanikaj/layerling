@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 // The exact kernel (Manifold) loads its files relative to the page; in node they are the public folder.
 (globalThis as unknown as { window: unknown }).window = { location: { href: pathToFileURL(resolve("apps/web/public") + "/").href } };
+import * as THREE from "three";
 import { buildGroupedShapeFromSelection } from "@/lib/editorBooleans";
 import { stepSourceForShape } from "@/lib/stepExport";
 import { regeneratedSbcBoardShape, sbcBoardOf, sbcBoardShape } from "@/lib/editorSbcBoard";
@@ -61,10 +62,18 @@ describe("the SBC board as a group", () => {
     expect(pcb.name).toBe("Board");
     expect(pcb.color).toBe(board.color);
     // A board without mounting holes is the plate itself, a plain box when its corners are square.
-    const pcbParts = pcb.groupedShapes?.length ? pcb.groupedShapes : [pcb];
+    // A board with corners rounded further is the cut plate and its quarter rounds beside it.
+    const rounds = board.outline?.round?.length ?? 0;
+    if (rounds > 0) expect(pcb.groupedShapes!.slice(1).map((part) => part.name)).toEqual(Array(rounds).fill("Corner"));
+    const plateShape = rounds > 0 ? pcb.groupedShapes![0] : pcb;
+    const pcbParts = plateShape.groupedShapes?.length ? plateShape.groupedShapes : [plateShape];
     expect(pcbParts.filter((part) => part.hole && part.kind === "cylinder")).toHaveLength(board.holes.length);
-    expect(pcbParts.filter((part) => !part.hole && part.kind === (board.cornerRadius > 0 ? "roundedBox" : "box"))).toHaveLength(1);
-    if (board.holes.length === 0) expect(pcb.groupedShapes ?? []).toEqual([]);
+    // The plate, and the pieces of its own outline (the UNO) added to it and cut from it.
+    expect(pcbParts.filter((part) => !part.hole && part.kind === (board.cornerRadius > 0 ? "roundedBox" : "box"))).toHaveLength(board.cornerRadius > 0 ? 1 : 1 + (board.outline?.add.length ?? 0));
+    // A corner rounded further has a square cut off the plate, where its quarter round goes.
+    expect(pcbParts.filter((part) => !part.hole)).toHaveLength(1 + (board.outline?.add.length ?? 0));
+    expect(pcbParts.filter((part) => part.hole && part.kind === "box")).toHaveLength((board.outline?.cut.length ?? 0) + (board.outline?.round?.length ?? 0));
+    if (board.holes.length === 0 && !board.outline) expect(pcb.groupedShapes ?? []).toEqual([]);
     expect(children.slice(1).map((child) => child.name)).toEqual(solids.map((solid) => solid.name));
     // A socket is a solid Port opening in its outline, everything else a box.
     children.slice(1).forEach((child, index) => {
@@ -107,6 +116,43 @@ describe("the SBC board as a group", () => {
     expect(ethernet.x + shape.x).toBeGreaterThan(0);
   });
 
+  it("gives the Arduino UNO the outline of Arduino's PCB file: the step, the 45° ends and the cut corner", async () => {
+    const board = SBC_BOARDS.arduinoUno;
+    const shape = await sbcBoardShape({ board: "arduinoUno", clearance: 0 }, LIMIT);
+    const pcb = shape.groupedShapes![0];
+    // The file's outline: 66.04 x 53.34 mm, three corners 1 mm round, the back right one cut 1.524 mm at 45°,
+    // and the step out to 68.58 mm from (66.04, 2.54) over (68.58, 5.08) and (68.58, 37.846) to (66.04, 40.386).
+    const area = 66.04 * 53.34 - 3 * (1 - Math.PI / 4) - 1.524 ** 2 / 2 + 2.54 * (37.846 - 2.54 + (37.846 - 5.08)) / 2 - 4 * Math.PI * 1.6 ** 2;
+    expect(meshVolume(pcb.importedMesh!.positions) / (area * board.thickness)).toBeCloseTo(1, 2);
+    expect(pcb.width).toBeCloseTo(68.58, 3);
+    expect(pcb.depth).toBeCloseTo(53.34, 3);
+    // The mounting holes in the step: where the file has them.
+    const extent = sbcBoardExtent(board, 0);
+    const midX = (extent.minX + extent.maxX) / 2;
+    const midY = (extent.minY + extent.maxY) / 2;
+    const holes = pcb.groupedShapes!.filter((part) => part.hole && part.kind === "cylinder");
+    const world = holes.map((hole) => [hole.x + pcb.x + shape.x, hole.z + pcb.z + shape.z]);
+    for (const [x, y] of board.holes) expect(world.some(([wx, wz]) => Math.abs(wx - (x - midX)) < 1e-3 && Math.abs(wz - (midY - y)) < 1e-3), `${x}, ${y}`).toBe(true);
+  });
+
+  it("gives the D1 mini the outline of Wemos's drawing: round antenna corners, the notch and its slant", async () => {
+    const board = SBC_BOARDS.wemosD1Mini;
+    const shape = await sbcBoardShape({ board: "wemosD1Mini", clearance: 0 }, LIMIT);
+    const pcb = shape.groupedShapes![0];
+    const area = 34.3 * 25.4 - (1 - Math.PI / 4) * (1 + 16 + 16 + 1) - 6.8 * 1.9 - (0.9 * 1.9) / 2;
+    expect(meshVolume(pcb.importedMesh!.positions) / (area * board.thickness)).toBeCloseTo(1, 2);
+    expect(pcb.width).toBeCloseTo(34.3, 3);
+    expect(pcb.depth).toBeCloseTo(25.4, 3);
+    // No mounting holes: the drawing's two beside the antenna are left out.
+    expect(pcb.groupedShapes![0].groupedShapes!.filter((part) => part.hole && part.kind === "cylinder")).toEqual([]);
+  });
+
+  it("cuts the Feather's holes each at its own diameter", async () => {
+    const shape = await sbcBoardShape({ board: "featherEsp32s3", clearance: 0 }, LIMIT);
+    const holes = shape.groupedShapes![0].groupedShapes!.filter((part) => part.hole);
+    expect(holes.map((hole) => hole.width).sort()).toEqual([2.2, 2.2, 2.5, 2.5]);
+  });
+
   it("grows the edge connectors by the clearance and keeps the board as it is", async () => {
     const plain = await sbcBoardShape({ board: "pi5", clearance: 0 }, LIMIT);
     const grown = await sbcBoardShape({ board: "pi5", clearance: 0.4 }, LIMIT);
@@ -140,6 +186,54 @@ describe("the SBC board as a group", () => {
     const renamed = await regeneratedSbcBoardShape({ ...placed, name: "Printer Pi" }, { board: "zero2w", clearance: 0 }, LIMIT);
     expect(renamed.name).toBe("Printer Pi");
   });
+
+  it("keeps every board on its mounting holes when any setting changes, only the connectors grow", async () => {
+    /** The leaves of a shape with their places in it: a group's parts are kept from its middle across, from its bottom up. */
+    type Placed = { leaf: WorkplaneShape; x: number; z: number; elevation: number };
+    const leavesOf = (shape: WorkplaneShape, x = 0, z = 0, elevation = 0): Placed[] => (shape.groupedShapes?.length
+      ? shape.groupedShapes.flatMap((child) => leavesOf(child, x + child.x, z + child.z, elevation + (child.elevation ?? 0)))
+      : [{ leaf: shape, x, z, elevation }]);
+    /**
+     * The world places that pin the board down, read off the built group itself: each mounting hole's
+     * middle on the board's top face, or for a board without holes the middle of the board. The group
+     * stands as the editor draws it: turned about the middle of its box (x, elevation + height / 2, z).
+     */
+    const pins = (shape: WorkplaneShape) => {
+      const pcb = shape.groupedShapes![0];
+      const thickness = SBC_BOARDS[sbcBoardOf(shape)!.board].thickness;
+      const holes = leavesOf(pcb, pcb.x, pcb.z, pcb.elevation ?? 0).filter(({ leaf }) => leaf.hole && leaf.kind === "cylinder");
+      // A hole stands 0.5 mm below the board, through it: the board's top face is its own bottom plus the thickness.
+      const marks = holes.length > 0 ? holes.map((hole) => ({ ...hole, elevation: pcb.elevation ?? 0 })) : [{ leaf: pcb, x: pcb.x, z: pcb.z, elevation: pcb.elevation ?? 0 }];
+      const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+        THREE.MathUtils.degToRad(shape.rotationX ?? 0), THREE.MathUtils.degToRad(shape.rotation ?? 0), THREE.MathUtils.degToRad(shape.rotationZ ?? 0), "XYZ",
+      ));
+      const middle = new THREE.Vector3(shape.x, (shape.elevation ?? 0) + shape.height / 2, shape.z);
+      return marks.map((mark) => new THREE.Vector3(mark.x, mark.elevation + thickness - shape.height / 2, mark.z).applyQuaternion(turn).add(middle));
+    };
+    const most = { clearance: 2, reach: 10, buttonReach: 100, lensUp: true, ribbonUp: true, ribbonSide: true, gpioUp: true, upReach: 100 };
+    const turns = [{ rotation: 0 }, { rotation: 90 }, { rotation: 37, rotationX: 20, rotationZ: -15 }];
+    for (const type of SBC_BOARD_ORDER) {
+      const first = await sbcBoardShape({ board: type, clearance: 0 }, LIMIT);
+      for (const turn of turns) {
+        const placed: WorkplaneShape = { ...first, x: 40, z: -25, elevation: 6, ...turn, locked: false };
+        const before = pins(placed);
+        // Every setting at its most, then one at a time, then all back to nothing: the holes never move.
+        let current = placed;
+        for (const settings of [most, { clearance: 0.4 }, { clearance: 0, reach: 3 }, { clearance: 0, buttonReach: 12 }, { clearance: 0, ribbonSide: true, reach: 5 }, { clearance: 0 }]) {
+          current = await regeneratedSbcBoardShape(current, { board: type, ...settings }, LIMIT);
+          const after = pins(current);
+          expect(after.length, `${type}`).toBe(before.length);
+          after.forEach((point, index) => {
+            const label = `${type} turned ${JSON.stringify(turn)} with ${JSON.stringify(settings)}, hole ${index}`;
+            // Within 0.1 µm: the bodies are kept in 32-bit floats, nothing more.
+            expect(point.distanceTo(before[index]), label).toBeLessThan(1e-4);
+          });
+        }
+        // Back to nothing it stands exactly where it was put.
+        expect([current.x, current.z, current.elevation], `${type} ${JSON.stringify(turn)}`).toEqual([expect.closeTo(40, 6), expect.closeTo(-25, 6), expect.closeTo(6, 6)]);
+      }
+    }
+  }, 600_000);
 
   it("cuts a case wall when it is a hole", async () => {
     const board = await sbcBoardShape({ board: "pi5", clearance: 0.3 }, LIMIT);

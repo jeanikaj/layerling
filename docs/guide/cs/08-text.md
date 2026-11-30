@@ -7,13 +7,16 @@ summary: Vystouplé a zahloubené nápisy ve vestavěném či vlastním písmu, 
 
 V knihovně vyberte {{ui:shape.text}} a položte jej na plochu. Do pole {{ui:prop.text}} vpravo zadejte nápis. Níže jsou nastavení:
 
-- **{{ui:prop.font}}:** sedm vestavěných písem Multilanguage, Sans, Serif, Script, Monospace, Rounded a Stencil, které používá přímé tahy. Nový text začíná písmem Sans. Všechna obsahují akcentované znaky jako ä, ö, ü, é a znak €. Další můžete přidat, viz [Vlastní písma](#vlastni-pisma).
+- **{{ui:prop.font}}:** sedm vestavěných písem Multilanguage, Sans, Serif, Script, Monospace, Rounded a Stencil, které používá přímé tahy. Nový text začíná písmem Sans. Všechna obsahují akcentované znaky jako ä, ö, ü, é a znak €. Funguje i čínština: zjednodušené i tradiční znaky jako 说明书 a 說明書 pocházejí z písma Resource Han Rounded, z dalších souborů, které se načítají stejně, jen ty, které text potřebuje. Další můžete přidat, viz [Vlastní písma](#vlastni-pisma).
 - **{{ui:nameTag.letterSize}}:** velikost písmen při pohledu shora; jejich tloušťku určuje {{ui:prop.height}}.
 - **{{ui:prop.height}}:** vzdálenost, o kterou nápis vystupuje z povrchu.
 - **{{ui:prop.bevel}}:** změkčí hrany písmen. Počet kroků určuje {{ui:prop.segments}}.
 - **{{ui:nameTag.letterEdge}}:** zaoblí nebo zkosí horní hranu písmen, jako u jmenovky: {{ui:nameTag.edge.none}}, {{ui:nameTag.edge.round}} nebo {{ui:nameTag.edge.chamfer}}, s hodnotou {{ui:nameTag.letterEdgeSize}} (nejdřív 0,4 mm, nejvýš tak vysoká jako text). Jde dál než {{ui:prop.bevel}}, ale jen tak daleko, jak jsou tahy široké: kde je tah tenčí než dvojnásobek velikosti, hrana skončí užší horní plochou. Spodek zůstává rovný, takže jednotlivá písmena lze pak nalepit. Dokud je hrana zvolená, nahrazuje {{ui:prop.bevel}}.
+- **{{ui:prop.textEdgeSide}}:** objeví se, jakmile je zvolená hrana: {{ui:prop.textEdgeSide.top}} (výchozí, spodek rovný jako výše), {{ui:prop.textEdgeSide.bottom}} nebo {{ui:prop.textEdgeSide.both}}. Dole je pro text, který použijete jako otvor a vyříznete jím zapuštěná písmena z jiného tělesa: {{ui:nameTag.edge.chamfer}} velké jako hloubka řezu dá každému písmenu drážku do V, která se tiskne bez přemostění i na boční stěně. Kde je tah tenčí než dvojnásobek velikosti, jeho řez prostě zůstane mělčí, jako u V-frézy; u plného textu stojícího na podložce by takový tah začínal ve vzduchu a pole na to upozorní. U volby {{ui:prop.textEdgeSide.both}} je každá hrana nejvýš poloviční výšky textu. Zaoblení dole převisá u podložky, {{ui:nameTag.edge.chamfer}} se tam tiskne čistěji. Vrstvy jmenovky si hranu nechávají nahoře.
+- **Délka:** Text pojme až 250 znaků. Písmena si zachovají velikost a řádek bude tak dlouhý, jak je potřeba; kratší ho uděláte menšími písmeny. {{ui:nameTag.letterEdge}} funguje u textu do 40 znaků, protože u delšího by se počítala minuty.
 - **Rozměry:** délku a šířku nápisu upravíte úchyty nebo číselně stejně jako u jiných tvarů.
 - **{{ui:prop.textStretch}}:** Zpočátku vypnuto: písmena si drží proporce a stojí uprostřed rámečku, takže rámeček natažený víc do šířky nebo do hloubky, než slovo potřebuje, zůstane větší než písmena. Po zapnutí se písmena natáhnou v obou směrech na celý rámeček: velké písmeno lze udělat nižší nebo užší jako v Tinkercadu. Platí pro rovný text; zakřivený text má vlastní velikost písmen.
+- **{{ui:prop.textKerning}}:** Přisune k sobě dvojice písmen, mezi nimiž zůstává příliš mnoho místa, třeba AY, AV, LT nebo To, podle tvarů samotných písmen, v každém písmu, i ve vlastním. Nové texty ho mají zapnuté; texty vytvořené dřív ho mají vypnuté, aby se v uloženém projektu nic neposunulo. Písmena si ponechají velikost a rámeček se přizpůsobí. Funguje u rovného i zakřiveného textu, ne u svislého textu, arabštiny, hebrejštiny ani japonštiny.
 - **{{ui:prop.textVertical}}:** Skládá písmena shora dolů pod sebe, každé uprostřed jedné svislé čáry, třeba pro cedulku na zárubni nebo jméno podél pera. Rámeček se postaví na výšku a písmena si zachovají velikost; {{ui:prop.textSpacing}} určuje mezeru mezi nimi. U textu v oblouku tvoří písmena sloupec podél levé strany kružnice a zůstávají vzpřímená; {{ui:prop.textInwardColumn}} ho přesune na pravou stranu.
 
 Text začíná jako jediné těleso. Pro samostatnou práci s písmeny použijte {{ui:inspector.separateParts}}. Každé písmeno pak bude vlastním tvarem.
@@ -47,7 +50,7 @@ Arabština, perština, urdština a hebrejština se píší zprava doleva. První
 
 Web nemůže libovolně číst nainstalovaná písma. Odpovídající oprávnění mají jen Chrome a Edge na bezpečné stránce přes `https`, jako na layerling.com. Při provozu přes `http`, například na vlastním serveru nebo domácím Dockeru, {{ui:font.fromSystem}} chybí. Písmo pak přetáhněte z Průzkumníku. V ostatních prohlížečích vyberte jeho soubor ze složky písem. Pokud jste přístup v Chrome či Edge odmítli, můžete jej znovu povolit v nastavení webu u adresního řádku.
 
-Layerling neumí WOFF2, kolekce `.ttc` ani barevná emoji písma. Pro WOFF2 bývá dostupná varianta TTF nebo OTF. Z velmi velkých písem, například čínských, načítá prvních 8000 znaků. Proměnné písmo používá výchozí řez, obvykle běžnou tloušťku.
+Layerling neumí WOFF2, kolekce `.ttc` ani barevná emoji písma. Pro WOFF2 bývá dostupná varianta TTF nebo OTF. Z velmi velkých písem načítá 8000 znaků, nejdřív ty běžné v jazyce, pro který je písmo určené: z písma pro zjednodušenou čínštinu znaky GB2312, z písma pro tradiční znaky Big5, z japonského kandži. Písmo pro oba druhy čínštiny se řídí jazykem prohlížeče. Proměnné písmo používá výchozí řez, obvykle běžnou tloušťku.
 
 Některá písma, zejména psací a proměnná, skládají znaky z překrývajících se tahů. Při načtení je Layerling sjednotí do čistého obrysu, aby bylo těleso tisknutelné. Obrys se pak skládá z krátkých úseček místo křivek, což není běžně vidět.
 
@@ -72,6 +75,17 @@ Projekt **neukládá soubor písma**, jen obrysy použitých znaků včetně tě
 - **Zahloubený:** změňte text na {{ui:inspector.hole}}, mírně jej zasuňte do povrchu a slučte s tělesem. Písmena se vyryjí do materiálu.
 
 Pro nápis na boční stěně nejprve položte pracovní rovinu na tuto plochu, viz [Pohled a pracovní rovina](chapter:view-and-workplane).
+
+## Šablony: můstky pro střed písmen
+
+Když se text prořízne deskou, písmena jako O, A a B ztratí střed: leží volně v písmenu a vypadne. {{ui:stencilBridges.title}} ho přidrží k desce malými můstky, jako u šablony.
+
+1. Přepněte text na {{ui:inspector.hole}}, nechte ho projít deskou a vyberte obojí, seskupené nebo ne.
+2. Klikněte na {{ui:stencilBridges.title}} ve skupině {{ui:editor.section.splitShape}} na pásu, klikněte pravým tlačítkem na výběr nebo to najděte přes [[Ctrl]]+[[K]]. Můstky se oranžově ukážou tam, kam přijdou.
+3. Nastavte {{ui:stencilBridges.width}} a {{ui:stencilBridges.count}}. {{ui:stencilBridges.height}} začíná na tloušťce desky; nižší můstky leží zarovnané se spodkem, uprostřed nebo zarovnané s vrchem desky, podle {{ui:stencilBridges.position}}. U šablony na sprej nechají můstky nahoře pod sebou místo pro barvu.
+4. {{ui:stencilBridges.apply}} seskupí můstky s deskou.
+
+Každý můstek je obyčejný kvádr: otevřete skupinu, chcete-li některý posunout, smazat nebo přidat vlastní. Když později změníte text, vyberte skupinu a klikněte znovu na {{ui:stencilBridges.title}}; nové můstky nahradí staré. Text, který je jen vyrytý a neprochází skrz, můstky nedostane, protože tam nic nevypadne. Pro laser nebo plotr přidá stejné můstky export DXF a SVG, viz [Soubory, ukládání a sdílení](chapter:files-and-saving).
 
 ## Obrys, silueta a rozšíření
 
@@ -99,8 +113,10 @@ Karta {{ui:nameTag.title}} obsahuje:
 - **{{ui:nameTag.letterSize}}:** výšku velkých písmen v mm. Všechny vrstvy se přizpůsobují a zůstávají zarovnané.
 - **{{ui:prop.textVertical}}:** postaví jmenovku na výšku, písmena pod sebou, i se všemi vrstvami.
 - **{{ui:nameTag.layers}}:** řádky vrstev shora dolů. Každý má barvu, rozšíření oproti písmenům, výšku a {{ui:nameTag.noHoles}} pro vyplnění otvorů v O a A. {{ui:nameTag.corners}} určuje rohy rozšířených vrstev: {{ui:nameTag.corner.round}}, {{ui:nameTag.corner.bevel}} nebo {{ui:nameTag.corner.miter}}. Horní řádek představuje písmena. **+** přidá spodní vrstvu a **–** ji odebere. Jmenovka má dvě až šest vrstev.
-- **{{ui:nameTag.keyring}}:** přidá ke spodní vrstvě ouško s oblým koncem a otvorem na kroužek. Rozměry ouška rostou s otvorem. Výchozí otvor 3 mm má ouško široké 6,5 mm s přesahem 6,75 mm; okraj otvoru je 2 mm od okraje podložky. Nastavte {{ui:nameTag.keyringDiameter}} a {{ui:nameTag.keyringSide}}: {{ui:nameTag.side.left}}, {{ui:nameTag.side.right}} nebo {{ui:nameTag.side.top}}. Otvor prochází všemi zasaženými vrstvami a ouško se přizpůsobuje textu, velikosti i písmu. {{ui:nameTag.keyringAlong}} posouvá poutko podél jeho strany nahoru nebo dolů (nahoře doleva nebo doprava), až tam, kde by stranu opustilo; 0 je střed. Hodí se, když střed strany narazí na mezeru, třeba vedle písmene J: posuň poutko tam, kde písmeno sahá ven.
+- **{{ui:nameTag.keyring}}:** přidá ke spodní vrstvě rovné ouško s oblým koncem a otvorem na kroužek; ouško roste s otvorem. Výchozí otvor 3 mm má ouško široké 6,5 mm s přesahem 6,75 mm; okraj otvoru je 2 mm od okraje spodní vrstvy. Nastavte {{ui:nameTag.keyringDiameter}} a {{ui:nameTag.keyringSide}}: {{ui:nameTag.side.left}}, {{ui:nameTag.side.right}} nebo {{ui:nameTag.side.top}}. {{ui:nameTag.side.free}} sejme otvor ze jmenovky a postaví vedle ní samostatné {{ui:nameTag.keyringTab}} v barvě a výšce spodní vrstvy: běžný tvar, který posunete a otočíte jeho úchyty tam, kde ho jmenovka potřebuje. Jakmile je na místě, {{ui:nameTag.keyringTabFix}} v jeho vlastnostech z něj udělá součást nejbližší jmenovky přesně tam, kde stojí: otvor prochází každou vrstvou, na kterou dosáhne, ouško se spojí se spodní vrstvou a obojí zůstane u toho rohu písmen, když se změní slova nebo velikost. {{ui:nameTag.side.free}} vytáhne ouško znovu tam, kde bylo, abyste ho mohli zase posunout. Otvor prochází všemi zasaženými vrstvami a ouško se přizpůsobuje textu, velikosti i písmu. {{ui:nameTag.keyringAlong}} posouvá ouško podél jeho strany nahoru nebo dolů (nahoře doleva nebo doprava), až tam, kde by stranu opustilo; 0 je střed. Hodí se, když střed strany narazí na mezeru, třeba vedle písmene J: posuňte ouško tam, kde písmeno sahá ven.
 - **{{ui:nameTag.letterEdge}}:** upraví horní hranu písmen: {{ui:nameTag.edge.none}}, {{ui:nameTag.edge.round}} nebo {{ui:nameTag.edge.chamfer}}. {{ui:nameTag.letterEdgeSize}} začíná na 0,4 mm a nepřekročí výšku vrstvy. Funguje pro libovolné písmo i nápis. Úprava je součástí sítě písmen. Obecný nástroj hran by takový jemný text zpracovával jako náročnou síť, proto použijte tuto volbu.
+- **{{ui:nameTag.flush}}:** zapustí písmena a okraj do spodní vrstvy, takže všechny barvy končí v jedné rovné ploše; štítek tiskni touto stranou dolů na podložku. Spodní vrstva je nosná: její výška je tloušťka celého štítku. {{ui:nameTag.flushDepth}} určuje, jak hluboko sahají vrstvy nad ní, všechny společně, na začátku 0,8 mm, pro většinu PLA dost; průsvitnější filament (PETG, některé bílé) potřebuje víc, proto vytiskni zkoušku. Dokud je volba zapnutá, jsou výšky horních vrstev zašedlé. V exportu STEP jsou tyto vrstvy sítě.
+- **{{ui:tagBack.front}} | {{ui:tagBack.back}}:** přepínač nahoře na kartě. {{ui:tagBack.back}} umístí text na spodní stranu, například telefonní číslo nebo e-mail pro ztracené klíče: Enter začne nový řádek, řádky se vycentrují a vzhled určují {{ui:tagBack.size}}, {{ui:tagBack.depth}} a {{ui:tagBack.fill}}. Písmena jsou zapuštěná do spodní vrstvy a zrcadlená, takže se po otočení štítku do strany čtou správně; po volbě {{ui:tagBack.back}} se pohled otočí na spodní stranu. S volbou {{ui:tagBack.fill}} je samostatný díl v této barvě vyplní do roviny; v 3MF je to vlastní díl s vlastní barvou. Text, který se nevejde, se ořízne 1 mm od okraje a karta to oznámí. Zakřivený text zadní stranu nemá.
 
 Změny se projeví ihned. Jmenovka je skupinou: pohybuje se společně, ale vrstvy zůstávají samostatnými barevnými tělesy pro vícebarevný slicer. Pro úpravu hran konkrétní vrstvy použijte {{ui:group.editBundle}}, vyberte vrstvu a pokračujte podle [Úprav hran](chapter:edges-and-hollowing).
 
@@ -118,8 +134,11 @@ Do {{ui:textLayers.names}} zadejte nejvýše sto jmen, každé na samostatný ř
 Karta {{ui:iconTag.title}} obsahuje:
 
 - **{{ui:iconTag.replace}}:** nahradí symbol jiným souborem SVG, PNG nebo JPG při zachování vrstev a šířky.
-- **{{ui:iconTag.iconWidth}}:** šířku horního symbolu v mm; ostatní vrstvy zůstávají zarovnané.
+- **{{ui:iconTag.iconWidth}}:** šířka hotového štítku v nejširším místě bez očka na klíče, v mm. Symbol a vrstvy nad spodní se přizpůsobí a zůstanou zarovnané; širší vrstva zmenší symbol, štítek se nerozšíří.
 - **{{ui:nameTag.layers}}:** stejné řádky jako jmenovka: barva, rozšíření, {{ui:nameTag.corners}}, výška, {{ui:nameTag.noHoles}}, **+** a **–**, dvě až šest vrstev. Horní řádek je samotný symbol.
+- **{{ui:nameTag.flush}}** a **{{ui:nameTag.flushDepth}}:** jako u jmenovky: ikona a okraj se zapustí do spodní vrstvy a všechny barvy končí v jedné rovné ploše.
+- **{{ui:tagBack.front}} | {{ui:tagBack.back}}:** jako u jmenovky: text na spodní straně, například telefonní číslo.
+- **{{ui:nameTag.keyring}}:** jako u jmenovky: otvor na kroužek na klíče přes všechny vrstvy, s ouškem s oblým koncem na spodní vrstvě, mimo ikonu. {{ui:nameTag.keyringDiameter}} a {{ui:nameTag.keyringSide}} určují jeho velikost a místo; {{ui:nameTag.side.free}} dá samostatné ouško, jako u jmenovky. Ouško se tvaruje podle obrysu ikony, takže u velmi členité ikony zkontrolujte, kde se jí dotýká. {{ui:nameTag.keyringAlong}} posouvá ouško podél jeho strany, jako u jmenovky.
 - **{{ui:iconTag.count}}:** počet 1 až 100. {{ui:iconTag.fill}} jej vypočte podle podložky vybrané tiskárny. Tlačítko vytvoří kopie s mezerou 5 mm uprostřed podložky; původní štítek tvoří první kopii.
 
 SVG musí obsahovat uzavřené obrysy. Pouhé otevřené čáry nelze převést na štítek. Náčrt s výplní typu čára ji zachová a symbol tvoří plocha rozšířené čáry.
@@ -157,6 +176,7 @@ Písmena se rozmístí po kružnici se společným účařím stejně rovnoměrn
 
 - **{{ui:prop.textRadius}}**, 5 až 500 mm: poloměr kružnice, po níž vede účaří. Písmena přitom zůstávají na svém místě, mění se jen jejich zakřivení.
 - **{{ui:prop.textLetterWidth}}**, 25 až 400 %: jak široce se každé písmeno kreslí, v procentech jeho vlastní šířky. Pod 100 jsou písmena užší, nad 100 širší; jejich výška zůstává a oblouk, který zabírají, se s nimi prodlouží nebo zkrátí. Hodí se třeba pro vysoký úzký nápis na minci. U přímého textu to dělá {{ui:prop.textStretch}} s rámečkem.
+- **{{ui:prop.textFullCircle}}:** Uzavře kruh: písmena se rovnoměrně rozloží kolem celého kruhu, takže mezera mezi posledním a prvním písmenem je stejná jako mezi ostatními. Například pro datumový kroužek („1 2 3 … 31“), ciferník nebo stupnici. Má-li text mezery, je mezera i ve spoji. Spoj leží naproti středu textu; otočením textu ho posunete. Písmena si zachovají velikost, zmenší se jen text, který je pro kruh příliš dlouhý. Bez této volby zabere text nejvýše 84 % kruhu. Neplatí pro {{ui:prop.textVertical}}.
 - **{{ui:nameTag.letterSize}}:** velikost písmen nezávislá na šířce tvaru.
 - **{{ui:prop.textInward}}:** přesune text z horního na spodní oblouk; vršky písmen míří do středu.
 - **{{ui:prop.textFlipped}}:** převrátí pouze písmena pro čtení z druhé strany. Poloha textu na kružnici zůstane zachovaná.

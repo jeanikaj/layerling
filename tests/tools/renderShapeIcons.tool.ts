@@ -13,6 +13,9 @@ import { createCurvedConeGeometry } from "@/lib/curvedCone";
 import { createParaboloidGeometry } from "@/lib/roundBodyGeometry";
 import { createSlotGeometry } from "@/lib/slotGeometry";
 import { createDovetailGeometry } from "@/lib/dovetailGeometry";
+import { createScrewBossGeometry } from "@/lib/screwBoss";
+import { createSnapFitGeometry } from "@/lib/snapFit";
+import { createRibGeometry } from "@/lib/rib";
 import { createHingeGeometry } from "@/lib/hingeGeometry";
 import { createGridfinityGeometry } from "@/lib/gridfinityGeometry";
 import { createKnurlGeometry } from "@/lib/knurlGeometry";
@@ -27,6 +30,8 @@ import { createThreadGeometry } from "@/lib/threadGeometry";
 import { bentTubeNaturalDimensions, createBentTubeGeometry } from "@/lib/bentTubeGeometry";
 import { createGearGeometry } from "@/lib/gearGeometry";
 import { createHirthGeometry } from "@/lib/hirthGeometry";
+import { createPulleyGeometry } from "@/lib/pulleyGeometry";
+import { createPattiesGeometry } from "@/lib/pattiesGeometry";
 import { createFinishingWasherGeometry } from "@/lib/finishingWasherGeometry";
 import manifoldModule from "manifold-3d";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -352,6 +357,25 @@ describe("palette icons", () => {
         return prism;
       },
     });
+    // The roof (#1931): the three-sided polygon lying on one flat side, as the library tile puts it in.
+    render({
+      name: "apps/web/public/assets/editor/shape-icons-gray/roof.png",
+      height: 17,
+      lay: false,
+      azimuth: 35,
+      elevation: 26,
+      build: () => {
+        const aspect = regularPolygonAspect(3);
+        const longest = Math.max(aspect.width, aspect.depth);
+        const prism = createPrismGeometry((22 * aspect.width) / longest, 26, (22 * aspect.depth) / longest, 3).toNonIndexed();
+        prism.rotateX(-Math.PI / 2);
+        prism.computeBoundingBox();
+        const box = prism.boundingBox!;
+        prism.translate(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+        prism.computeVertexNormals();
+        return prism;
+      },
+    });
     render({
       name: "apps/web/public/assets/editor/shape-icons-gray/star.png",
       height: 10,
@@ -420,6 +444,25 @@ describe("palette icons", () => {
       build: () => createHirthGeometry(30, 10, 30, { teeth: 12, toothSize: 4.5, centerHoleSize: 9 }),
     });
     render({
+      // Patties, the pattern plate: the warp grid with few, large figures and a thick plate, so the pattern and
+      // the plate both show at the icon's size.
+      name: "apps/web/public/assets/editor/shape-icons-gray/patties.png",
+      height: 3,
+      lay: false,
+      azimuth: 28,
+      elevation: 52,
+      build: () => createPattiesGeometry(40, 3, 40, { patties: { pattern: "warp", count: 5, gap: 2.4, frame: 2.6, bulge: 28, roundness: 100 } }),
+    });
+    render({
+      // A GT2 pulley (Discussion #1319) with few teeth, so the grooves show at the icon's size; from above, for the hub and bore.
+      name: "apps/web/public/assets/editor/shape-icons-gray/pulley.png",
+      height: 15,
+      lay: false,
+      azimuth: 35,
+      elevation: 32,
+      build: () => createPulleyGeometry({ teeth: 16, pulleyBeltWidth: 7, pulleyFlange: 1.2, pulleyFlangeRise: 2, pulleyHubHeight: 6, pulleyHubDiameter: 9, centerHoleSize: 4 }),
+    });
+    render({
       name: "apps/web/public/assets/editor/shape-icons-gray/paraboloid.png",
       height: 22,
       lay: false,
@@ -449,6 +492,33 @@ describe("palette icons", () => {
         height: 8,
         dovetailNeckWidth: 16,
       }),
+    });
+    render({
+      // A post with its hole and four gussets, from above so the hole shows.
+      name: "apps/web/public/assets/editor/shape-icons-gray/screwBoss.png",
+      height: 12,
+      lay: false,
+      azimuth: 35,
+      elevation: 32,
+      build: () => createScrewBossGeometry({ width: 20, depth: 20, height: 14, screwBossDiameter: 9, screwBossGussets: 4, screwBossGussetHeight: 8, screwBossGussetThickness: 2 }, 64),
+    });
+    render({
+      // The hook and its catch from the side, a little turned, so the barb under the ledge reads.
+      name: "apps/web/public/assets/editor/shape-icons-gray/snapFit.png",
+      height: 16,
+      lay: false,
+      azimuth: 70,
+      elevation: 15,
+      build: () => createSnapFitGeometry({ width: 8, depth: 10, height: 16, snapFitUndercut: 1.6, snapFitThickness: 2 }),
+    });
+    render({
+      // The gusset: a triangle against a wall reads as a brace more clearly than a plain strip.
+      name: "apps/web/public/assets/editor/shape-icons-gray/rib.png",
+      height: 14,
+      lay: false,
+      azimuth: 35,
+      elevation: 20,
+      build: () => createRibGeometry({ width: 16, depth: 3, height: 16, ribStyle: "gusset" }),
     });
     render({
       name: "apps/web/public/assets/editor/shape-icons-gray/counterbore.png",
@@ -575,6 +645,24 @@ describe("palette icons", () => {
       build: () => createVaseGeometry({ width: 90, depth: 90, height: 180, vase: { ribCount: 24, ribDepth: 2.4, quality: "entwurf" } }),
     });
     render({
+      // The plant pot the library puts down: the classic pot, as it stands.
+      name: "apps/web/public/assets/editor/shape-icons-gray/planter.png",
+      height: 120,
+      lay: false,
+      azimuth: 30,
+      elevation: 24,
+      build: () => createVaseGeometry({ width: 140, depth: 140, height: 120, vase: { profile: "topfKlassik", body: "hohl", wall: 4, bottom: 4, quality: "entwurf" } }),
+    });
+    render({
+      // The lampshade the library puts down, as it hangs: turned over, with grooves, seen a little from below its rim.
+      name: "apps/web/public/assets/editor/shape-icons-gray/lampshade.png",
+      height: 160,
+      lay: false,
+      azimuth: 30,
+      elevation: 14,
+      build: () => createVaseGeometry({ width: 180, depth: 180, height: 160, vase: { profile: "schirmGlocke", body: "hohl", wall: 3, lamp: "haengend", effect: "rillen", ribCount: 28, ribDepth: 3, quality: "entwurf" } }).rotateX(Math.PI).translate(0, 160, 0),
+    });
+    render({
       name: "apps/web/public/assets/editor/shape-icons-gray/roundedBox.png",
       height: 20,
       lay: false,
@@ -611,7 +699,8 @@ describe("palette icons", () => {
         build: () => createBentTubeGeometry({ ...fields, ...natural }),
       });
     }
-  });
+  // Every icon in one go: well past the default five seconds on a busy machine.
+  }, 60_000);
 });
 
 describe("palette icon of the name tag (#215)", () => {

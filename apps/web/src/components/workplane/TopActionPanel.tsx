@@ -3,16 +3,19 @@
 import { DEFAULT_STENCIL_BRIDGES, MAX_BRIDGE_COUNT, normalizedStencilBridges, type StencilBridgeOptions } from "@/lib/stencilBridges";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
-import { CloudUpload, Download, EyeOff, FilePlus2, FolderOpen, ImagePlus, Info, X } from "lucide-react";
+import { ArchiveRestore, CloudUpload, Download, EyeOff, FilePlus2, FolderOpen, ImagePlus, Info, Server, X, RotateCcw } from "lucide-react";
+import { OPEN_FILE_BACKUPS_EVENT } from "@/lib/fileBackups";
+import { DRAWING_INFO_MAX_LENGTH, drawingPrintPaper, readDesignDrawingInfo, readDrawingPrintPaper, readDrawnBy, writeDesignDrawingInfo, writeDrawingPrintPaper, writeDrawnBy, type DesignDrawingInfo, type DrawingInfo, type DrawingPrintPaper } from "@/lib/drawingInfo";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
 import { ToolbarImportIcon } from "../icons";
 import { AttachmentsPanel } from "./AttachmentsPanel";
+import { ServerDesignPicker } from "./ServerDesignPicker";
 import { DEFAULT_INFILL_PERCENT, DEFAULT_PRINT_MATERIAL, DEFAULT_WALLS, INFILL_CHOICES, PRINT_MATERIALS, WALL_CHOICES, normalizeInfillPercent, normalizePrintMaterial, normalizeWalls, printEstimateWithInfill, type PrintMaterial } from "@/lib/printEstimate";
 import { type EditorHistoryExportLimit } from "@/lib/editorHistory";
-import { projectExportFileName, stlNameAsksForNewFile } from "@/lib/exportNames";
-import { readImportSvgWidth, readKeepSvgPage, setImportSvgWidth, storeKeepSvgPage } from "@/lib/importPreferences";
+import { isUntitledName, projectExportFileName, suggestedExportName, stlNameAsksForNewFile } from "@/lib/exportNames";
+import { DEFAULT_IMPORT_COLOR, readImportColor, readImportSvgWidth, readKeepMeshPosition, readKeepSvgPage, setImportSvgWidth, storeImportColor, storeKeepMeshPosition, storeKeepSvgPage } from "@/lib/importPreferences";
 import { lylFileAccessSupported } from "@/lib/lylFileAccess";
 import { hasOwnShapeName } from "@/lib/shapeCatalog";
 import type { ProjectAttachment, WorkplaneShape } from "@/types/layerling";
@@ -34,8 +37,10 @@ export function TopActionPanel({
   panel,
   projectName,
   shapeCount,
+  onlyBody = false,
   scopeLabel,
   selectionLeavesOut,
+  plateScope,
   onSelectAll,
   onlyHoles,
   hiddenCount = 0,
@@ -45,9 +50,11 @@ export function TopActionPanel({
   onExport,
   stlFileName = null,
   onExportLyl,
+  lylSelectedCount = 0,
   onExportStep,
   onExportDrawing,
   drawingExporting,
+  drawingProjectId = null,
   onExportImage,
   sharedProjectsEnabled,
   lylExporting,
@@ -56,6 +63,7 @@ export function TopActionPanel({
   onPickFile,
   onPickProjectFile,
   onPickInsertProjectFile,
+  onInsertDesignFile,
   onPickReferenceImage,
   workspaceHistoryLimit,
   attachments,
@@ -68,9 +76,13 @@ export function TopActionPanel({
   panel: Exclude<TopPanel, null>;
   projectName: string;
   shapeCount: number;
+  /** The body to be exported is the only one in the design, hidden ones counted. */
+  onlyBody?: boolean;
   scopeLabel: "selected" | "total";
   /** Set when a selection is exported that leaves out visible bodies: how many are selected, how many are visible. */
   selectionLeavesOut?: { selected: number; total: number } | null;
+  /** With several build plates and nothing selected (#456): what to write - all plates, one file per plate, or one plate. */
+  plateScope?: { plates: readonly string[]; /** Each plate's own name, "" without one: what a plate's file is called (#1860). */ names?: readonly string[]; value: "all" | "each" | number; onChange: (value: "all" | "each" | number) => void } | null;
   onSelectAll?: () => void;
   onlyHoles?: boolean;
   /** Ausgeblendete Teile, die der Export auslaesst - gesagt, bevor er laeuft. */
@@ -82,10 +94,14 @@ export function TopActionPanel({
   onExport: (format: DirectExportFormat, exportName: string, chooseFile?: boolean, svgView?: SvgExportView, toServer?: boolean, bridges?: StencilBridgeOptions | null) => void;
   /** The STL file this design exports into, once one was chosen (Chrome and Edge). */
   stlFileName?: string | null;
-  onExportLyl: (exportName: string, historyLimit: LylHistoryLimit, target?: LylExportTarget) => void;
+  onExportLyl: (exportName: string, historyLimit: LylHistoryLimit, target?: LylExportTarget, selectedOnly?: boolean) => void;
+  /** How many objects are selected for the .lyl's "Selected only" choice; 0 offers only the whole design. */
+  lylSelectedCount?: number;
   onExportStep: (exportName: string, toServer?: boolean) => void;
-  onExportDrawing: (exportName: string, format: "svg" | "pdf", toServer?: boolean) => void;
+  onExportDrawing: (exportName: string, format: "svg" | "pdf", toServer?: boolean, info?: DrawingInfo, printPaper?: DrawingPrintPaper) => void;
   drawingExporting: boolean;
+  /** The design whose drawing number and revision the 2D tab shows and keeps (forum, Lofo). */
+  drawingProjectId?: string | null;
   onExportImage: (exportName: string, options: ViewImageOptions, toServer?: boolean) => void;
   sharedProjectsEnabled: boolean;
   lylExporting: boolean;
@@ -94,6 +110,8 @@ export function TopActionPanel({
   onPickFile: () => void;
   onPickProjectFile: () => void;
   onPickInsertProjectFile: () => void;
+  /** A design file fetched from the server, to insert like one picked on the computer (Discussion #1378). */
+  onInsertDesignFile: (file: File) => void | Promise<void>;
   /** A reference image to line parts up on (#680). */
   onPickReferenceImage: () => void;
   workspaceHistoryLimit: LylHistoryLimit;
@@ -105,25 +123,65 @@ export function TopActionPanel({
   onAttachmentView: (attachment: ProjectAttachment) => void;
   onAttachmentNotice: (message: string) => void;
 }) {
+  const [serverDesignsOpen, setServerDesignsOpen] = useState(false);
   const [keepSvgPage, setKeepSvgPage] = useState(false);
   useEffect(() => setKeepSvgPage(readKeepSvgPage()), []);
+  const [keepMeshPosition, setKeepMeshPosition] = useState(false);
+  const [importColor, setImportColor] = useState(DEFAULT_IMPORT_COLOR);
+  useEffect(() => setImportColor(readImportColor()), []);
+  useEffect(() => setKeepMeshPosition(readKeepMeshPosition()), []);
   // The width a picture or an SVG comes in at; empty keeps its own size, and it counts for the next import only.
   const [svgWidthText, setSvgWidthText] = useState(() => { const width = readImportSvgWidth(); return width ? String(width) : ""; });
   const [exportFormat, setExportFormat] = useState<ExportFormat>("stl");
   const [drawingFormat, setDrawingFormat] = useState<"svg" | "pdf">("pdf");
+  // The paper the printer takes; kept in this browser. Only the PDF has pages, so only it asks.
+  const [printPaper, setPrintPaper] = useState<DrawingPrintPaper>("A4");
+  useEffect(() => setPrintPaper(readDrawingPrintPaper()), []);
+  // The title block's number and revision belong to the design, the name to this browser; each is kept as it is typed.
+  const [drawingInfo, setDrawingInfo] = useState<DesignDrawingInfo>(() => readDesignDrawingInfo(drawingProjectId));
+  const [drawnBy, setDrawnBy] = useState(readDrawnBy);
+  useEffect(() => setDrawingInfo(readDesignDrawingInfo(drawingProjectId)), [drawingProjectId]);
+  const changeDrawingInfo = (patch: Partial<DesignDrawingInfo>) => {
+    const next = { ...drawingInfo, ...patch };
+    setDrawingInfo(next);
+    writeDesignDrawingInfo(drawingProjectId, next);
+  };
   const [svgView, setSvgView] = useState<SvgExportView>("silhouette");
   const [dxfView, setDxfView] = useState<DxfExportView>("silhouette");
   // Stencil bridges for the parts a cut would let fall out (the middle of an "o"): off unless asked for.
   const [bridgesOn, setBridgesOn] = useState(false);
   const [bridges, setBridges] = useState<StencilBridgeOptions>(DEFAULT_STENCIL_BRIDGES);
-  // One body with a name of its own is exported under that name; a design file keeps the design's name.
+  // One body with a name of its own is exported under that name, unless it is all there is in the design; a design file keeps the design's name.
   const ownObjectName = estimateShapes.length === 1 && hasOwnShapeName(estimateShapes[0]) ? estimateShapes[0].name!.trim() : null;
-  const suggestedName = ownObjectName && exportFormat !== "lyl" ? ownObjectName : projectName;
+  // One build plate chosen (#1860): the file starts out under the plate's name, not the design's.
+  const chosenPlate = plateScope && typeof plateScope.value === "number" && exportFormat !== "lyl" && exportFormat !== "png" ? plateScope.value : null;
+  const suggestedName = suggestedExportName(
+    projectName,
+    exportFormat !== "lyl" ? ownObjectName : null,
+    chosenPlate !== null && plateScope?.plates[chosenPlate] ? { label: plateScope.plates[chosenPlate], name: plateScope.names?.[chosenPlate] ?? "" } : null,
+    onlyBody ? { untitled: isUntitledName(projectName, t("dashboard.untitledDesign")) } : null,
+  );
   const [exportName, setExportName] = useState(suggestedName);
   const previousSuggestedNameRef = useRef(suggestedName);
+  // Ready to type a new name when Export opens: the field takes the focus with the name selected, so typing replaces it
+  // (Discussion #1507) - except on a touch screen, where focusing it would pop up the keyboard. The name is selected here
+  // too, as the field's focus handler does not run while the window itself is not focused.
+  const exportNameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (panel !== "export") return;
+    const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+    const field = exportNameRef.current;
+    if (touch || !field) return;
+    field.focus({ preventScroll: true });
+    field.select();
+  }, [panel]);
   // Starts at the history setting from the workspace settings, so a project
   // file carries what the editor keeps unless it is changed here.
   const [lylHistoryLimit, setLylHistoryLimit] = useState<LylHistoryLimit>(workspaceHistoryLimit);
+  // The whole design (as before) or only the selected objects, as a design of their own; with nothing selected only
+  // the whole design is there to save.
+  const [lylScopeChoice, setLylScopeChoice] = useState<"all" | "selected">("all");
+  const lylSelectedOnly = lylScopeChoice === "selected" && lylSelectedCount > 0;
   useEffect(() => setLylHistoryLimit(workspaceHistoryLimit), [workspaceHistoryLimit]);
   // A name that is still the one suggested follows a new suggestion; a typed one stays.
   useEffect(() => {
@@ -131,14 +189,15 @@ export function TopActionPanel({
     setExportName((current) => current === previousSuggestedName ? suggestedName : current);
     previousSuggestedNameRef.current = suggestedName;
   }, [suggestedName]);
-  // A custom number from the settings joins the usual stops in its place; the last stop, None,
+  // A custom number from the settings joins the usual stops in its place; the first stop, None,
   // saves the design with its current state only, for sharing a file without its undo steps (#246).
+  // More history lies to the right, as on the slider in the workspace settings (#1631).
   const lylHistoryLimits = useMemo<readonly LylHistoryLimit[]>(() => {
-    const presets: number[] = [100, 50, 30];
+    const presets: number[] = [30, 50, 100];
     const numbers = typeof workspaceHistoryLimit === "number" && !presets.includes(workspaceHistoryLimit)
-      ? [...presets, workspaceHistoryLimit].sort((a, b) => b - a)
+      ? [...presets, workspaceHistoryLimit].sort((a, b) => a - b)
       : presets;
-    return ["unlimited", ...numbers, 0];
+    return [0, ...numbers, "unlimited"];
   }, [workspaceHistoryLimit]);
   const lylHistoryLimitIndex = Math.max(0, lylHistoryLimits.indexOf(lylHistoryLimit));
   const [printMaterial, setPrintMaterial] = useState<PrintMaterial>(() => {
@@ -274,10 +333,11 @@ export function TopActionPanel({
   const selectedExport = exportDetails[exportFormat];
   const runSelectedExport = (toServer = false) => {
     if (drawingExporting || stepExporting || lylExporting) return;
-    if (exportFormat === "drawing") onExportDrawing(exportName, drawingFormat, toServer);
+    // The fields as they stand go with the export, also for a design that has no place to keep them yet.
+    if (exportFormat === "drawing") onExportDrawing(exportName, drawingFormat, toServer, { ...drawingInfo, drawnBy }, printPaper);
     else if (exportFormat === "step") onExportStep(exportName, toServer);
     else if (exportFormat === "png") onExportImage(exportName, imageOptions, toServer);
-    else if (exportFormat === "lyl") onExportLyl(exportName, lylHistoryLimit, lylFileAccessSupported() ? "fileAs" : "download");
+    else if (exportFormat === "lyl") onExportLyl(exportName, lylHistoryLimit, lylFileAccessSupported() ? "fileAs" : "download", lylSelectedOnly);
     else {
       const view = exportFormat === "dxf" ? dxfView : svgView;
       // Bridges go into a cut outline: the DXF, or the SVG's silhouette.
@@ -327,6 +387,18 @@ export function TopActionPanel({
               <small>{t("import.insertProjectHint")}</small>
             </span>
           </button>
+          {sharedProjectsEnabled ? (
+            <>
+              <button className="open-lyl-project-button" type="button" onClick={() => setServerDesignsOpen((open) => !open)} aria-expanded={serverDesignsOpen} data-testid="import-insert-from-server">
+                <span className="open-lyl-project-icon"><Server size={18} /></span>
+                <span>
+                  <strong>{t("import.insertFromServer")}</strong>
+                  <small>{t("import.insertFromServerHint")}</small>
+                </span>
+              </button>
+              {serverDesignsOpen ? <ServerDesignPicker onInsertFile={onInsertDesignFile} /> : null}
+            </>
+          ) : null}
           <button className="open-lyl-project-button" type="button" onClick={onPickReferenceImage} data-testid="import-reference-image">
             <span className="open-lyl-project-icon"><ImagePlus size={18} /></span>
             <span>
@@ -364,6 +436,46 @@ export function TopActionPanel({
             />
             <span>{t("import.keepSvgPage")}</span>
           </label>
+          <label className="import-option" title={t("import.keepMeshPositionHint")}>
+            <input
+              type="checkbox"
+              checked={keepMeshPosition}
+              data-testid="import-keep-mesh-position"
+              onChange={(event) => {
+                setKeepMeshPosition(event.currentTarget.checked);
+                storeKeepMeshPosition(event.currentTarget.checked);
+              }}
+            />
+            <span>{t("import.keepMeshPosition")}</span>
+          </label>
+          {/* For files without colours of their own (Discussion #2079). */}
+          <div className="import-option import-color-option" title={t("import.colorHint")}>
+            <label>
+              <input
+                type="color"
+                value={importColor}
+                data-testid="import-color"
+                onChange={(event) => {
+                  setImportColor(event.currentTarget.value);
+                  storeImportColor(event.currentTarget.value);
+                }}
+              />
+              <span>{t("import.color")}</span>
+            </label>
+            {importColor !== DEFAULT_IMPORT_COLOR ? (
+              <button
+                type="button"
+                aria-label={t("import.colorReset")}
+                title={t("import.colorReset")}
+                onClick={() => {
+                  setImportColor(DEFAULT_IMPORT_COLOR);
+                  storeImportColor(DEFAULT_IMPORT_COLOR);
+                }}
+              >
+                <RotateCcw size={15} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
           <label className="import-option import-width-option" title={t("import.svgWidthHint")}>
             <span>{t("import.svgWidth")}</span>
             <input
@@ -387,6 +499,7 @@ export function TopActionPanel({
             <label htmlFor="export-file-name">{t("export.fileName")}</label>
             <div className="export-file-input-wrap">
               <input
+                ref={exportNameRef}
                 id="export-file-name"
                 className="export-file-input"
                 value={exportName}
@@ -408,7 +521,7 @@ export function TopActionPanel({
                 <strong>{t("export.format")}</strong>
               </div>
               <span className="export-scope-badge">{exportFormat === "lyl"
-                  ? t("export.fullProject")
+                  ? lylSelectedOnly ? t("export.lylSelectedBadge", { count: lylSelectedCount }) : t("export.fullProject")
                   : exportFormat === "png"
                   ? t("export.png.scope")
                   : t(scopeLabel === "selected" ? "export.scopeSelected" : "export.scopeTotal", { count: shapeCount })}</span>
@@ -439,6 +552,39 @@ export function TopActionPanel({
                   <option value="svg">SVG</option>
                 </select>
               </label>
+              {drawingFormat === "pdf" ? (
+                <>
+                  <label>
+                    <strong>{t("export.drawing.paper")}</strong>{" "}
+                    <select aria-label={t("export.drawing.paper")} value={printPaper} data-testid="drawing-paper"
+                      onChange={(event) => { const paper = drawingPrintPaper(event.target.value); setPrintPaper(paper); writeDrawingPrintPaper(paper); }}>
+                      <option value="A4">A4</option>
+                      <option value="A3">A3</option>
+                      <option value="Letter">US Letter</option>
+                      <option value="Tabloid">US Tabloid</option>
+                    </select>
+                  </label>
+                  <p className="export-drawing-info-hint">{t("export.drawing.paperHint")}</p>
+                </>
+              ) : null}
+              <div className="export-drawing-info" data-help-section="exporting">
+                <label>
+                  <span>{t("export.drawing.number")}</span>
+                  <input type="text" value={drawingInfo.number} maxLength={DRAWING_INFO_MAX_LENGTH} spellCheck={false} data-testid="drawing-number"
+                    onChange={(event) => changeDrawingInfo({ number: event.currentTarget.value })} />
+                </label>
+                <label>
+                  <span>{t("export.drawing.revision")}</span>
+                  <input type="text" value={drawingInfo.revision} maxLength={DRAWING_INFO_MAX_LENGTH} spellCheck={false} data-testid="drawing-revision"
+                    onChange={(event) => changeDrawingInfo({ revision: event.currentTarget.value })} />
+                </label>
+                <label>
+                  <span>{t("export.drawing.drawnBy")}</span>
+                  <input type="text" value={drawnBy} maxLength={DRAWING_INFO_MAX_LENGTH} spellCheck={false} autoComplete="name" data-testid="drawing-drawn-by"
+                    onChange={(event) => { setDrawnBy(event.currentTarget.value); writeDrawnBy(event.currentTarget.value); }} />
+                </label>
+                <p className="export-drawing-info-hint">{t("export.drawing.infoHint")}</p>
+              </div>
             </section>
           ) : null}
 
@@ -466,6 +612,27 @@ export function TopActionPanel({
                 </select>
               </label>
               <StencilBridgeControls on={bridgesOn} options={bridges} onToggle={setBridgesOn} onChange={setBridges} />
+            </section>
+          ) : null}
+
+          {exportsBodies && plateScope ? (
+            <section className="export-setting-section export-plate-scope">
+              <label>
+                <strong>{t("export.plates")}</strong>{" "}
+                <select
+                  aria-label={t("export.plates")}
+                  value={String(plateScope.value === "each" && !(exportFormat === "stl" || exportFormat === "3mf" || exportFormat === "obj") ? "all" : plateScope.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    plateScope.onChange(value === "all" || value === "each" ? value : Number(value));
+                  }}
+                >
+                  <option value="all">{t("export.platesAll", { count: plateScope.plates.length })}</option>
+                  {exportFormat === "stl" || exportFormat === "3mf" || exportFormat === "obj" ? <option value="each">{t("export.platesEach")}</option> : null}
+                  {plateScope.plates.map((label, index) => <option key={index} value={String(index)}>{label}</option>)}
+                </select>
+              </label>
+              <p className="export-plate-scope-hint">{t("export.platesHint")}</p>
             </section>
           ) : null}
 
@@ -587,6 +754,36 @@ export function TopActionPanel({
           ) : null}
 
           {exportFormat === "lyl" ? (
+            <section className="export-setting-section lyl-scope-section">
+              <div className="export-section-heading">
+                <div>
+                  <strong>{t("export.lylScope")}</strong>
+                  <span>{lylSelectedCount > 0 ? t("export.lylScopeHint") : t("export.lylScopeNoSelection")}</span>
+                </div>
+              </div>
+              <div className="shell-opening-options" role="radiogroup" aria-label={t("export.lylScope")}>
+                {(["all", "selected"] as const).map((option) => {
+                  const active = option === "selected" ? lylSelectedOnly : !lylSelectedOnly;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={active ? "active" : ""}
+                      disabled={option === "selected" && lylSelectedCount === 0}
+                      onClick={() => setLylScopeChoice(option)}
+                    >
+                      {option === "all" ? t("export.fullProject") : t("export.lylSelectedOption", { count: lylSelectedCount })}
+                    </button>
+                  );
+                })}
+              </div>
+              {lylSelectedOnly ? <p className="export-plate-scope-hint">{t("export.lylSelectedNote")}</p> : null}
+            </section>
+          ) : null}
+
+          {exportFormat === "lyl" && !lylSelectedOnly ? (
             <section className="export-setting-section lyl-history-section">
               <div className="export-section-heading">
                 <div>
@@ -637,11 +834,17 @@ export function TopActionPanel({
                   <span>{t("export.stlSaveAs")}</span>
                 </button>
               ) : null}
+              {exportFormat === "lyl" ? (
+                <button className="export-shared-button" type="button" title={t("backups.openTitle")} onClick={() => window.dispatchEvent(new Event(OPEN_FILE_BACKUPS_EVENT))}>
+                  <ArchiveRestore />
+                  <span>{t("backups.title")}</span>
+                </button>
+              ) : null}
               {exportFormat === "lyl" && sharedProjectsEnabled ? (
                 <button
                   className="export-shared-button"
                   type="button"
-                  onClick={() => onExportLyl(exportName, lylHistoryLimit, "shared")}
+                  onClick={() => onExportLyl(exportName, lylHistoryLimit, "shared", lylSelectedOnly)}
                   disabled={lylExporting || stepExporting || drawingExporting}
                 >
                   <CloudUpload />

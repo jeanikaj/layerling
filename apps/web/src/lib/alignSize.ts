@@ -45,8 +45,88 @@ export function frameAabb(shape: WorkplaneShape, axes: AlignAxes): Cuboid {
   return cuboidAlongAxes(corners, axes) ?? box;
 }
 
+/**
+ * The boxes already measured, per part and per set of axes. A twisted part is cut into thousands of
+ * bands each time its mesh is built, and the align tool asks for every part's box once for each of its
+ * nine dots: with two twisted boxes that took seconds before the tool came up (Discussion #1266). A part
+ * in the editor's state is replaced, never changed, when it moves or changes, so its object is the key.
+ */
+const measuredBounds = new WeakMap<WorkplaneShape, Map<string, Cuboid>>();
+
+function axesKey(axes: AlignAxes | null) {
+  return axes ? [axes.x, axes.y, axes.z].map((axis) => `${axis.x},${axis.y},${axis.z}`).join(";") : "world";
+}
+
+/**
+ * A part hidden inside a group still counts for the group's size, as its selection frame shows it: a wide
+ * hidden cylinder on an axle keeps the group centred on the axle when it is aligned (#1323). Only the
+ * alignment measures it so; the export and the display mesh leave a hidden part out.
+ */
+function withHiddenGroupPartsShown(shape: WorkplaneShape): WorkplaneShape {
+  if (!shape.groupedShapes?.length || shape.importedMesh) return shape;
+  let changed = false;
+  const groupedShapes = shape.groupedShapes.flatMap((part) => {
+    const inner = withHiddenGroupPartsShown(part);
+    // A group with a hole inside this one: its hidden solids stand beside its body, in the same place in this group.
+    const hiddenOfCut = part.hidden ? null : hiddenPartsOfCutGroup(part);
+    if (!part.hidden && inner === part && !hiddenOfCut) return [part];
+    changed = true;
+    return hiddenOfCut ? [inner, hiddenOfCut] : [{ ...inner, hidden: false }];
+  });
+  return changed ? { ...shape, groupedShapes } : shape;
+}
+
+/**
+ * The solids hidden in a group cut into one body (a group with a hole), which its body leaves out, as a group of
+ * their own in the same place and frame; null when it has none. They count for the alignment all the same (#1323).
+ */
+function hiddenPartsOfCutGroup(shape: WorkplaneShape): WorkplaneShape | null {
+  const mesh = shape.importedMesh;
+  const hidden = shape.groupedShapes?.filter((part) => part.hidden && !part.hole) ?? [];
+  if (!mesh || hidden.length === 0) return null;
+  return {
+    ...shape,
+    importedMesh: undefined,
+    hidden: false,
+    // A group saved without the size it was built at had the box of its body.
+    groupedBaseWidth: shape.groupedBaseWidth ?? mesh.baseWidth,
+    groupedBaseHeight: shape.groupedBaseHeight ?? mesh.baseHeight,
+    groupedBaseDepth: shape.groupedBaseDepth ?? mesh.baseDepth,
+    groupedShapes: hidden.map((part) => ({ ...withHiddenGroupPartsShown(part), hidden: false })),
+  };
+}
+
+function unionBounds(a: Cuboid, b: Cuboid): Cuboid {
+  return {
+    minX: Math.min(a.minX, b.minX),
+    maxX: Math.max(a.maxX, b.maxX),
+    minY: Math.min(a.minY, b.minY),
+    maxY: Math.max(a.maxY, b.maxY),
+    minZ: Math.min(a.minZ, b.minZ),
+    maxZ: Math.max(a.maxZ, b.maxZ),
+  };
+}
+
+/** The box of a part as the alignment measures it, along a workplane's axes or the world's, measured once per part. */
+export function alignBounds(shape: WorkplaneShape, axes: AlignAxes | null = null): Cuboid {
+  let byAxes = measuredBounds.get(shape);
+  if (!byAxes) {
+    byAxes = new Map();
+    measuredBounds.set(shape, byAxes);
+  }
+  const key = axesKey(axes);
+  const known = byAxes.get(key);
+  if (known) return { ...known };
+  const measure = (part: WorkplaneShape) => (axes ? frameAabb(part, axes) : meshAabb(part));
+  const hiddenOfCut = hiddenPartsOfCutGroup(shape);
+  const own = measure(withHiddenGroupPartsShown(shape));
+  const bounds = hiddenOfCut ? unionBounds(own, measure(hiddenOfCut)) : own;
+  byAxes.set(key, { ...bounds });
+  return bounds;
+}
+
 function boundsOf(shape: WorkplaneShape, axes: AlignAxes | null) {
-  return axes ? frameAabb(shape, axes) : meshAabb(shape);
+  return alignBounds(shape, axes);
 }
 
 function range(bounds: Cuboid, axis: AlignAxis) {

@@ -17,11 +17,11 @@ Myszą:
 | klikasz dwukrotnie pustą płaszczyznę roboczą albo obok płyty | przesuwasz widok tak, żeby to miejsce znalazło się na środku, a widok obraca się potem wokół niego |
 | klikasz dwukrotnie puste miejsce płaszczyzny roboczej albo obok płyty | przesuwasz widok tak, że to miejsce jest na środku; potem widok obraca się wokół niego |
 
-Szybkość przybliżania kółkiem ustawia {{ui:workspace.zoomSpeed}} w ustawieniach, w sekcji {{ui:workspace.appearance}}: suwak od 1 do 14, na początek 5. Ustawia on tylko kółko i touchpad: przyciski oraz klawisze [[+]] i [[−]] zawsze przybliżają tymi samymi małymi krokami. Jeden ząbek kółka myszy przybliża tak samo w każdej przeglądarce, a touchpad przybliża zależnie od tego, jak daleko przesuniesz palce.
+Szybkość przybliżania kółkiem ustawia {{ui:workspace.zoomSpeed}} w ustawieniach, w sekcji {{ui:workspace.controls}}: suwak od 1 do 14, na początek 5. Ustawia on tylko kółko i touchpad: przyciski oraz klawisze [[+]] i [[−]] zawsze przybliżają tymi samymi małymi krokami. Jeden ząbek kółka myszy przybliża tak samo w każdej przeglądarce, a touchpad przybliża zależnie od tego, jak daleko przesuniesz palce. Tuż pod nim {{ui:workspace.panSpeed}} ustawia, jak szybko widok podąża za myszą przy przesuwaniu: suwak od 1 do 9; przy 5, od czego zaczyna, chwycony punkt zostaje pod kursorem.
 
-**Przyciski myszy jak w slicerze.** Jeśli przywykłeś do Bambu Studio albo OrcaSlicer, ustaw w ustawieniach, w sekcji {{ui:workspace.appearance}}, {{ui:workspace.mouseScheme}} na {{ui:workspace.mouseSchemeSlicer}}. Przeciągnięcie lewym przyciskiem po pustym miejscu obraca wtedy widok, prawy przycisk przesuwa go tak jak środkowy, a [[Shift]] z przeciągnięciem lewym rysuje ramkę zaznaczenia. Przeciągnięcie bryły nadal ją przesuwa, a krótkie kliknięcie prawym nadal otwiera menu. W szkicu prawy przycisk też przesuwa widok.
+**Przyciski myszy jak w slicerze.** Jeśli przywykłeś do Bambu Studio albo OrcaSlicer, ustaw w ustawieniach, w sekcji {{ui:workspace.controls}}, {{ui:workspace.mouseScheme}} na {{ui:workspace.mouseSchemeSlicer}}. Przeciągnięcie lewym przyciskiem po pustym miejscu obraca wtedy widok, prawy przycisk przesuwa go tak jak środkowy, a [[Shift]] z przeciągnięciem lewym rysuje ramkę zaznaczenia. Przeciągnięcie bryły nadal ją przesuwa, a krótkie kliknięcie prawym nadal otwiera menu. W szkicu prawy przycisk też przesuwa widok.
 
-**Mysz 3D.** SpaceMouse albo inna mysz 3D obraca, przesuwa i przybliża widok 3D: odepchnij nakładkę od siebie, aby przybliżyć, przesuń ją, aby przesunąć widok, przechyl ją, aby pochylić widok, i przekręć ją, aby obrócić widok dookoła. W ustawieniach, w sekcji {{ui:workspace.appearance}}, kliknij {{ui:workspace.spaceMouseConnect}} i wybierz urządzenie w oknie, które otworzy przeglądarka. Przeglądarka zapamiętuje ten wybór, więc trzeba to zrobić tylko raz. Działa to w Chrome i Edge, które mają dostęp do takich urządzeń. Firefox i Safari go nie mają.
+**Mysz 3D.** SpaceMouse albo inna mysz 3D obraca, przesuwa i przybliża widok 3D: odepchnij nakładkę od siebie, aby przybliżyć, przesuń ją, aby przesunąć widok, przechyl ją, aby pochylić widok, i przekręć ją, aby obrócić widok dookoła. W ustawieniach, w sekcji {{ui:workspace.controls}}, kliknij {{ui:workspace.spaceMouseConnect}} i wybierz urządzenie w oknie, które otworzy przeglądarka. Przeglądarka zapamiętuje ten wybór, więc trzeba to zrobić tylko raz. Działa to w Chrome i Edge, które mają dostęp do takich urządzeń. Firefox i Safari go nie mają. Jeśli któryś kierunek działa odwrotnie, zaznacz go pod przyciskiem: przesunięcie na boki, przesunięcie w górę i w dół, powiększenie, pochylenie lub obrót. Niektóre myszy 3D przeglądarka znajduje także jako kontroler do gier; layerling używa wtedy takiej myszy samodzielnie, gdy tylko poruszysz kapslem, bez klikania {{ui:workspace.spaceMouseConnect}} po ponownym uruchomieniu. Mysz używana jako kontroler do gier pamięta zaznaczone kierunki osobno od tych, które obowiązują po {{ui:workspace.spaceMouseConnect}}, bo niektóre urządzenia działają tam odwrotnie; wiersz pod polami mówi, kiedy mysz jest odczytywana w ten sposób. To, jak szybko porusza widokiem, ustawiasz suwakiem {{ui:workspace.spaceMouseSpeed}} pod polami; {{ui:workspace.zoomSpeed}} i {{ui:workspace.panSpeed}} dotyczą tylko zwykłej myszy.
 
 Na tablecie lub telefonie dwa palce przybliżają (rozsuwanie i ściąganie) i przesuwają widok (przesuwanie razem). Jeden palec na pustym miejscu obraca widok, a stuknięcie tam czyści zaznaczenie. Na kształcie lub uchwycie palec działa na projekt, tak jak lewy przycisk myszy. Aby obracać widok palcem, który zaczyna ruch także na kształcie, włącz {{ui:camera.touchRotate}} na pasku widoku. Ten przełącznik pojawia się na urządzeniach z ekranem dotykowym.
 
@@ -46,7 +46,8 @@ Przy lewej krawędzi jest wąski pasek. Od góry:
 - {{ui:camera.zoomIn}} i {{ui:camera.zoomOut}} przybliżają krok po kroku, podobnie jak klawisze [[+]] i [[−]].
 - {{ui:camera.orthographic}} przełącza na płaski widok, w którym równoległe krawędzie zostają równoległe. Do mierzenia i wyrównywania krawędzi bywa wygodniejszy od widoku perspektywicznego. [[O]] przełącza w obie strony, a drugie kliknięcie przywraca poprzedni widok.
 - {{ui:camera.secondView}} otwiera drugi widok projektu we własnym oknie, opisanym niżej. Drugie kliknięcie je zamyka.
-- {{ui:camera.hideWorkplane}} (oko nad siatką) ukrywa płytę z siatką, żeby obejrzeć projekt od spodu. Zmienia się tylko widok: nowe kształty dalej trafiają na płaszczyznę roboczą. Drugie kliknięcie pokazuje ją z powrotem.
+- {{ui:camera.showScrollbars}} pokazuje pasek przewijania u dołu widoku i drugi wzdłuż jego prawej krawędzi. Przeciągnij pasek, aby płynnie przesuwać widok, kliknij strzałkę na jego końcu, aby przesunąć go odrobinę (przytrzymaj, aby przesuwać dalej), albo kliknij obok paska, aby przesunąć o prawie cały widok. Nic się nie obraca, a w przeciwieństwie do klawiszy strzałek paski działają także przy zaznaczonej części - przydatne z bliska przy drobnych szczegółach. Drugie kliknięcie je ukrywa; to, czy projekt otwiera się z nimi, decyduje {{ui:workspace.startWithScrollbars}} w ustawieniach. Ta przeglądarka dodatkowo zapamiętuje wybór.
+- {{ui:camera.hideWorkplane}} (oko nad siatką) ukrywa płytę z siatką, żeby obejrzeć projekt od spodu. Zmienia się tylko widok: nowe kształty dalej trafiają na płaszczyznę roboczą. Drugie kliknięcie pokazuje ją z powrotem. Gdy płaszczyzna robocza leży na ścianie, nazywa się {{ui:camera.hideBuildPlate}} i ukrywa tylko stół roboczy: płaszczyzna robocza na ścianie zostaje, ma własne oko, {{ui:camera.hideFaceWorkplane}}.
 - {{ui:camera.placeWorkplane}}, narzędzie Zmierz i kątownik to osobne narzędzia, opisane niżej i w rozdziale [Pomiary i notatki](chapter:measuring-and-notes).
 
 Mała strzałka na samej górze paska ukrywa go, jeśli przeszkadza. Ten sam przycisk, przeciągnięty, przenosi pasek w dowolne miejsce edytora, także w szkicu, a dwukrotne kliknięcie odkłada go z powrotem. Podgląd 3D obracanego szkicu przesuwa się tak samo za swój tytuł.
@@ -54,6 +55,12 @@ Mała strzałka na samej górze paska ukrywa go, jeśli przeszkadza. Ten sam prz
 Projekt otwiera się tak, jak go zostawiłeś: kąt, przybliżenie i położenie widoku zapamiętuje ta przeglądarka, więc kontynuujesz tam, gdzie skończyłeś, także po powrocie do strony startowej albo zamknięciu strony. Zapisany plik (.lyl) zabiera widok ze sobą, więc także gdzie indziej otworzy się w tym widoku. Widok nie należy do historii cofania.
 
 W każdym projekcie możesz też zachować cztery własne widoki. [[Shift]]+[[7]], [[Shift]]+[[8]], [[Shift]]+[[9]] lub [[Shift]]+[[0]] zapisuje widok dokładnie taki, jaki jest - kąt, położenie, przybliżenie oraz widok płaski albo perspektywiczny - pod tym klawiszem, a sam klawisz ([[7]], [[8]], [[9]] lub [[0]]) przywraca go. Komunikat na dole potwierdza zapis; ponowny zapis pod tym samym klawiszem zastępuje widok. Tak jak widok opisany wyżej, zapisane widoki zostają z projektem w tej przeglądarce i są zabierane w zapisanym pliku (.lyl). Nie należą do historii cofania.
+
+### Poziom szczegółów
+
+{{ui:detail.title}} na pasku widoku otwiera suwak określający, ile jest rysowane wokół modelu, od {{ui:detail.level5}} do {{ui:detail.level1}}. {{ui:detail.level4}} pomija notatki i etykiety płyty, {{ui:detail.level3}} także punkty odniesienia oraz odległości przy przesuwaniu i od początku układu, {{ui:detail.level2}} także wymiary zaznaczenia, linie przyciągania i strzałki osi, a {{ui:detail.level1}} także siatkę.
+
+Pod suwakiem każdy z tych elementów ma własny przełącznik; po zmianie któregoś poziom nazywa się {{ui:detail.own}}. {{ui:detail.handles}}, czyli kwadraty i strzałki przy zaznaczeniu, zostają na każdym poziomie, dopóki ich tu nie wyłączysz. To, co wyłączysz w ustawieniach, pozostaje wyłączone na każdym poziomie. Przytrzymanie [[V]] na chwilę pokazuje wszystko, także to, co ukryły [[Q]] i [[Shift+Q]]. Pole kliknięte w tym czasie pozostaje otwarte po puszczeniu klawisza. Zmienia się tylko widok: przyciąganie i pomiary działają dalej, pomiary miarki są zawsze widoczne, a projekt i eksport się nie zmieniają. Szkic ma własny suwak dla notatek, krawędzi innych części, wymiarów i siatki, a ta przeglądarka pamięta oba.
 
 ### Drugi widok we własnym oknie
 
@@ -91,29 +98,60 @@ Na ścianie początek płaszczyzny roboczej przyciąga się zwykle do siatki. Kl
 
 Kliknięcie obok płyty albo [[Esc]] przywraca płaszczyznę roboczą na płytę bazową. Jeszcze szybciej działa {{ui:camera.resetWorkplane}}: przycisk ze strzałką w dół na pasku widoku pod okiem, widoczny, dopóki płaszczyzna robocza leży na ścianie. [[Shift]]+[[W]] kładzie ją od razu na zaznaczonej ścianie. [[Alt]]+[[W]] w każdej chwili przywraca ją na płytę bazową, niezależnie od tego, czy coś jest zaznaczone. Jeśli podczas klikania przytrzymasz [[Shift]], płaszczyzna będzie zwrócona w przeciwną stronę.
 
-Dopóki płaszczyzna robocza leży na ścianie, obok {{ui:camera.placeWorkplane}} pojawia się oko. Ukrywa ono płaszczyznę roboczą, nie zdejmując jej, żeby projekt był lepiej widoczny: nowe kształty dalej trafiają na tę ścianę, a obracanie dalej odbywa się wokół niej. Kliknięcie oka pokazuje ją z powrotem, podobnie jak położenie nowej płaszczyzny roboczej.
+Dopóki płaszczyzna robocza leży na ścianie, obok {{ui:camera.placeWorkplane}} pojawia się oko. Ukrywa ono płaszczyznę roboczą, nie zdejmując jej, żeby projekt był lepiej widoczny: nowe kształty dalej trafiają na tę ścianę, a obracanie dalej odbywa się wokół niej. Kliknięcie oka pokazuje ją z powrotem, podobnie jak położenie nowej płaszczyzny roboczej. Uchwyty rozmiaru prostopadłościanu też podążają za płaszczyzną roboczą, która stoi na jednym z jego boków: uchwyty narożne i krawędziowe leżą na tej ścianie, a każdy zmienia tę szerokość, długość albo wysokość prostopadłościanu, która biegnie wzdłuż niego. Uchwyt na środku ściany zmienia wymiar w poprzek niej.
 
 Aby spojrzeć prostopadle na płaszczyznę roboczą, naciśnij [[P]] albo kliknij {{ui:camera.lookOntoWorkplane}} obok {{ui:camera.placeWorkplane}} na pasku widoku. Widok obraca się, aż zobaczysz płaszczyznę na wprost, od strony, w którą rosną nowe kształty, z jej początkiem pośrodku. Na płycie bazowej to widok z góry.
+
+## Stoły robocze
+
+Gdy projekt zawiera więcej, niż zmieści jeden stół, na przykład pudełko z pokrywką i wkładkami, może mieć kilka stołów roboczych. Kliknij {{ui:editor.tool.buildPlates}} w grupie {{ui:editor.group.arrange}} albo wybierz {{ui:plates.moveTo}} w menu prawego kliknięcia na bryłę. U dołu widoku pojawia się pasek z jednym przyciskiem na stół; liczba na nim mówi, ile brył stoi na stole.
+
+- Każdy stół jest tak duży jak płaszczyzna robocza, a stoły leżą obok siebie na prawo od pierwszego, 20 mm od siebie. Bryła należy do stołu, na którym stoi środek jej podstawy, więc po przeciągnięciu na drugą stronę trafia na inny stół. Projekt ma do 12 stołów.
+- Kliknięcie stołu na pasku pokazuje go, a nowe kształty i importowane pliki trafiają potem na niego. {{ui:plates.showAll}} pokazuje wszystkie. Dwukrotne kliknięcie stołu lub {{ui:plates.rename}} nadaje mu nazwę, np. „Pokrywka”, która jest napisana na stole.
+- Nowy szkic na stole też zaczyna się na aktywnym stole: obszar szkicu pokazuje ten stół z jego bryłami, a gotowa bryła stoi właśnie tam.
+- {{ui:plates.moveLeft}} i {{ui:plates.moveRight}} zmieniają kolejność, a bryły przesuwają się ze swoim stołem. {{ui:plates.remove}} usuwa aktywny stół; jego bryły trafiają na pierwszy stół w to samo miejsce.
+- {{ui:plates.arrange}} układa zaznaczone bryły, albo wszystkie, rząd po rzędzie na stołach, największe najpierw, 5 mm od siebie, i dodaje stoły, dopóki są potrzebne. Bryła większa niż stół zostaje na miejscu.
+- {{ui:plates.perRow}}, lista obok, ustala, ile stołów stoi w rzędzie: osiem stołów może stać w dwóch rzędach po cztery. Następny rząd leży przed nim, a bryły przesuwają się ze swoim stołem. Cofnij przywraca tylko przesunięcie brył, nie rzędy; rzędy zmień z powrotem na liście.
+- {{ui:plates.export}} zapisuje aktywny stół jednym kliknięciem jako 3MF, pod nazwą stołu i niezależnie od zaznaczenia. [[Shift]] i kliknięcie otwiera okno eksportu z wybranym stołem, dla innego formatu.
+- Przy wybranej drukarce każda bryła jest sprawdzana względem własnego stołu, a wysokość druku liczy się od najniższej bryły na tym stole. Stół z bryłą, która się nie mieści, pokazuje swoją liczbę na czerwono.
+- We właściwościach X liczy się od środka własnego stołu bryły.
+
+Okno eksportu oferuje wtedy {{ui:export.plates}}: wszystkie stoły w jednym pliku, obok siebie jak w projekcie; jeden plik na stół, spakowane w ZIP (STL, 3MF i OBJ); albo pojedynczy stół, ustawiony w miejscu pierwszego. Slicer otwiera każdy plik jako jeden stół, więc aby drukować stoły po kolei, użyj plików na stół. Przenoszenie brył między stołami i ich rozkładanie można cofnąć; dodawanie, nazywanie, porządkowanie i usuwanie stołów zapisuje się z projektem, ale się nie cofa.
 
 ## Siatka i przyciąganie
 
 Siatka pokazuje rozmiar płyty. W prawym dolnym rogu jest **krok przyciągania**: przesuwanie i skalowanie przyciągają się co tyle, na przykład co 1 mm. Zmniejsz go do precyzyjnej pracy, zwiększ do zgrubnego rozmieszczania. {{ui:editor.tool.snapToGrid}} na wstążce przesuwa potem zaznaczone kształty na najbliższe przecięcie siatki. Podczas przesuwania kształty przyciągają się też do innych kształtów, zobacz [Zaznaczanie i rozmieszczanie](chapter:select-and-arrange). Bez myszy: [[Alt]]+[[1]] do [[Alt]]+[[0]] wybierają tę pozycję menu ([[Alt]]+[[1]] wyłącza przyciąganie), a [[,]] i [[.]] zmieniają krok o jeden rozmiar na drobniejszy albo grubszy. Działa to też w szkicu.
+Krótkie kliknięcie środkowym przyciskiem myszy, bez ruszania myszą, otwiera menu kroku przyciągania tuż przy wskaźniku, także w szkicu; przeciąganie z wciśniętym środkowym przyciskiem nadal przesuwa widok. W edytorze 3D jego wiersz tytułu ma też przełącznik mm / in, więc przełączasz między milimetrami a calami, a menu się nie zamyka.
 
 > **Wskazówka:** Gdy dokładnie dopasowujesz części, przestań obracać widok. Klawiszami cyfr przejdź do widoku na wprost z góry albo z przodu i naciśnij [[O]], aby włączyć płaski widok. Wtedy od razu widać, czy dwie krawędzie naprawdę są na równo.
 
 ### Okno ustawień
 
-Koło zębate w wierszu tytułu ({{ui:editor.workspaceSettings}}) otwiera ustawienia. Po lewej jest pięć sekcji: {{ui:workspace.appearance}}, {{ui:workspace.measurement}}, {{ui:workspace.workplane}}, {{ui:workspace.shapeDefaults}} i {{ui:workspace.history}}. Każda zmiana działa od razu. {{ui:workspace.makeDefault}} na dole zapisuje bieżące ustawienia jako domyślne, żeby nowy projekt z nimi zaczynał. Otwierany plik przynosi własne ustawienia, a {{ui:workspace.useMyDefault}} obok nakłada na otwarty projekt Twoje zapisane kolory, siatkę i resztę, zachowując jego jednostki. Jeśli Twoje ustawienia domyślne mają drukarkę, przychodzi ona razem z rozmiarem swojego stołu, a bez niej projekt zachowuje swoją płytę i drukarkę. {{ui:workspace.close}} w prawym górnym rogu zamyka okno. Ta część omawia ustawienia po kolei.
+Koło zębate w wierszu tytułu ({{ui:editor.workspaceSettings}}) otwiera ustawienia. Po lewej jest dziewięć sekcji: {{ui:workspace.appearance}}, {{ui:workspace.controls}}, {{ui:workspace.output}}, {{ui:workspace.ribbon}}, {{ui:workspace.measurement}}, {{ui:workspace.workplane}}, {{ui:workspace.shapeDefaults}}, {{ui:workspace.history}} i {{ui:backups.settingsTitle}}. Każda zmiana działa od razu. {{ui:workspace.makeDefault}} na dole zapisuje bieżące ustawienia jako domyślne, żeby nowy projekt z nimi zaczynał. Otwierany plik przynosi własne ustawienia, a {{ui:workspace.useMyDefault}} obok nakłada na otwarty projekt Twoje zapisane kolory, siatkę i resztę, zachowując jego jednostki. Jeśli Twoje ustawienia domyślne mają drukarkę, przychodzi ona razem z rozmiarem swojego stołu, a bez niej projekt zachowuje swoją płytę i drukarkę. {{ui:workspace.close}} w prawym górnym rogu zamyka okno. Ta część omawia ustawienia po kolei.
 
-### Wygląd: motyw, pasek narzędzi i kostka widoku
+{{ui:profiles.title}} powyżej przechowują kilka zestawów ustawień, na przykład po jednym dla każdej drukarki. {{ui:profiles.save}} zapisuje ustawienia okna pod nazwą, do dwunastu w tej przeglądarce; {{ui:profiles.apply}} nakłada je na otwarty projekt jak {{ui:workspace.useMyDefault}}, razem z drukarką, jej stołem i krokiem przyciągania. Plik ustawień zabiera je ze sobą.
+
+{{ui:workspace.exportSettings}} zapisuje ustawienia okna w pliku (layerling-settings-<data>.json): kolory, siatkę, cienie, kamerę i domyślne wartości kształtów, razem z motywem, rozmiarem paska narzędzi, rogiem kostki widoku, kolorami kształtów i luzem każdej drukarki. Na innym komputerze lub po utracie danych przeglądarki {{ui:workspace.importSettings}} wczytuje plik ponownie: staje się Twoją wartością domyślną dla nowych projektów i jest nakładany na otwarty projekt jak {{ui:workspace.useMyDefault}}. Twoje własne klawisze ze skrótów klawiszowych też trafiają do pliku.
+
+{{ui:workspace.search}} nad działami znajduje ustawienie, nawet jeśli nie wiesz, w którym jest dziale. Wpisz **zoom**, a ustawienia, które go dotyczą, pojawią się po prawej, ze wszystkich działów jedno pod drugim, i możesz je tam od razu zmienić. Przeszukiwane są nazwy, opisy i pozycje menu, a ustawienie znajdują też popularne inne słowa (kółko myszy, tryb ciemny). Liczba obok działu mówi, ile ustawień w nim znaleziono, a kliknięcie działu otwiera go w całości z zaznaczonymi trafieniami. [[Esc]] albo krzyżyk czyści wyszukiwanie.
+
+### Wygląd: motyw i kostka widoku
 
 {{ui:workspace.theme}} ustawia kolory całego programu: {{ui:workspace.themeSystem}} podąża za komputerem, pozostałe to {{ui:workspace.themeLight}}, {{ui:workspace.themeDark}} i {{ui:workspace.themeGraphite}}. Możesz go też zmienić w prawym górnym rogu edytora.
 
-{{ui:workspace.toolbarSize}} zmniejsza lub powiększa przyciski wstążki na górze, jej menu kształtów, pasek widoku po lewej i panel właściwości po prawej: {{ui:workspace.toolbarSizeSmall}}, {{ui:workspace.toolbarSizeMedium}} (jak zawsze) albo {{ui:workspace.toolbarSizeLarge}}. Mały zostawia na laptopie więcej miejsca na płaszczyznę roboczą, duży łatwiej trafić na dużym ekranie albo palcem. Przy dużych przyciskach grupy wstążki przechodzą do drugiego rzędu, gdy okno jest dla nich za wąskie. Rozmiar zapamiętuje ta przeglądarka i obowiązuje on w każdym projekcie.
+{{ui:workspace.shapeColors}} pokazuje na obrazkach biblioteki kształtów kolor, z jakim startuje nowy kształt (kolor jego rodzaju albo ten, który zapisałeś przyciskiem {{ui:inspector.saveDefaults}}). Wyłącz to, jeśli wolisz szare obrazki. Przeglądarka zapamiętuje ten wybór.
 
 {{ui:workspace.viewCubePosition}} przenosi kostkę widoku w inny róg obszaru roboczego: {{ui:workspace.viewCubePositionTopLeft}} (jak zawsze), {{ui:workspace.viewCubePositionTopRight}}, {{ui:workspace.viewCubePositionBottomLeft}} albo {{ui:workspace.viewCubePositionBottomRight}}. W każdym rogu poza lewym górnym pasek widoku przesuwa się w górę, na miejsce zwolnione przez kostkę. W prawym dolnym rogu kostka stoi tuż nad przełącznikiem {{ui:inspector.snapGrid}}. Dopóki po prawej są otwarte właściwości kształtu, kostka po prawej stronie odsuwa się na lewo od nich. Róg zapamiętuje ta przeglądarka i obowiązuje on w każdym projekcie. W wąskim oknie, na przykład na telefonie, ustawienie jest ukryte, a kostka zostaje w lewym górnym rogu.
 
-{{ui:workspace.shapeColors}} pokazuje na obrazkach biblioteki kształtów kolor, z jakim startuje nowy kształt (kolor jego rodzaju albo ten, który zapisałeś przyciskiem {{ui:inspector.saveDefaults}}). Wyłącz to, jeśli wolisz szare obrazki. Przeglądarka zapamiętuje ten wybór.
+### Wstążka: rozmiar i przyciski
+
+{{ui:workspace.toolbarSize}} zmniejsza lub powiększa przyciski wstążki na górze, jej menu kształtów, pasek widoku po lewej i panel właściwości po prawej: {{ui:workspace.toolbarSizeSmall}}, {{ui:workspace.toolbarSizeMedium}} (jak zawsze) albo {{ui:workspace.toolbarSizeLarge}}. Mały zostawia na laptopie więcej miejsca na płaszczyznę roboczą, duży łatwiej trafić na dużym ekranie albo palcem. Przy dużych przyciskach grupy wstążki przechodzą do drugiego rzędu, gdy okno jest dla nich za wąskie. Rozmiar jest na karcie {{ui:workspace.ribbon}} w ustawieniach; zapamiętuje go ta przeglądarka i obowiązuje on w każdym projekcie.
+
+{{ui:workspace.ribbonButtons}} usuwa ze wstążki grupy i przyciski, których nigdy nie używasz. Kliknij grupę, aby otworzyć jej listę: {{ui:workspace.ribbonGroupShown}} usuwa całą grupę, znacznik przy przycisku tylko ten przycisk. {{ui:workspace.ribbonShowAll}} przywraca wszystko. Grupa bez przycisków znika, a pozostałe się przesuwają, więc w jednym rzędzie mieści się więcej wstążki.
+
+To, co usuniesz, znika tylko ze wstążki: wyszukiwanie poleceń ([[Ctrl]]+[[K]]) nadal to znajduje, a klawisz nadal to uruchamia. Strzałki przy grupie przesuwają ją na liście w górę lub w dół, a tym samym wzdłuż wstążki; {{ui:workspace.ribbonResetOrder}} przywraca kolejność fabryczną. Strzałki przy przycisku przesuwają go tak samo w jego grupie. Pomoc zostaje zawsze. Grupę Kształty można przesuwać i usuwać jak każdą inną; jej panel nadal otwiera się z wyszukiwania poleceń. Wybór zapamiętuje ta przeglądarka i trafia on też do pliku z {{ui:workspace.exportSettings}}. Dotyczy edytora 3D; szkic ma własny pasek.
+
+{{ui:workspace.ribbonFold}}, pod {{ui:workspace.ribbonGroupShown}} na liście grupy, ustala, co robi grupa, gdy w oknie brakuje miejsca na wszystkie. {{ui:workspace.ribbonFoldAuto}} to ustawienie domyślne: najrzadziej używane grupy zwijają się pierwsze. {{ui:workspace.ribbonFoldAlways}} trzyma grupę zwiniętą do jednego przycisku nawet w szerokim oknie, więc zajmuje mało miejsca i nadal jest pod ręką. {{ui:workspace.ribbonFoldKeep}} zwija ją dopiero po wszystkich innych. {{ui:workspace.ribbonResetOrder}} przywraca także ten wybór. {{ui:editor.section.mirrorPattern}}, {{ui:editor.section.splitShape}}, {{ui:editor.section.edgesWalls}} i {{ui:editor.section.surface}} to cztery osobne grupy: każdą można osobno przesuwać, zwijać i usuwać.
 
 ### Wygląd: tryb szybki
 
@@ -123,7 +161,7 @@ Koło zębate w wierszu tytułu ({{ui:editor.workspaceSettings}}) otwiera ustawi
 
 Kolory obszaru roboczego ustawiasz w sekcji {{ui:workspace.appearance}}: {{ui:workspace.backgroundColor}} i {{ui:workspace.surfaceColor}} dla motywu jasnego (motywy ciemne mają własne), obok koloru siatki w sekcji {{ui:workspace.workplane}}. Każdy kolor to przycisk, który go pokazuje. Kliknięcie otwiera małe okno z polem koloru, rzędem gotowych kolorów, polem na wartość szesnastkową i strzałką, która przywraca kolor, z jakim layerling zaczynał. [[Enter]] przyjmuje wpisaną wartość szesnastkową, podobnie jak kliknięcie poza oknem.
 
-Widok szkicu ma własne kolory: {{ui:workspace.sketchBackground}} dla okna wokół arkusza, {{ui:workspace.sketchPlateColor}} dla arkusza pod siatką oraz {{ui:workspace.sketchGridColor}}, wszystkie dla motywu jasnego. {{ui:workspace.sketchMatch}} przejmuje jednym kliknięciem trzy kolory obszaru roboczego.
+Widok szkicu ma własne kolory: {{ui:workspace.sketchBackground}} dla okna wokół arkusza, {{ui:workspace.sketchPlateColor}} dla arkusza pod siatką oraz {{ui:workspace.sketchGridColor}}, wszystkie dla motywu jasnego. {{ui:workspace.sketchMatch}} przejmuje jednym kliknięciem trzy kolory obszaru roboczego. Okno ustawień otwiera się także podczas rysowania szkicu, gdzie od razu widać nowe kolory.
 
 {{ui:workspace.classicLook}} ustawia obszar roboczy tak, jak pokazuje go Tinkercad: białe podłoże, bladoniebieska siatka milimetrowa z ciemniejszą linią co centymetr, czarne linie krawędzi, światło z góry z miękkimi cieniami. Każdą wartość możesz potem dalej zmieniać osobno. Wszystkie zaczynają tak, jak layerling wyglądał zawsze, a to, co Ci odpowiada, zależy od monitora.
 
@@ -133,13 +171,15 @@ Widok szkicu ma własne kolory: {{ui:workspace.sketchBackground}} dla okna wokó
 
 ### Wygląd: strzałki osi i linie krawędzi
 
-{{ui:workspace.showAxes}} (domyślnie włączone) rysuje trzy strzałki w lewym tylnym narożniku płyty: **X** na czerwono w prawo, **Y** na zielono do tyłu i **Z** na niebiesko w górę, tak jak liczą pola pozycji. To reguła prawej dłoni, której używają też Tinkercad, programy CAD i slicery. Gdy płaszczyzna robocza leży na ścianie, strzałki podążają za nią. Jeśli przeszkadzają, wyłącz je tutaj.
+{{ui:workspace.showAxes}} (domyślnie włączone) rysuje trzy strzałki w lewym tylnym narożniku płyty: **X** na czerwono w prawo, **Y** na zielono do tyłu i **Z** na niebiesko w górę, tak jak liczą pola pozycji. To reguła prawej dłoni, której używają też Tinkercad, programy CAD i slicery. Gdy płaszczyzna robocza leży na ścianie, strzałki podążają za nią. Jeśli przeszkadzają, wyłącz je tutaj. Dopóki strzałki są włączone, krzyż środkowy siatki też przyjmuje ich kolory: linia wzdłuż X jest czerwona, a wzdłuż Y zielona, więc nawet przy małej części od razu widać, w którą stronę biegnie każda oś.
 
 {{ui:workspace.edgeLines}} rysuje obrys na każdej bryle w kolorze {{ui:workspace.edgeColor}} (na początek czarnym, jak w Tinkercadzie). Pomaga, gdy ciemne kolory zlewają się ze sobą. Domyślnie jest wyłączone, a bardzo duże zaimportowane siatki są pomijane.
 
 ![Trzy ciemne bryły z włączonymi liniami krawędzi: obrysy je od siebie oddzielają.](shot:edge-lines)
 
 {{ui:workspace.strongHoles}} rysuje otwory ciemniejszą szarością, mniej przezroczyście i z ciemną linią dookoła. Pomaga, gdy otwór trudno znaleźć wśród przezroczystych brył. W przeciwieństwie do linii krawędzi pozostaje włączone w trybie szybkim.
+
+{{ui:workspace.holeOpacity}} poniżej ustala, jak gęsto rysowane są otwory, od 10 do 90 procent. Niższa wartość lepiej pokazuje, gdzie otwór styka się z bryłą. Na początku ustawienie jest automatyczne: 52 procent albo 72 z opcją {{ui:workspace.strongHoles}}; dwukrotne kliknięcie suwaka przywraca tę wartość.
 
 ### Wygląd: światło i cienie
 
@@ -149,7 +189,7 @@ Widok szkicu ma własne kolory: {{ui:workspace.sketchBackground}} dla okna wokó
 
 {{ui:workspace.showMoveDimensions}} pokazuje podczas przeciągania, o ile przesuwasz, a {{ui:workspace.showOriginDimensions}} odległości zaznaczenia od początku układu płyty, także przy kilku zaznaczonych bryłach. Z {{ui:workspace.dimensionsAlwaysVisible}} te wymiary są widoczne cały czas, a nie tylko podczas przeciągania. Dopóki obrócona bryła jest zaznaczona, jej kąty widać pod nią na płaszczyźnie roboczej. {{ui:workspace.showRotationAngles}} to wyłącza. Więcej w rozdziale [Pomiary i notatki](chapter:measuring-and-notes).
 
-### Wygląd: zaznaczanie i przesuwanie
+### Sterowanie: zaznaczanie i przesuwanie
 
 {{ui:workspace.selectBeforeMoving}}: bryłę trzeba wtedy najpierw zaznaczyć, a dopiero następne przeciągnięcie ją przesuwa. Pomaga to, gdy brył dotykają dzieci albo pośpieszne ręce, a także na ekranie dotykowym.
 
@@ -159,13 +199,25 @@ Widok szkicu ma własne kolory: {{ui:workspace.sketchBackground}} dla okna wokó
 
 {{ui:workspace.objectSnap}} sprawia, że krawędzie i środek kształtu przyciągają się podczas przeciągania do innych kształtów. Menu siatki w prawym dolnym rogu ma ten sam przełącznik. {{ui:workspace.cruise}} sprawia, że nowy kształt wisi na wskaźniku myszy i ląduje na ścianie pod nim, jak Cruise w Tinkercadzie. Po wyłączeniu nowy kształt pojawia się na środku płyty. Więcej w rozdziale [Zaznaczanie i rozmieszczanie](chapter:select-and-arrange).
 
+### Sterowanie: mysz i kamera
+
+{{ui:workspace.zoomSpeed}} to suwak od wolno do szybko: jak szybko przybliżają kółko i touchpad. Przyciski i klawisze przybliżania zachowują własne małe kroki. {{ui:workspace.panSpeed}} to też suwak od wolno do szybko: jak szybko widok podąża za myszą przy przesuwaniu; w środku chwycony punkt zostaje pod kursorem. {{ui:workspace.cameraInertia}}: gdy puścisz mysz, widok jeszcze przez chwilę się obraca lub przesuwa i łagodnie zwalnia. Po wyłączeniu zatrzymuje się od razu, jak w Tinkercadzie i Fusion 360.
+
 ### Wygląd: widok
 
 {{ui:workspace.startInPerspective}}: edytor otwiera się wtedy w widoku perspektywicznym, a nie płaskim.
 
-{{ui:workspace.startView}} ustawia kąt, pod jakim otwiera się nowy projekt i do którego wraca {{ui:camera.home}}. Obróć i przybliż widok tak, jak lubisz, a potem kliknij {{ui:workspace.startViewUseCurrent}}. {{ui:workspace.startViewStandard}} przywraca zwykły widok z prawego przodu. Obowiązuje dla każdego projektu w tej przeglądarce. Projekt otwierany ponownie nadal otwiera się tak, jak go zostawiłeś.
+{{ui:workspace.startWithScrollbars}}: projekt otwiera się wtedy z paskami przewijania widoku. Ustawienie zapisuje się z projektem i przez {{ui:workspace.makeDefault}}.
 
-{{ui:workspace.zoomSpeed}} to suwak od wolno do szybko: jak szybko przybliżają kółko i touchpad. Przyciski i klawisze przybliżania zachowują własne małe kroki. {{ui:workspace.cameraInertia}}: gdy puścisz mysz, widok obraca się jeszcze przez chwilę i łagodnie zwalnia. Po wyłączeniu zatrzymuje się od razu, jak w Tinkercadzie i Fusion 360.
+{{ui:workspace.showViewBar}}: wyłączone, paska widoku nie ma w edytorze 3D; szkic zachowuje swój. Narzędzia pomiarowe znikają razem z nim, chyba że włączone jest {{ui:workspace.measureBar}}: wtedy są na własnym pasku, który przesuwa się, ciągnąc strzałkę, i zwija kliknięciem. Oba ustawienia pamięta ta przeglądarka, nie projekt.
+
+{{ui:workspace.viewBarOpensOnHover}}: zwinięty pasek widoku otwiera się, gdy mysz jest nad jego strzałką, i zwija się ponownie chwilę po tym, jak mysz go opuści, chyba że używasz jednego z jego narzędzi. Kliknięcie strzałki, gdy jest tak otwarty, pozostawia go otwartym. Działa tylko z myszą; na ekranie dotykowym pasek otwiera stuknięcie, jak dotąd.
+
+{{ui:workspace.showStepNotices}}: po kroku takim jak połączenie krótki komunikat obok kostki widoku mówi, co zrobiono, i proponuje {{ui:shortcuts.undo}}. Po wyłączeniu te komunikaty się nie pojawiają; komunikaty, które czegoś od ciebie chcą lub zgłaszają problem, nadal się pojawiają, a {{ui:editor.tool.undo}} na wstążce nadal podaje krok po najechaniu.
+
+{{ui:workspace.viewCubeKeepsTurn}}: kliknięcie Góra lub Dół na kostce widoku albo klawisze 5 i 6 patrzą prosto w dół lub w górę i zostawiają widok obrócony tak, jak stoi, zaokrąglony do najbliższej ćwierci obrotu. Jeśli patrzyłeś na stół z prawej, prawa strona zostaje na dole. Wyłączone, jak na początku: przód jest zawsze na dole.
+
+{{ui:workspace.startView}} ustawia kąt, pod jakim otwiera się nowy projekt i do którego wraca {{ui:camera.home}}. Obróć i przybliż widok tak, jak lubisz, a potem kliknij {{ui:workspace.startViewUseCurrent}}. {{ui:workspace.startViewStandard}} przywraca zwykły widok z prawego przodu. Obowiązuje dla każdego projektu w tej przeglądarce. Projekt otwierany ponownie nadal otwiera się tak, jak go zostawiłeś.
 
 {{ui:workspace.overhangAngle}} to kąt, od którego ściana liczy się jako nawis, gdy włączysz Pokaż nawisy w menu widoczności: takie ściany są kreskowane na czerwono i biało. 30° to ostrożnie, 70° zakłada dobre chłodzenie wydruku, a 45° to zwykły punkt wyjścia. Dopóki są pokazane, wiersz pod widokiem podaje najbardziej stromy nawis i ile cm² wymaga podpór.
 
@@ -179,9 +231,13 @@ W sekcji {{ui:workspace.measurement}} w ustawieniach wybierasz {{ui:workspace.un
 
 W {{ui:workspace.customSnapGrids}} w tym samym miejscu dodajesz własne kroki przyciągania: nazwę i rozmiar w milimetrach, na przykład „Raster 2,54 mm” dla rozstawu wyprowadzeń układów DIP, listew goldpin i otworów płytek uniwersalnych albo „MX Key Unit” z 19,05 mm dla rozstawu klawiszy klawiatury. Menu kroku przyciągania oferuje wtedy tę miarę w całości, w połowie i w ćwiartce (1 ×, ½ × i ¼ ×), więc kształty da się przesuwać o cały raster, pół albo ćwierć rastra. Jeśli chcesz tylko samą miarę, odznacz obok {{ui:workspace.customSnapGridParts}}, a menu będzie miało tylko ten jeden krok. Własne kroki zapisują się z projektem i przechodzą dalej przez {{ui:workspace.makeDefault}}.
 
+{{ui:workspace.startWithCornerRuler}}: każdy nowy projekt w tej przeglądarce zaczyna się wtedy z kątownikiem w początku układu, zobacz [Pomiary i notatki](chapter:measuring-and-notes). Istniejące projekty pozostają bez zmian, a kątownik, który usuniesz z projektu, już nie wraca. Pod spodem {{ui:workspace.startCornerRulerPlace}} daje wybór {{ui:workspace.startCornerRulerPlace.origin}} lub {{ui:workspace.startCornerRulerPlace.plateCorner}}: kątownik obejmuje wtedy stół drukarki wybranej w ustawieniach, z narożnikiem z przodu po lewej.
+
 ### Płaszczyzna robocza: płyta i drukarka
 
 {{ui:workspace.printer}} dopasowuje płaszczyznę roboczą do stołu Twojej drukarki i oznacza bryły, które poza niego wystają, zobacz [Drukowanie](chapter:printing). {{ui:workspace.showPlateLabels}} wypisuje na płycie nazwę projektu, a gdy wybrana jest drukarka, także jej nazwę i przestrzeń roboczą.
+
+{{ui:workspace.printerPlay}} to miejsce na stronę, którego wydrukowany sworzeń potrzebuje, by obracać się w wydrukowanym otworze na twojej drukarce. {{ui:workspace.fitTestMake}} kładzie na stole test pasowania, który go mierzy; nowe pokrywki, jaskółcze ogony, zatrzaski, nakrętki i sprawdzanie luzów zaczynają wtedy od niego, zobacz [Drukowanie](chapter:printing). Jest przechowywany w tej przeglądarce, nie w projekcie.
 
 {{ui:workspace.size}} nadaje płycie własny rozmiar, z {{ui:workspace.width}} i {{ui:workspace.length}} w milimetrach albo w wybranej jednostce. Siatka zawsze przechodzi przez początek układu, więc mocniejsze linie leżą na osiach niezależnie od wymiarów płyty.
 
@@ -206,7 +262,7 @@ W sekcji {{ui:workspace.history}} suwak {{ui:workspace.savedHistory}} ustawia, i
 layerling liczy i rysuje wszystko w przeglądarce. Na starszym komputerze, ze słabą kartą graficzną albo na kilku dużych ekranach widok może więc działać ociężale. Pomaga to:
 
 - **{{ui:workspace.fastMode}}** w sekcji {{ui:workspace.appearance}} wyłącza naraz wszystko, co dużo kosztuje widok: cienie, linie krawędzi na wszystkich bryłach i bezwładność kamery. Rysuje też widok tylko w rozdzielczości samego ekranu, co na ekranach o wysokiej rozdzielczości oznacza nawet czterokrotnie mniej pikseli. Twoje własne ustawienia zostają zachowane i wracają, gdy tylko go wyłączysz.
-- **Kamera obraca się dalej:** gdy po obracaniu puścisz mysz, widok obraca się jeszcze przez chwilę i łagodnie zwalnia. To celowe, a nie przycinanie. Jeśli przywykłeś do Tinkercada albo Fusion 360, wyłącz {{ui:workspace.cameraInertia}} w sekcji {{ui:workspace.appearance}}, a widok zatrzyma się od razu.
+- **Kamera obraca się dalej:** gdy po obracaniu puścisz mysz, widok obraca się jeszcze przez chwilę i łagodnie zwalnia. To celowe, a nie przycinanie. Jeśli przywykłeś do Tinkercada albo Fusion 360, wyłącz {{ui:workspace.cameraInertia}} w sekcji {{ui:workspace.controls}}, a widok zatrzyma się od razu.
 - **Pojedyncze przełączniki:** bez trybu szybkiego możesz też wyłączyć tylko {{ui:workspace.showShadows}} albo {{ui:workspace.edgeLines}}.
 - **Użyj karty graficznej:** w Chrome otwórz `chrome://gpu` (w Edge `edge://gpu`). Obok „WebGL” powinno być napisane „Hardware accelerated”. Jeśli jest tam „Software only”, przyspieszenie sprzętowe jest wyłączone w ustawieniach przeglądarki. W Windows możesz też w Ustawienia → System → Ekran → Grafika wybrać dla przeglądarki „Wysoka wydajność”, żeby używała prawdziwej karty graficznej, a nie słabszej wbudowanej w procesor.
 - **Uprość duże zaimportowane siatki:** model z wieloma setkami tysięcy trójkątów spowalnia każdy widok. Jak go odchudzić, opisuje rozdział o plikach, w części „Upraszczanie zaimportowanej siatki”.

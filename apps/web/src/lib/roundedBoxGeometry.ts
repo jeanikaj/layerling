@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type { RoundedBoxCornerFillets } from "@/types/layerling";
 import { toCreasedNormals } from "@/lib/creasedNormals";
 
 export const DEFAULT_ROUNDED_BOX_WIDTH = 40;
@@ -18,26 +17,70 @@ export function normalizeCornerFillet(val: unknown, maxFillet = 50): number {
   return Math.max(0, Math.min(maxFillet, Math.round(n * 100) / 100));
 }
 
-export function resolveRoundedBoxCornerFillets(
-  width: number,
-  depth: number,
-  cornerFillet = DEFAULT_ROUNDED_BOX_CORNER_FILLET,
-  corners?: RoundedBoxCornerFillets,
-): RoundedBoxCornerFillets {
-  const max = Math.min(width, depth) / 2;
-  const clamp = (radius: number) => Math.max(0, Math.min(max, radius));
-  const shared = clamp(cornerFillet);
-  return corners ? [clamp(corners[0]), clamp(corners[1]), clamp(corners[2]), clamp(corners[3])]
-    : [shared, shared, shared, shared];
-}
-
-function cornerRadius(corners: RoundedBoxCornerFillets, x: number, z: number): number {
-  return corners[(z > 0 ? 2 : 0) + (x > 0 ? 1 : 0)];
-}
-
 export function normalizeTopBottomFillet(val: unknown, maxFillet = 50): number {
   const n = typeof val === "number" && Number.isFinite(val) ? val : DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET;
   return Math.max(0, Math.min(maxFillet, Math.round(n * 100) / 100));
+}
+
+/**
+ * The four corners' own radii, seen from above in reading order: back left, back right, front right, front left
+ * (the back is the small z). Each is 0 up to half the shorter side, so any two neighbours always fit.
+ * Missing or malformed means the corners share cornerFillet.
+ */
+export type CornerFillets = [number, number, number, number];
+
+/** Where each of the four own radii's corners lies, as the sign of its x and z (the back is the small z): back left, back right, front right, front left. */
+export const CORNER_SIGNS = [{ sx: -1, sz: -1 }, { sx: 1, sz: -1 }, { sx: 1, sz: 1 }, { sx: -1, sz: 1 }] as const;
+
+function radiusAtCorner(corners: CornerFillets, x: number, z: number): number {
+  return corners[z > 0 ? (x > 0 ? 2 : 3) : (x > 0 ? 1 : 0)];
+}
+
+export function normalizeCornerFillets(value: unknown, maxFillet = 50): CornerFillets | undefined {
+  if (!Array.isArray(value) || value.length !== 4) return undefined;
+  if (!value.every((entry) => typeof entry === "number" && Number.isFinite(entry))) return undefined;
+  return value.map((entry) => normalizeCornerFillet(entry, maxFillet)) as CornerFillets;
+}
+
+/**
+ * What a drag on a corner radius dot changes (the dot on the top's edge where a corner's rounding starts, like the corner dot in Inkscape).
+ * `delta` is how far the dot was pulled along the top's back edge in mm, in the direction of +x on the screen's frame.
+ * The shared radius has its dot on the back right corner, so pulling towards +x shrinks it. With own radii
+ * each corner has a dot, `index` its place (back left, back right, front right, front left); a left corner's radius grows when pulled towards +x.
+ * A plain Box has no rounding to start from: its first pull turns it into a Rounded box with flat top and bottom,
+ * so the body keeps its shape, only the corners round. Any other shape only changes its radius.
+ */
+export function cornerRadiusDragPatch(
+  start: { kind: string; width?: number; depth?: number; size: number; cornerFillet?: number; cornerFillets?: unknown },
+  delta: number,
+  index?: number,
+): { kind?: "roundedBox"; cornerFillet?: number; cornerFillets?: CornerFillets; topBottomFillet?: number } {
+  const largest = Math.min(start.width ?? start.size, start.depth ?? start.size) / 2;
+  const own = index === undefined ? undefined : normalizeCornerFillets(start.cornerFillets, largest);
+  if (own && index !== undefined && CORNER_SIGNS[index]) {
+    const next = Math.round(Math.max(0, Math.min(largest, own[index] - CORNER_SIGNS[index].sx * delta)) * 1e2) / 1e2;
+    return { cornerFillets: own.map((radius, at) => (at === index ? next : radius)) as CornerFillets };
+  }
+  const plainBox = start.kind === "box";
+  const startRadius = plainBox ? 0 : normalizeCornerFillet(start.cornerFillet ?? DEFAULT_ROUNDED_BOX_CORNER_FILLET, largest);
+  const cornerFillet = Math.round(Math.max(0, Math.min(largest, startRadius - delta)) * 1e2) / 1e2;
+  return plainBox ? { kind: "roundedBox", cornerFillet, topBottomFillet: 0 } : { cornerFillet };
+}
+
+/**
+ * The rounding of the top and of the bottom edges, in mm: `[top, bottom]`. A missing `bottomFillet` means the bottom
+ * is rounded like the top (one shared value, each up to half the height, as it always was). With an own bottom the
+ * two may not meet: the top is at most the height less the bottom, so one end can be rounded far more than the other.
+ */
+export function normalizeEndFillets(topBottomFillet: unknown, bottomFillet: unknown, height: number): [number, number] {
+  const safeHeight = Math.max(0, height);
+  if (bottomFillet === undefined || bottomFillet === null) {
+    const shared = normalizeTopBottomFillet(topBottomFillet, safeHeight / 2);
+    return [shared, shared];
+  }
+  const bottom = normalizeTopBottomFillet(bottomFillet, safeHeight);
+  const top = normalizeTopBottomFillet(topBottomFillet, Math.max(0, safeHeight - bottom));
+  return [top, bottom];
 }
 
 export function normalizeRoundedBoxQuality(val: unknown): number {
@@ -50,8 +93,11 @@ export type RoundedBoxGeometryOptions = {
   depth: number;
   height: number;
   cornerFillet?: number;
-  roundedBoxCornerFillets?: RoundedBoxCornerFillets;
+  /** Own radius for each corner; wins over cornerFillet. */
+  cornerFillets?: CornerFillets;
   topBottomFillet?: number;
+  /** Own rounding of the bottom edges; missing means the same as topBottomFillet. */
+  bottomFillet?: number;
   roundedBoxQuality?: number;
 };
 
@@ -63,34 +109,43 @@ type Point2D = { x: number; z: number };
 export function buildRoundedRectContour(
   width: number,
   depth: number,
-  cornerFillet: number | RoundedBoxCornerFillets,
+  cornerFillet: number,
   quality: number,
+  cornerFillets?: CornerFillets,
 ): Point2D[] {
-  const hw = Math.max(0.01, width) / 2;
-  const hd = Math.max(0.01, depth) / 2;
-  const corners = typeof cornerFillet === "number"
-    ? resolveRoundedBoxCornerFillets(hw * 2, hd * 2, cornerFillet)
-    : cornerFillet;
+  const safeW = Math.max(0.01, width);
+  const safeD = Math.max(0.01, depth);
+  const maxR = Math.min(safeW / 2, safeD / 2);
+  const r = Math.max(0, Math.min(maxR, cornerFillet));
   const q = Math.max(1, quality);
-  const quadrants = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
-  if (corners.every((radius) => radius <= 1e-5)) {
-    return [{ x: hw, z: -hd }, { x: hw, z: hd }, { x: -hw, z: hd }, { x: -hw, z: -hd }];
+  // Per corner, in the order of the quadrants below: front right (+x, +z), front left, back left, back right.
+  const own = cornerFillets ? normalizeCornerFillets(cornerFillets, maxR) : undefined;
+  const radii = own ? [own[2], own[3], own[0], own[1]] : [r, r, r, r];
+
+  if (radii.every((radius) => radius <= 1e-5)) {
+    const hw = safeW / 2;
+    const hd = safeD / 2;
+    return [
+      { x: hw, z: -hd },
+      { x: hw, z: hd },
+      { x: -hw, z: hd },
+      { x: -hw, z: -hd },
+    ];
   }
 
   const pts: Point2D[] = [];
-  quadrants.forEach(([sx, sz], index) => {
-    const radius = cornerRadius(corners, sx, sz);
-    if (radius <= 1e-5) {
-      pts.push({ x: sx * hw, z: sz * hd });
-      return;
-    }
-    const cx = sx * (hw - radius);
-    const cz = sz * (hd - radius);
+  // Quadrant k: the corner's arc from angle k * 90 to (k + 1) * 90 degrees around its own centre.
+  const signs = [{ x: 1, z: 1 }, { x: -1, z: 1 }, { x: -1, z: -1 }, { x: 1, z: -1 }];
+  for (let k = 0; k < 4; k += 1) {
+    const radius = radii[k];
+    const cx = signs[k].x * (safeW / 2 - radius);
+    const cz = signs[k].z * (safeD / 2 - radius);
     for (let i = 0; i <= q; i += 1) {
-      const angle = (index + i / q) * Math.PI / 2;
-      pts.push({ x: cx + radius * Math.cos(angle), z: cz + radius * Math.sin(angle) });
+      // Written as the four quadrants were, so a box with one radius keeps its outline to the last digit.
+      const a = (Math.PI / 2) * k + (i / q) * (Math.PI / 2);
+      pts.push({ x: cx + radius * Math.cos(a), z: cz + radius * Math.sin(a) });
     }
-  });
+  }
 
   // Konsekutive Duplikate filtern
   const clean: Point2D[] = [];
@@ -119,10 +174,11 @@ function createExtrudedRoundedBox(
   width: number,
   depth: number,
   height: number,
-  cornerFillet: RoundedBoxCornerFillets,
+  cornerFillet: number,
   quality: number,
+  cornerFillets?: CornerFillets,
 ): THREE.BufferGeometry {
-  const contour = buildRoundedRectContour(width, depth, cornerFillet, quality);
+  const contour = buildRoundedRectContour(width, depth, cornerFillet, quality, cornerFillets);
   const n = contour.length;
 
   const shapeVecs = contour.map((p) => new THREE.Vector2(p.x, p.z));
@@ -192,14 +248,13 @@ function createExtrudedRoundedBox(
  * the axes leave it (A along x, B along y, C along z), joined by a triangle across each corner,
  * a quad along each edge and a quad on each face.
  */
-function createChamferedBox(width: number, depth: number, height: number, corners: RoundedBoxCornerFillets, rtb: number): THREE.BufferGeometry {
-  const innerY = height / 2 - rtb;
+function createChamferedBox(width: number, depth: number, height: number, corners: CornerFillets, rtop: number, rbottom: number): THREE.BufferGeometry {
   const signs = [1, -1];
   const point = (kind: "A" | "B" | "C", sx: number, sy: number, sz: number) => {
-    const radius = cornerRadius(corners, sx, sz);
+    const radius = radiusAtCorner(corners, sx, sz);
     return new THREE.Vector3(
       (width / 2 - (kind === "A" ? 0 : radius)) * sx,
-      (innerY + (kind === "B" ? rtb : 0)) * sy + height / 2,
+      sy > 0 ? height - rtop + (kind === "B" ? rtop : 0) : rbottom - (kind === "B" ? rbottom : 0),
       (depth / 2 - (kind === "C" ? 0 : radius)) * sz,
     );
   };
@@ -258,8 +313,9 @@ function createFullRoundedBox(
   width: number,
   depth: number,
   height: number,
-  corners: RoundedBoxCornerFillets,
-  rtb: number,
+  corners: CornerFillets,
+  rtop: number,
+  rbottom: number,
   q: number,
 ): THREE.BufferGeometry {
   const segX = q * 2 + 1;
@@ -268,8 +324,6 @@ function createFullRoundedBox(
 
   const geometry = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ);
   const pos = geometry.attributes.position.array;
-
-  const innerY = height / 2 - rtb;
 
   const halfSegX = 0.5 / segX;
   const halfSegY = 0.5 / segY;
@@ -287,9 +341,10 @@ function createFullRoundedBox(
 
     normal.normalize();
 
-    const radius = cornerRadius(corners, v.x, v.z);
+    const radius = radiusAtCorner(corners, v.x, v.z);
     pos[i] = (width / 2 - radius) * Math.sign(v.x) + normal.x * radius;
-    pos[i + 1] = innerY * Math.sign(v.y) + normal.y * rtb + height / 2;
+    // The top's rounding starts rtop below the top, the bottom's rbottom above the bottom; a flat end has radius 0 and lies in its plane.
+    pos[i + 1] = v.y > 0 ? height - rtop + normal.y * rtop : rbottom + normal.y * rbottom;
     pos[i + 2] = (depth / 2 - radius) * Math.sign(v.z) + normal.z * radius;
   }
 
@@ -335,27 +390,29 @@ export function createRoundedBoxGeometry({
   depth,
   height,
   cornerFillet = DEFAULT_ROUNDED_BOX_CORNER_FILLET,
-  roundedBoxCornerFillets,
+  cornerFillets,
   topBottomFillet = DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET,
+  bottomFillet,
   roundedBoxQuality = DEFAULT_ROUNDED_BOX_QUALITY,
 }: RoundedBoxGeometryOptions): THREE.BufferGeometry {
   const safeW = Math.max(0.01, width);
   const safeD = Math.max(0.01, depth);
   const safeH = Math.max(0.01, height);
 
-  const maxTopBottom = safeH / 2;
+  const maxCorner = Math.min(safeW / 2, safeD / 2);
 
-  const corners = resolveRoundedBoxCornerFillets(safeW, safeD, cornerFillet, roundedBoxCornerFillets);
-  const rtb = Math.max(0, Math.min(maxTopBottom, topBottomFillet));
+  const rc = Math.max(0, Math.min(maxCorner, cornerFillet));
+  const [rtop, rbottom] = normalizeEndFillets(topBottomFillet, bottomFillet, safeH);
   const q = normalizeRoundedBoxQuality(roundedBoxQuality);
 
-  if (rtb <= 1e-4) {
-    return createExtrudedRoundedBox(safeW, safeD, safeH, corners, q);
+  if (rtop <= 1e-4 && rbottom <= 1e-4) {
+    return createExtrudedRoundedBox(safeW, safeD, safeH, rc, q, cornerFillets);
   }
 
+  const corners = normalizeCornerFillets(cornerFillets, maxCorner) ?? [rc, rc, rc, rc];
   if (q === 1) {
-    return createChamferedBox(safeW, safeD, safeH, corners, rtb);
+    return createChamferedBox(safeW, safeD, safeH, corners, rtop, rbottom);
   }
 
-  return createFullRoundedBox(safeW, safeD, safeH, corners, rtb, q);
+  return createFullRoundedBox(safeW, safeD, safeH, corners, rtop, rbottom, q);
 }

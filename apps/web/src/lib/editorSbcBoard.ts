@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { buildGroupedShapeFromSelection, groupedShape } from "@/lib/editorBooleans";
 import { t } from "@/lib/i18n";
 import { createLocalId } from "@/lib/localIds";
@@ -6,8 +7,10 @@ import {
   SBC_BOARDS,
   normalizeSbcBoardSettings,
   sbcBoardSolids,
+  sbcHoleDiameter,
   sbcSolidsExtent,
   type SbcBoardSettings,
+  type SbcOutlinePiece,
   type SbcSolid,
   type SbcSolidRole,
 } from "@/lib/sbcBoards";
@@ -80,23 +83,55 @@ export async function sbcBoardShape(input: SbcBoardSettings, triangleLimit: numb
   const toX = (x: number) => x - midX;
   const toZ = (y: number) => midY - y;
 
-  // Square corners (the ESP32 boards) make a plain box.
-  const plateAt = { x: toX(board.width / 2), z: toZ(board.depth / 2), elevation: 0 };
-  const plateSize = { width: board.width, depth: board.depth, height: board.thickness };
+  // Square corners (the ESP32 boards) make a plain box; a board with its own outline (the UNO) a narrower plate.
+  const plateWidth = board.outline?.plateWidth ?? board.width;
+  const plateAt = { x: toX(plateWidth / 2), z: toZ(board.depth / 2), elevation: 0 };
+  const plateSize = { width: plateWidth, depth: board.depth, height: board.thickness };
   const plate = board.cornerRadius > 0
     ? makeShapeFromAsset(asset("roundedBox"), plateAt, { ...plateSize, cornerFillet: board.cornerRadius, topBottomFillet: 0 })
     : makeShapeFromAsset(asset("box"), plateAt, plateSize);
-  const holes = board.holes.map(([hx, hy]) => makeShapeFromAsset(asset("cylinder"), { x: toX(hx), z: toZ(hy), elevation: -HOLE_OVERSHOOT }, {
-    width: board.holeDiameter,
-    depth: board.holeDiameter,
+  // The outline's pieces: added as solids, cut as holes through the board like the mounting holes.
+  const piece = (entry: SbcOutlinePiece, overshoot: number) => ({
+    ...makeShapeFromAsset(asset("box"), { x: toX(entry.x), z: toZ(entry.y), elevation: -overshoot }, { width: entry.width, depth: entry.depth, height: board.thickness + 2 * overshoot }),
+    rotation: entry.turn ?? 0,
+  });
+  const added = (board.outline?.add ?? []).map((entry) => ({ ...piece(entry, 0), color: board.color }));
+  const cuts: WorkplaneShape[] = (board.outline?.cut ?? []).map((entry) => ({ ...piece(entry, HOLE_OVERSHOOT), hole: true }));
+  // A corner rounded further: the square from the corner in by the radius cut off the plate, and the
+  // quarter of a round put back in its place - a round less the two halves away from the corner, a
+  // body of its own beside the plate, so the two never overlap.
+  const rounds: WorkplaneShape[] = [];
+  for (const corner of board.outline?.round ?? []) {
+    const inX = corner.x < plateWidth / 2 ? 1 : -1;
+    const inY = corner.y < board.depth / 2 ? 1 : -1;
+    const r = corner.radius;
+    const middle = { x: corner.x + inX * r, y: corner.y + inY * r };
+    const square = (x0: number, x1: number, y0: number, y1: number, overshoot: number) => makeShapeFromAsset(asset("box"), { x: toX((x0 + x1) / 2), z: toZ((y0 + y1) / 2), elevation: -overshoot }, { width: Math.abs(x1 - x0), depth: Math.abs(y1 - y0), height: board.thickness + 2 * overshoot });
+    cuts.push({ ...square(corner.x - inX * HOLE_OVERSHOOT, middle.x, corner.y - inY * HOLE_OVERSHOOT, middle.y, HOLE_OVERSHOOT), hole: true });
+    const round = makeShapeFromAsset(asset("cylinder"), { x: toX(middle.x), z: toZ(middle.y), elevation: 0 }, { width: 2 * r, depth: 2 * r, height: board.thickness });
+    const awayX = { ...square(middle.x, middle.x + inX * (r + 1), middle.y - r - 1, middle.y + r + 1, HOLE_OVERSHOOT), hole: true };
+    const awayY = { ...square(middle.x - r - 1, middle.x + r + 1, middle.y, middle.y + inY * (r + 1), HOLE_OVERSHOOT), hole: true };
+    const quarter = await buildGroupedShapeFromSelection([{ ...round, color: board.color }, awayX, awayY], triangleLimit);
+    if (!quarter.group) throw new Error(quarter.failureNotice || t("sbcBoard.failed"));
+    rounds.push(canonicalizeShape({ ...quarter.group, id: createLocalId("sbc-corner"), name: "Corner", color: board.color, groupOperation: "group" }));
+  }
+  const holes = board.holes.map((hole) => makeShapeFromAsset(asset("cylinder"), { x: toX(hole[0]), z: toZ(hole[1]), elevation: -HOLE_OVERSHOOT }, {
+    width: sbcHoleDiameter(board, hole),
+    depth: sbcHoleDiameter(board, hole),
     height: board.thickness + 2 * HOLE_OVERSHOOT,
   })).map((hole) => ({ ...hole, hole: true }));
   // A board without mounting holes (the ESP32 boards) is the plate itself; there is nothing to cut.
   let pcb: WorkplaneShape;
-  if (holes.length > 0) {
-    const drilled = await buildGroupedShapeFromSelection([{ ...plate, color: board.color }, ...holes], triangleLimit);
+  if (holes.length > 0 || added.length > 0 || cuts.length > 0) {
+    const drilled = await buildGroupedShapeFromSelection([{ ...plate, color: board.color }, ...added, ...cuts, ...holes], triangleLimit);
     if (!drilled.group) throw new Error(drilled.failureNotice || t("sbcBoard.failed"));
     pcb = canonicalizeShape({ ...drilled.group, id: createLocalId("sbc-pcb"), name: "Board", color: board.color, groupOperation: "group" });
+    // The quarter rounds beside the cut plate, outside its cuts: the board is the two together.
+    if (rounds.length > 0) {
+      const whole = await buildGroupedShapeFromSelection([{ ...pcb, name: "Plate" }, ...rounds], triangleLimit);
+      if (!whole.group) throw new Error(whole.failureNotice || t("sbcBoard.failed"));
+      pcb = canonicalizeShape({ ...whole.group, id: createLocalId("sbc-pcb"), name: "Board", color: board.color, groupOperation: "group" });
+    }
   } else {
     pcb = canonicalizeShape({ ...plate, id: createLocalId("sbc-pcb"), name: "Board", color: board.color });
   }
@@ -110,20 +145,51 @@ export async function sbcBoardShape(input: SbcBoardSettings, triangleLimit: numb
 }
 
 /**
- * An SBC board made again with new settings where the old one stood: same id, middle, turn and
- * state. A name the person gave is kept; the board's own name follows the new board.
+ * Where the board itself sits in the built group, as the group's middle sees it: the corner of the
+ * board's frame (x = 0, y = 0, on the board's underside), from the middle of the group's box. The
+ * clearance and the reach grow the box more on one side than on another (a Pi 4 has connectors at its
+ * front edge, none at its back), so the middle moves against the board when they change.
+ */
+function sbcBoardAnchor(settings: SbcBoardSettings) {
+  const board = SBC_BOARDS[settings.board];
+  const extent = sbcSolidsExtent(board, sbcBoardSolids(board, settings.clearance, settings.reach, settings));
+  const height = extent.height - extent.bottom;
+  const anchor = new THREE.Vector3(-(extent.minX + extent.maxX) / 2, -extent.bottom - height / 2, (extent.minY + extent.maxY) / 2);
+  return { anchor, height };
+}
+
+/**
+ * An SBC board made again with new settings where the old one stood: same id, turn and state. The
+ * same board stays where it is - only the connectors grow or reach out, the board does not move when
+ * the clearance, the reach or an opening changes; another board takes the old one's middle. A name
+ * the person gave is kept; the board's own name follows the new board.
  */
 export async function regeneratedSbcBoardShape(old: WorkplaneShape, settings: SbcBoardSettings, triangleLimit: number): Promise<WorkplaneShape> {
   const built = await sbcBoardShape(settings, triangleLimit);
   const previous = sbcBoardOf(old);
   const ownName = previous ? old.name !== SBC_BOARDS[previous.board].name : true;
+  let place = { x: old.x, z: old.z, elevation: old.elevation ?? 0 };
+  const next = normalizeSbcBoardSettings(settings);
+  // Another board takes the old one's middle; the same board, with other settings, stays where it is.
+  if (previous && next && previous.board === next.board) {
+    // The group turns about the middle of its box: the board's corner, turned as the group is, kept where it was.
+    const before = sbcBoardAnchor(previous);
+    const after = sbcBoardAnchor(next);
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      THREE.MathUtils.degToRad(old.rotationX ?? 0),
+      THREE.MathUtils.degToRad(old.rotation ?? 0),
+      THREE.MathUtils.degToRad(old.rotationZ ?? 0),
+      "XYZ",
+    ));
+    const shift = before.anchor.clone().sub(after.anchor).applyQuaternion(turn);
+    const middleHeight = (old.elevation ?? 0) + before.height / 2 + shift.y;
+    place = { x: old.x + shift.x, z: old.z + shift.z, elevation: middleHeight - after.height / 2 };
+  }
   return canonicalizeShape({
     ...built,
     id: old.id,
     name: ownName ? old.name : built.name,
-    x: old.x,
-    z: old.z,
-    elevation: old.elevation ?? 0,
+    ...place,
     rotation: old.rotation,
     rotationX: old.rotationX,
     rotationZ: old.rotationZ,

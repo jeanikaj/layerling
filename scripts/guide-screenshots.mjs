@@ -32,7 +32,9 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function session(language, port) {
   const profile = mkdtempSync(join(tmpdir(), "edge-guide-"));
   const edge = spawn(EDGE, [
-    "--headless=new", "--disable-gpu", "--disable-extensions", "--no-first-run", `--lang=${language === "de" ? "de-DE" : "en-US"}`,
+    // A fresh profile otherwise downloads about 500 MB of Edge components on every start.
+    "--headless=new", "--disable-gpu", "--disable-extensions", "--no-first-run",
+    "--disable-component-update", "--disable-background-networking", `--lang=${language === "de" ? "de-DE" : "en-US"}`,
     `--window-size=${WIDTH},${HEIGHT}`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank",
   ], { stdio: "ignore" });
   for (let i = 0; i < 60; i += 1) {
@@ -60,7 +62,9 @@ async function session(language, port) {
     return response.result?.value;
   };
   await send("Page.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false,
+    // A screen larger than the window: the editor takes a window as big as the screen for F11 and hides its title row (focus mode).
+    screenWidth: WIDTH + 640, screenHeight: HEIGHT + 400 });
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   await send("Page.setWebLifecycleState", { state: "active" });
   const close = () => {

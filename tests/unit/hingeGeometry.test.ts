@@ -3,8 +3,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { hingePartScope, hingeWorldParts } from "@/lib/hingeParts";
+import { makeShapeFromAsset, toolbarShapeAssets } from "@/lib/shapeCatalog";
+import { editorHistoryEntry } from "@/lib/editorHistory";
+import { exportLylProject, importLylProject } from "@/lib/lylProject";
+import { canonicalizeShape } from "@/lib/workplaneShapes";
+import { DEFAULT_SNAP_GRID, DEFAULT_WORKPLANE_WORKSPACE, normalizeShapeCustomizations } from "@/lib/workplaneSettings";
+import type { WorkplaneShape } from "@/types/layerling";
 import { automaticSideCount } from "@/lib/roundSideCount";
-import { hingeLeaves, normalizeHingeNutWidth, normalizeHingeScrewHead, hingeSections, hingeConeRadius, hingeKnucklesForWidth, normalizeHingeStyle, hingeLocalParts, hingePlan, hingeTriangles, normalizeHingeKnuckleWidth, normalizeHingeKnuckles, normalizeHingeLeafThickness, normalizeHingePinDiameter } from "@/lib/hingeGeometry";
+import { hingeLeaves, minimumHingeDepth, normalizeHingeAngle, normalizeHingeNutWidth, normalizeHingeScrewHead, hingeSections, hingeConeRadius, hingeKnucklesForWidth, normalizeHingeStyle, hingeLocalParts, hingePlan, hingeTriangles, normalizeHingeKnuckleWidth, normalizeHingeKnuckles, normalizeHingeLeafThickness, normalizeHingePinDiameter, normalizeHingeSnapGrip } from "@/lib/hingeGeometry";
 
 type V = [number, number, number];
 
@@ -140,9 +146,9 @@ describe("hinge geometry", () => {
     if (hingeAngle === 90) expect(top).toBeCloseTo(plan.radius + plan.depth / 2, 6);
   });
 
-  it("places B's exact boxes where the folded display mesh has its leaf (#699)", () => {
-    for (const hingeAngle of [0, 45, 90, 135, 180]) {
-      const fields = { ...shape, hingeAngle };
+  it("places B's exact boxes where the folded display mesh has its leaf (#699), raised or not, folded either way", () => {
+    for (const hingeLeafStyle of ["plate", "raised"]) for (const hingeAngle of [-90, 0, 45, 90, 135, 180]) {
+      const fields = { ...shape, hingeLeafStyle, hingeAngle };
       const mesh = hingeTriangles(fields).flat();
       const corners: V[] = [];
       hingeLocalParts(fields).filter((part) => part.kind === "box").forEach((part) => {
@@ -330,6 +336,11 @@ describe("the two parts keep the clearance apart in every section (#907)", () =>
     { width: 40, height: 6, hingeStyle: "cone", hingeLeafThickness: 6 },
     { width: 40, height: 2, hingeStyle: "cone", hingeLeafThickness: 2 },
     { width: 40, height: 12, hingeStyle: "cone", hingeLeafThickness: 12, hingeClearance: 0.6 },
+    { width: 40, height: 6, hingePinDiameter: 3, hingeLeafThickness: 1.1, hingeLeafStyle: "raised" },
+    { width: 40, height: 6, hingeStyle: "cone", hingeLeafThickness: 1.1, hingeLeafStyle: "raised" },
+    { width: 40, height: 6, hingeStyle: "cone", hingeLeafThickness: 6, hingeLeafStyle: "raised" },
+    { width: 40, height: 8, hingeLeafStyle: "raised" },
+    { width: 40, height: 12, hingePinDiameter: 4, hingeLeafThickness: 3, hingeClearance: 0.25, hingeLeafStyle: "raised" },
   ];
   it("holds the clearance between A's and B's sections", () => {
     cases.forEach((shape) => {
@@ -622,6 +633,176 @@ describe("the lift-off hinge", () => {
   });
 });
 
+describe("the snap hinge (#1520)", () => {
+  const snap = { ...shape, hingeStyle: "snap" };
+  const shoelace = (loop: Array<{ u: number; v: number }>) => loop.reduce((sum, p, n) => { const q = loop[(n + 1) % loop.length]; return sum + (p.u * q.v - q.u * p.v) / 2; }, 0);
+  const cases = [
+    snap,
+    { ...snap, hingeAngle: 180 },
+    { ...snap, hingeAngle: -90, hingeScrewHoles: 2, hingeScrewHead: "nut", hingeCornerRadius: 3 },
+    { ...snap, hingeLeafStyle: "fingers", hingeAngle: 135 },
+    { ...snap, hingeLeafStyle: "raised" },
+    { ...snap, hingeSnapGrip: 1.5, hingeClearance: 0.2, sides: 24 },
+    { width: 25, depth: 30, height: 4, hingeKnuckles: 3, hingeStyle: "snap", hingeLeafThickness: 0.8 },
+    { width: 80, depth: 60, height: 12, hingeKnuckles: 9, hingePinDiameter: 5, hingeLeafThickness: 3, hingeClearance: 0.25, hingeStyle: "snap" },
+    // A pin near its largest with a thin raised leaf: the opening would cut the clip off its leaf, which stays on the plate.
+    { width: 40, depth: 40, height: 8, hingePinDiameter: 6.4, hingeLeafThickness: 0.4, hingeLeafStyle: "raised", hingeStyle: "snap" },
+    { width: 40, depth: 40, height: 8, hingePinDiameter: 0.2, hingeStyle: "snap" },
+  ];
+
+  it("takes a grip from 0.05 to 1.5 mm, 0.3 when left out, and is a style of its own", () => {
+    expect(normalizeHingeStyle("snap")).toBe("snap");
+    expect(normalizeHingeStyle("snap", true)).toBe("snap");
+    expect(normalizeHingeSnapGrip(undefined)).toBe(0.3);
+    expect(normalizeHingeSnapGrip(0)).toBe(0.05);
+    expect(normalizeHingeSnapGrip(9)).toBe(1.5);
+    expect(normalizeHingeSnapGrip(Number.NaN)).toBe(0.3);
+    expect(hingePlan(snap)).toMatchObject({ style: "snap", pinless: false, snapGrip: 0.3 });
+    // The pin hinge has no lead-in, and its sections are the pin hinge's own.
+    expect(hingePlan(shape).snapLeadIn).toBe(0);
+    expect(hingeSections(hingePlan(shape)).clip).toEqual(hingeSections(hingePlan(shape)).bKnuckle);
+  });
+
+  it("raises B's leaf only where it joins its clip below the opening", () => {
+    expect(hingePlan({ ...snap, hingeLeafStyle: "raised" })).toMatchObject({ raised: true, lift: 8 - 4 - 0.4 });
+    const wide = { width: 40, depth: 40, height: 8, hingePinDiameter: 6.4, hingeLeafThickness: 0.4, hingeLeafStyle: "raised" };
+    expect(hingePlan(wide).raised).toBe(true);
+    expect(hingePlan({ ...wide, hingeStyle: "snap" })).toMatchObject({ raised: false, lift: 0 });
+    // Raised, the strip that joins B's leaf to its clip ends below where the opening and its lead-in begin.
+    const plan = hingePlan({ ...snap, hingeLeafStyle: "raised", hingeSnapGrip: 0.05 });
+    expect(plan.raised).toBe(true);
+    const s = hingeSections(plan);
+    // The leaf's top meets the clip's outside where it did, clear of the opening.
+    expect(s.clip.slice(0, 2)).toEqual(s.bKnuckle.slice(0, 2));
+    expect(s.clip[1].v).toBeCloseTo(plan.lift + plan.leaf, 9);
+    expect(s.clip[1].u).toBeGreaterThan(plan.snapHalf + 0.2 - 1e-9);
+  });
+
+  it("is closed, wound outwards and in two parts in every fold and leaf shape; B's fingers are loose clips", () => {
+    cases.forEach((fields) => {
+      const triangles = hingeTriangles(fields);
+      expect(edgeProblems(triangles), JSON.stringify(fields)).toBe(0);
+      expect(signedVolume(triangles), JSON.stringify(fields)).toBeGreaterThan(0);
+      const plan = hingePlan(fields);
+      expect(components(triangles), JSON.stringify(fields)).toBe(plan.fingers ? 1 + (plan.knuckles - 1) / 2 : 2);
+      // Folding turns B and keeps its volume.
+      expect(signedVolume(triangles)).toBeCloseTo(signedVolume(hingeTriangles({ ...fields, hingeAngle: 0 })), 6);
+    });
+  });
+
+  it("opens each clip at the top, narrower than the pin by the grip, with a lead-in wider than the pin at the mouth", () => {
+    cases.forEach((fields) => {
+      const plan = hingePlan(fields);
+      const s = hingeSections(plan);
+      const pin = plan.pinRadius;
+      const key = JSON.stringify(fields);
+      expect(2 * plan.snapHalf, key).toBeCloseTo(pin > 0.4 ? 2 * pin - plan.snapGrip : Math.max(2 * pin - plan.snapGrip, Math.min(0.4, pin)), 9);
+      expect(plan.snapHalf).toBeLessThan(pin);
+      // Nothing of B in the opening above the axis, and nothing inside the bore: the pin turns freely and comes in from the top.
+      s.clip.forEach((p) => {
+        if (p.v > plan.radius + 1e-9) expect(Math.abs(p.u), key).toBeGreaterThanOrEqual(plan.snapHalf - 1e-9);
+        expect(Math.hypot(p.u, p.v - plan.radius), key).toBeGreaterThanOrEqual(plan.boreRadius * Math.cos(Math.PI / plan.sides) - 1e-9);
+      });
+      // The slot's two sides, from the bore up.
+      const lip = plan.radius + Math.sqrt(plan.boreRadius ** 2 - plan.snapHalf ** 2);
+      for (const side of [-1, 1]) expect(s.clip.some((p) => Math.abs(p.u - side * plan.snapHalf) < 1e-9 && Math.abs(p.v - lip) < 1e-9), key).toBe(true);
+      // The clip is the knuckle less the bore and the opening, and still starts and ends where the leaf joins it.
+      expect(shoelace(s.clip), key).toBeGreaterThan(0);
+      expect(shoelace(s.clip)).toBeLessThan(shoelace(s.bKnuckle) - Math.PI * plan.boreRadius ** 2 * 0.9);
+      expect(s.clip[0]).toEqual(s.bKnuckle[0]);
+      expect(s.clip[s.clip.length - 1]).toEqual(s.bKnuckle[s.bKnuckle.length - 1]);
+    });
+    // At the default size: a 3 mm pin, a 2.7 mm opening, and where the chamfers meet the knuckle's outside the mouth is
+    // wider than the pin, so the pin rests in it before it is pressed in.
+    const plan = hingePlan(snap);
+    expect(2 * plan.snapHalf).toBeCloseTo(2.7, 9);
+    expect(plan.snapLeadIn).toBeCloseTo(0.65, 9);
+    const mouth = hingeSections(plan).clip.filter((p) => Math.abs(Math.hypot(p.u, p.v - plan.radius) - plan.radius) < 1e-6 && p.v > plan.radius);
+    const inner = mouth.reduce((best, p) => (Math.abs(p.u) < Math.abs(best.u) ? p : best));
+    expect(2 * Math.abs(inner.u)).toBeGreaterThan(2 * plan.pinRadius);
+  });
+
+  it("chamfers the mouth at 45 degrees, which prints without supports, and leaves no bridge over the bore", () => {
+    const plan = hingePlan(snap);
+    const clip = hingeSections(plan).clip;
+    const top = 2 * plan.radius;
+    for (const side of [-1, 1]) {
+      const corner = clip.findIndex((p) => Math.abs(p.u - side * plan.snapHalf) < 1e-9 && Math.abs(p.v - (top - plan.snapLeadIn)) < 1e-9);
+      expect(corner).toBeGreaterThanOrEqual(0);
+      // Its neighbour away from the slot is on the knuckle's outside, up and out at 45 degrees.
+      const out = [clip[corner - 1], clip[corner + 1]].find((p) => Math.abs(p.u) > plan.snapHalf + 1e-9)!;
+      expect(Math.abs(out.v - clip[corner].v)).toBeCloseTo(Math.abs(out.u - clip[corner].u), 9);
+      expect(out.v).toBeGreaterThan(clip[corner].v);
+    }
+    // Above the bore there is no material between the slot's sides: the bore's top is open, not a bridge.
+    const above = clip.filter((p) => p.v > plan.radius + plan.boreRadius - 1e-9);
+    expect(above.every((p) => Math.abs(p.u) >= plan.snapHalf - 1e-9)).toBe(true);
+  });
+
+  it("keeps the pin hinge's part A, the pin running through every knuckle", () => {
+    const plan = hingePlan(snap);
+    const pinPoints = (fields: object) => hingeTriangles(fields).flat().filter(([, y, z]) => Math.abs(Math.hypot(y - plan.radius, z) - plan.pinRadius) < 1e-6).length;
+    expect(pinPoints(snap)).toBe(pinPoints(shape));
+    // Less material than the pin hinge: the opening.
+    expect(signedVolume(hingeTriangles(snap))).toBeLessThan(signedVolume(hingeTriangles(shape)));
+  });
+
+  it("builds each clip of the exact parts on its own: the knuckle and strip, a slot and two lead-in boxes cut out", () => {
+    cases.forEach((fields) => {
+      const plan = hingePlan(fields);
+      const parts = hingeLocalParts(fields);
+      const key = JSON.stringify(fields);
+      expect(parts.filter((part) => part.kind === "cylinder" && part.rotationZ === 90 && Math.abs(part.height - plan.width) < 1e-9), key).toHaveLength(1);
+      plan.segments.forEach((segment, index) => {
+        const own = parts.filter((part) => part.knuckle === index);
+        if (segment.owner === "a") return expect(own).toHaveLength(0);
+        expect(own.map((part) => `${part.kind}${part.hole ? " hole" : ""}`).sort(), key).toEqual(plan.snapLeadIn > 0 ? ["box", "box hole", "box hole", "box hole", "tube"] : ["box", "box hole", "tube"]);
+        const slot = own.find((part) => part.hole && part.depth === 2 * plan.snapHalf)!;
+        expect(slot.width).toBeGreaterThan(plan.knuckleLength);
+      });
+      // The screw holes stay on the hinge's own level.
+      expect(parts.filter((part) => part.hole && part.knuckle === undefined)).toHaveLength(2 * plan.screwXs.length + (plan.screwTops.a === "nut" ? plan.screwXs.length : 0) + (plan.screwTops.b === "nut" ? plan.screwXs.length : 0));
+    });
+  });
+
+  it("puts the corners of the exact lead-in where the display mesh has them, folded with B", () => {
+    for (const hingeAngle of [0, 70, 180, -90]) {
+      const fields = { ...snap, hingeAngle };
+      const plan = hingePlan(fields);
+      const mesh = hingeTriangles(fields).flat();
+      const leadIns = hingeLocalParts(fields).filter((part) => part.hole && part.knuckle !== undefined && part.rotationX !== undefined && Math.abs(Math.abs(part.rotationX - (45 - hingeAngle)) % 360) < 1e-9);
+      expect(leadIns, String(hingeAngle)).toHaveLength(2 * (plan.knuckles - 1) / 2);
+      leadIns.forEach((part) => {
+        const center = new THREE.Vector3(part.x, (part.elevation ?? 0) + part.height / 2, part.z ?? 0);
+        const segment = plan.segments.find((one) => Math.abs((one.x0 + one.x1) / 2 - part.x) < 1e-9)!;
+        // Of the turned square's four corners, the one where the chamfer meets the slot lies on the knuckle's end face.
+        const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([y, z]) => new THREE.Vector3(segment.x0, (y * part.height) / 2, (z * (part.depth ?? 0)) / 2)
+          .applyAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(part.rotationX ?? 0)).add(new THREE.Vector3(0, center.y, center.z)));
+        const nearest = Math.min(...corners.map((corner) => Math.min(...mesh.map(([x, y, z]) => Math.hypot(x - corner.x, y - corner.y, z - corner.z)))));
+        expect(nearest, String(hingeAngle)).toBeLessThan(1e-6);
+      });
+    }
+  });
+
+  it("keeps the style and grip in saved defaults, AI commands, new hinges and a saved design file", async () => {
+    const hinge = (source: Record<string, unknown>) => normalizeShapeCustomizations({ hinge: source }).hinge ?? {};
+    expect(hinge({ hingeStyle: "snap", hingeSnapGrip: 0.5 })).toMatchObject({ hingeStyle: "snap", hingeSnapGrip: 0.5 });
+    expect(hinge({ hingeSnapGrip: 7 }).hingeSnapGrip).toBe(1.5);
+    const asset = toolbarShapeAssets.find((entry) => entry.kind === "hinge")!;
+    expect(makeShapeFromAsset(asset, { x: 0, z: 0 }, { hingeStyle: "snap", hingeSnapGrip: 0.45 })).toMatchObject({ hingeStyle: "snap", hingeSnapGrip: 0.45 });
+    expect(makeShapeFromAsset(asset, { x: 0, z: 0 }, { hingeSnapGrip: 0.45 }).hingeSnapGrip).toBeUndefined();
+    const base = { name: "Hinge", kind: "hinge", color: "#9aa5b1", x: 0, z: 0, elevation: 0, size: 40, width: 40, depth: 40, height: 8, rotation: 0 };
+    const shapes = [canonicalizeShape({ ...base, id: "snap", hingeStyle: "snap", hingeSnapGrip: 0.4 } as WorkplaneShape)];
+    const exported = await exportLylProject({
+      projectId: "hinge", projectName: "Hinge", createdAt: 1_700_000_000_000, modifiedAt: 1_700_000_100_000,
+      shapes, history: [editorHistoryEntry(shapes, [])], historyIndex: 0, assets: [],
+      workspace: DEFAULT_WORKPLANE_WORKSPACE, snapGrid: DEFAULT_SNAP_GRID, placementElevation: 0,
+    });
+    const restored = await importLylProject(exported);
+    expect(restored.shapes.find((one) => one.id === "snap")).toMatchObject({ hingeStyle: "snap", hingeSnapGrip: 0.4 });
+  });
+});
+
 describe("nut pockets", () => {
   const holes = { ...shape, hingeLeafThickness: 2, hingeScrewHoles: 2 };
   const hexArea = (r: number) => ((3 * Math.sqrt(3)) / 2) * r * r;
@@ -784,5 +965,176 @@ describe("the cone hinge as exact parts (#1007)", () => {
     expect(editor.match(/cadModifierSourceParts\((?:entry\.)?shape\)\.map\(\(part\) => \(\{ part, scope: hingePartScope\((?:entry\.)?scope, part\) \}\)\)/g)).toHaveLength(2);
     // Set as a hole, its parts would be joined as solids; its mesh is cut out whole.
     expect(editor).toMatch(/if \(shape\.kind === "hinge" && !shape\.hole && [^;]*\) return hingeWorldParts\(shape\);/);
+  });
+});
+
+describe("a raised leaf that closes flat on the other (#1259)", () => {
+  // As gramar-bot's hinge: a 6 mm knuckle, a 3 mm pin, leaves 1.1 mm thick, the default clearance of 0.4.
+  const raised = { width: 40, depth: 40, height: 6, hingePinDiameter: 3, hingeLeafThickness: 1.1, hingeLeafStyle: "raised" };
+
+  it("lifts B's leaf so that closed it lies on A's with the clearance between", () => {
+    const plan = hingePlan(raised);
+    // 6 - 2 * 1.1 - 0.4.
+    expect(plan.lift).toBeCloseTo(3.4, 9);
+    // A's leaf beside B's knuckles as before; B's band is 0.4 above the axis at its lowest, so it starts further out.
+    expect(plan.leafStart).toBeCloseTo(Math.sqrt(3.4 ** 2 - 1.9 ** 2), 9);
+    expect(plan.leafStartB).toBeCloseTo(Math.sqrt(3.4 ** 2 - 0.4 ** 2), 9);
+    expect(hingePlan({ ...raised, hingeLeafStyle: "plate" }).lift).toBe(0);
+    // With the default 8 mm knuckle and 2 mm leaf, B's band straddles the axis: it starts the radius and clearance out.
+    expect(hingePlan({ width: 40, height: 8, hingeLeafStyle: "raised" }).leafStartB).toBeCloseTo(4.4, 9);
+  });
+
+  it.each([-140, -90, 0, 90, 180])("is closed in two parts at %i degrees, in every style, with holes and nuts", (hingeAngle) => {
+    for (const extra of [{}, { hingeStyle: "pinless" }, { hingeStyle: "liftOff" }, { hingeStyle: "cone" }, { hingeScrewHoles: 2, hingeCornerRadius: 3 }, { hingeScrewHoles: 2, hingeScrewHead: "countersunkNut" }]) {
+      const fields = { ...raised, ...extra, hingeAngle };
+      const triangles = hingeTriangles(fields);
+      expect(edgeProblems(triangles), JSON.stringify(fields)).toBe(0);
+      expect(components(triangles), JSON.stringify(fields)).toBe(2);
+      expect(signedVolume(triangles)).toBeCloseTo(signedVolume(hingeTriangles({ ...fields, hingeAngle: 0 })), 6);
+    }
+  });
+
+  it("closed, B lies on A's leaf with the clearance between, beside the knuckles", () => {
+    const plan = hingePlan(raised);
+    const flat = hingeTriangles(raised).flat();
+    const closed = hingeTriangles({ ...raised, hingeAngle: 180 }).flat();
+    // Lying open, B's leaf is lifted; closed, it lies over A's leaf (z < 0), from 1.5 to 2.6 above the plate.
+    const beside = (points: V[], sign: number) => points.filter(([, , z]) => sign * z > plan.leafStartB + 0.1);
+    expect(Math.min(...beside(flat, 1).map(([, y]) => y))).toBeCloseTo(3.4, 6);
+    const bOver = beside(closed, -1).filter(([, y]) => y > plan.leaf + 0.01);
+    expect(Math.min(...bOver.map(([, y]) => y))).toBeCloseTo(1.1 + 0.4, 6);
+    expect(Math.max(...bOver.map(([, y]) => y))).toBeCloseTo(2 * 1.1 + 0.4, 6);
+  });
+
+  it("stays closed with a cone hinge's leaf at its most, whatever the knuckle and clearance", () => {
+    // There the lift is 0 but for rounding, which must not tear B's knuckle open.
+    for (const height of [2, 3, 6, 9, 15, 30]) for (const hingeClearance of [0.1, 0.25, 0.4, 0.7, 1]) for (const hingeLeafThickness of [999, (height - hingeClearance) / 2]) {
+      const fields = { width: 40, depth: 40, height, hingeStyle: "cone", hingeLeafStyle: "raised", hingeClearance, hingeLeafThickness };
+      expect(hingePlan(fields).lift, JSON.stringify(fields)).toBe(0);
+      const triangles = hingeTriangles(fields);
+      expect(edgeProblems(triangles), JSON.stringify(fields)).toBe(0);
+      expect(components(triangles), JSON.stringify(fields)).toBe(2);
+    }
+  });
+
+  it("keeps B's exact strip under its knuckle out of the bore, on its lift", () => {
+    for (const extra of [{}, { hingeStyle: "pinless" }, { hingeStyle: "liftOff" }]) {
+      const plan = hingePlan({ ...raised, ...extra });
+      const under = hingeLocalParts({ ...raised, ...extra }).filter((part) => part.kind === "box" && (part.z ?? 0) > 0 && part.width === plan.knuckleLength);
+      expect(under.length, JSON.stringify(extra)).toBe(plan.segments.filter((segment) => segment.owner === "b").length);
+      // Each starts where the bore ends 0.4 above the axis's level, B's band's lowest, so the pin turns freely, and stands
+      // where B's leaf does.
+      under.forEach((part) => expect((part.z ?? 0) - (part.depth ?? 0) / 2, JSON.stringify(extra)).toBeCloseTo(Math.sqrt(plan.boreRadius ** 2 - 0.4 ** 2), 9));
+      under.forEach((part) => expect(part.elevation).toBeCloseTo(plan.lift, 9));
+    }
+  });
+
+  it("starts B's exact strip where the bore ends at the raised leaf's height, touching the knuckle, even with a large pin", () => {
+    for (const fields of [raised, { ...raised, hingePinDiameter: 4.4 }, { ...raised, height: 8, hingePinDiameter: 6.4, hingeLeafThickness: 2 }, { ...raised, height: 8, hingePinDiameter: 5.2, hingeLeafThickness: 0.4, hingeClearance: 1 }]) {
+      const plan = hingePlan(fields);
+      const near = Math.max(0, plan.lift - plan.radius, plan.radius - plan.lift - plan.leaf);
+      const under = hingeLocalParts(fields).filter((part) => part.kind === "box" && (part.z ?? 0) > 0 && part.width === plan.knuckleLength);
+      expect(under.length).toBeGreaterThan(0);
+      under.forEach((part) => {
+        const from = (part.z ?? 0) - (part.depth ?? 0) / 2;
+        expect(from ** 2 + near ** 2, JSON.stringify(fields)).toBeGreaterThanOrEqual(plan.boreRadius ** 2 - 1e-9);
+        expect(from, JSON.stringify(fields)).toBeLessThan(Math.sqrt(plan.radius ** 2 - near ** 2));
+      });
+    }
+  });
+
+  it("stands B's exact leaf, strips and nut pockets on its lift, the leaf from B's start", () => {
+    for (const extra of [{}, { hingeStyle: "cone" }, { hingeScrewHoles: 2, hingeScrewHead: "countersunkNut" }, { hingeScrewHoles: 2, hingeScrewHead: "straight" }]) {
+      const fields = { ...raised, ...extra }, plan = hingePlan(fields), parts = hingeLocalParts(fields).filter((part) => (part.z ?? 0) > 0);
+      parts.filter((part) => part.kind === "box").forEach((part) => expect(part.elevation, JSON.stringify(extra)).toBeCloseTo(plan.lift, 9));
+      // Every box reaches out to B's leaf start at least, the strips under the knuckles included.
+      parts.filter((part) => part.kind === "box").forEach((part) => expect((part.z ?? 0) + (part.depth ?? 0) / 2).toBeGreaterThanOrEqual(plan.leafStartB - 1e-9));
+      parts.filter((part) => part.kind === "cylinder" && part.hole).forEach((part) => expect((part.elevation ?? 0) + part.height / 2).toBeCloseTo(plan.lift + plan.leaf / 2, 9));
+      const leafBoxes = parts.filter((part) => part.kind === "box" && part.width !== plan.knuckleLength);
+      expect(Math.min(...leafBoxes.map((part) => (part.z ?? 0) - (part.depth ?? 0) / 2))).toBeCloseTo(plan.leafStartB, 9);
+      parts.filter((part) => part.kind === "polygon").forEach((part) => expect(part.elevation).toBeCloseTo(plan.lift + plan.leaf - plan.nutDepth, 9));
+    }
+  });
+
+  it("keeps the holes clear of B's leaf start, cuts them through B where it stands, B's heads facing A when closed", () => {
+    // A narrow hinge, where the holes only just fit: each keeps its wall to B's leaf start, which lies further out than A's,
+    // so at 10.5 mm a plate hinge has its holes and a raised one none yet.
+    const narrow = (depth: number, hingeLeafStyle: string) => hingePlan({ ...raised, depth, hingeLeafStyle, hingeScrewHoles: 2, hingeScrewHead: "straight", hingeScrewDiameter: 1 });
+    expect(narrow(10.5, "plate").screwXs).toHaveLength(2);
+    expect(narrow(10.5, "raised").screwXs).toHaveLength(0);
+    const wide = narrow(11, "raised");
+    expect(wide.screwXs).toHaveLength(2);
+    expect(wide.screwZ - wide.screwRadius).toBeGreaterThanOrEqual(wide.leafStartB + 0.5 - 1e-9);
+    const fields = { ...raised, hingeScrewHoles: 2 };
+    const plan = hingePlan(fields);
+    expect(plan.screwZ - plan.screwHeadRadius).toBeGreaterThanOrEqual(plan.leafStartB + 0.5 - 1e-9);
+    const base = { id: "h", name: "H", kind: "hinge", color: "#fff", x: 0, z: 0, elevation: 0, size: 40, rotation: 0, ...fields };
+    const heads = (extra: object) => hingeWorldParts({ ...base, ...extra } as never).filter((part) => part.kind === "countersink").map((part) => {
+      const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(THREE.MathUtils.degToRad(part.rotationX ?? 0), THREE.MathUtils.degToRad(part.rotation), THREE.MathUtils.degToRad(part.rotationZ ?? 0), "XYZ"));
+      return { middle: (part.elevation ?? 0) + part.height / 2, up: Math.round(up.y) };
+    });
+    // Lying open: A's cutters through A's leaf, B's through B's raised one.
+    heads({}).forEach((head, k) => expect(head.middle).toBeCloseTo(k < 2 ? plan.leaf / 2 : plan.lift + plan.leaf / 2, 9));
+    expect(heads({}).map((head) => head.up)).toEqual([1, 1, 1, 1]);
+    expect(heads({ hingeAngle: 180 }).map((head) => head.up)).toEqual([1, 1, -1, -1]);
+  });
+
+  it("is as deep as B's raised leaf needs at the least", () => {
+    const plan = hingePlan({ ...raised, depth: 1 });
+    expect(plan.depth).toBeCloseTo(minimumHingeDepth(6, 1.1, 0.4, 3.4), 9);
+    expect(plan.depth / 2 - plan.leafStartB).toBeCloseTo(0.5, 9);
+    expect(edgeProblems(hingeTriangles({ ...raised, depth: 1 }))).toBe(0);
+    // Its corners stay within B's leaf, which starts further out than A's.
+    const tight = hingePlan({ ...raised, depth: 1, hingeCornerRadius: 99 });
+    expect(tight.cornerRadius).toBeCloseTo(tight.depth / 2 - tight.leafStartB - 0.05, 9);
+    expect(edgeProblems(hingeTriangles({ ...raised, depth: 1, hingeCornerRadius: 99 }))).toBe(0);
+  });
+
+  it("limits a raised cone hinge's leaf so B stays above the plate", () => {
+    const plan = hingePlan({ ...raised, hingeStyle: "cone", hingeLeafThickness: 6 });
+    expect(plan.leaf).toBeCloseTo((6 - 0.4) / 2, 9);
+    // A knuckle with no room for two leaves keeps both on the plate, at the leaf they were asked for.
+    const small = { width: 40, height: 1.5, hingeClearance: 1, hingeStyle: "cone" };
+    expect(hingePlan({ ...small, hingeLeafStyle: "raised" })).toMatchObject({ raised: false, lift: 0, leaf: hingePlan(small).leaf });
+  });
+
+  it("keeps the raised leaf in saved defaults, AI commands, new hinges and a saved design file", async () => {
+    expect(normalizeShapeCustomizations({ hinge: { hingeLeafStyle: "raised" } }).hinge?.hingeLeafStyle).toBe("raised");
+    const asset = toolbarShapeAssets.find((entry) => entry.kind === "hinge")!;
+    expect(makeShapeFromAsset(asset, { x: 0, z: 0 }, { hingeLeafStyle: "raised" }).hingeLeafStyle).toBe("raised");
+    const base = { name: "Hinge", kind: "hinge", color: "#9aa5b1", x: 0, z: 0, elevation: 0, size: 40, width: 40, depth: 40, height: 6, rotation: 0 };
+    const shapes = [canonicalizeShape({ ...base, id: "raised", hingeLeafStyle: "raised", hingeAngle: -120 } as WorkplaneShape)];
+    const exported = await exportLylProject({
+      projectId: "hinge", projectName: "Hinge", createdAt: 1_700_000_000_000, modifiedAt: 1_700_000_100_000,
+      shapes, history: [editorHistoryEntry(shapes, [])], historyIndex: 0, assets: [],
+      workspace: DEFAULT_WORKPLANE_WORKSPACE, snapGrid: DEFAULT_SNAP_GRID, placementElevation: 0,
+    });
+    const restored = await importLylProject(exported);
+    expect(restored.shapes.find((shape) => shape.id === "raised")).toMatchObject({ hingeLeafStyle: "raised", hingeAngle: -120 });
+  });
+});
+
+describe("the opening angle below lying flat (#1259)", () => {
+  it("takes an angle from -180 to 180 and folds B down past lying flat, closed, the volume kept", () => {
+    expect(normalizeHingeAngle(-90)).toBe(-90);
+    expect(normalizeHingeAngle(-200)).toBe(-180);
+    expect(normalizeHingeAngle(undefined)).toBe(0);
+    expect(normalizeHingeAngle(270)).toBe(180);
+    const folded = hingeTriangles({ ...shape, hingeAngle: -90 });
+    expect(edgeProblems(folded)).toBe(0);
+    expect(signedVolume(folded)).toBeCloseTo(signedVolume(hingeTriangles(shape)), 6);
+    // Folded straight down, B's outer edge is half the depth below the axis.
+    const plan = hingePlan(shape);
+    expect(Math.min(...folded.flat().map(([, y]) => y))).toBeCloseTo(plan.radius - plan.depth / 2, 6);
+  });
+
+  it("keeps the angle in saved defaults and AI commands, and gives it to a new hinge", () => {
+    const hinge = (source: Record<string, unknown>) => normalizeShapeCustomizations({ hinge: source }).hinge ?? {};
+    expect(hinge({ hingeAngle: -90 }).hingeAngle).toBe(-90);
+    expect(hinge({ hingeAngle: -500 }).hingeAngle).toBe(-180);
+    expect(hinge({ hingeAngle: 270 }).hingeAngle).toBe(180);
+    const asset = toolbarShapeAssets.find((entry) => entry.kind === "hinge")!;
+    expect(makeShapeFromAsset(asset, { x: 0, z: 0 }, { hingeAngle: -90 }).hingeAngle).toBe(-90);
+    expect(makeShapeFromAsset(asset, { x: 0, z: 0 }).hingeAngle).toBeUndefined();
   });
 });

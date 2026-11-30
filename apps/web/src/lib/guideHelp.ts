@@ -130,7 +130,7 @@ export function panelGuideHref(element: Element): string | null {
 const GENERIC_PANEL_KEYS = [
   "common.cancel", "common.delete", "common.rename", "panel.close", "edge.apply", "edge.clear", "edge.cancelChamfer", "edge.cancelFillet",
   "split.apply", "split.cancelAria", "deleteFace.apply", "deleteFace.cancel", "shell.apply", "shell.cancel", "holePattern.apply", "holePattern.cancel",
-  "holePattern.repick", "array.apply", "array.cancel", "faceTool.apply", "faceTool.cancel", "faceTool.repick", "simplify.apply", "mate.apply",
+  "holePattern.repick", "threadInsert.apply", "threadInsert.cancel", "threadInsert.repick", "magnetPocket.apply", "magnetPocket.cancel", "array.apply", "array.cancel", "faceTool.apply", "faceTool.cancel", "faceTool.repick", "simplify.apply", "mate.apply",
   "mate.cancel", "scalePercent.apply",
 ] as const;
 
@@ -152,7 +152,7 @@ function panelTitleFor(node: Element, name: string): string {
 }
 
 /** The target for a whole part of the program that the guide has a section about, whatever its parts are called. */
-const SECTION_NAMES: Record<string, string> = { addShape: "editor.addShape", objectList: "outliner.title", viewCube: "view.cube", cameraBar: "camera.controls", exporting: "panel.export", colorCard: "inspector.shapeColor", shapeSettings: "inspector.properties", rotating: "inspector.rotation" };
+const SECTION_NAMES: Record<string, string> = { addShape: "editor.addShape", objectList: "outliner.title", viewCube: "view.cube", cameraBar: "camera.controls", exporting: "panel.export", colorCard: "inspector.shapeColor", shapeSettings: "inspector.properties", rotating: "inspector.rotation", groupResize: "inspector.groupResize" };
 
 function sectionTarget(element: Element, section: string): HelpTarget {
   const key = SECTION_NAMES[section];

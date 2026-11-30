@@ -1,5 +1,6 @@
 "use client";
 
+import { getEditorProfile } from "@/lib/editorProfile";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -8,6 +9,7 @@ import { displayStepFromMillimeters, displayToMillimeters, formatMeasurementNumb
 import type { CadModifierKind, CadModifierQuality } from "@/lib/cadModifierTypes";
 import { CAD_MODIFIER_MAX_SHARP_ANGLE, cadModifierUserErrorMessage, edgeModifierSelectionStatus } from "@/lib/cadModifierRuntime";
 import { t } from "@/lib/i18n";
+import type { PlateEdgeOverhang } from "@/lib/overhangFigures";
 import { useLanguage } from "@/lib/useLanguage";
 import type { EdgeTreatmentFeature, WorkplaneWorkspaceSettings } from "@/types/layerling";
 import { selectWholeValue } from "@/lib/numberField";
@@ -316,6 +318,7 @@ export function EdgeModifierPanel({
   tangentChain,
   onlyVisibleEdges,
   impliedEdgeCount = 0,
+  plateOverhang = null,
   preserveEdgeSize,
   targetName,
   groupedCount,
@@ -327,6 +330,9 @@ export function EdgeModifierPanel({
   busy,
   prepared,
   error,
+  sizeRefused = false,
+  searchingLargest = false,
+  onFindLargest,
   onAmountChange,
   endAmount = null,
   concave = false,
@@ -364,6 +370,8 @@ export function EdgeModifierPanel({
   onlyVisibleEdges: boolean;
   /** Edges the kernel will treat as well, because they run on smoothly from a picked one (#161). */
   impliedEdgeCount?: number;
+  /** The edge in preview hangs over where the body lies on the plate, more than prints without supports. */
+  plateOverhang?: PlateEdgeOverhang | null;
   preserveEdgeSize: boolean;
   targetName: string;
   groupedCount: number;
@@ -375,6 +383,10 @@ export function EdgeModifierPanel({
   busy: boolean;
   prepared: boolean;
   error: string | null;
+  /** The error stands because the size was refused: offer the search for the largest size that fits (#1635). */
+  sizeRefused?: boolean;
+  searchingLargest?: boolean;
+  onFindLargest?: () => void;
   onAmountChange: (value: number) => void;
   /** A fillet whose radius changes along its one edge (#687): the radius at the edge's end, null for one radius. */
   endAmount?: number | null;
@@ -407,6 +419,7 @@ export function EdgeModifierPanel({
   onApply: () => void;
   onCancel: () => void;
 }) {
+  const onlyVisibleEdgesOption = kind === "fillet" ? getEditorProfile()?.tools.fillet?.options?.onlyVisibleEdges : undefined;
   useLanguage();
   const title = kind === "fillet" ? t("edge.filletTitle") : kind === "chamfillet" ? t("edge.chamfilletTitle") : t("edge.chamferTitle");
   const amountMin = Math.min(MIN_EDGE_MODIFIER_AMOUNT, Math.max(Number.EPSILON, maxAmount));
@@ -518,7 +531,7 @@ export function EdgeModifierPanel({
         coarse={{ step: lengthDisplayUnit(workspace).label === "in" ? 25.4 / 64 : EDGE_MODIFIER_SLIDER_STEP, max: EDGE_MODIFIER_SLIDER_MAX }}
         workspace={workspace}
         length
-        disabled={!prepared}
+        disabled={!prepared || searchingLargest}
         onChange={onAmountChange}
       />
 
@@ -545,12 +558,22 @@ export function EdgeModifierPanel({
 
       {kind === "chamfer" || kind === "chamfillet" ? <EdgeModifierSlider label={t("edge.angle")} value={chamferAngle} min={kind === "chamfillet" ? 15 : 5} max={kind === "chamfillet" ? 75 : 85} step={1} unit="°" workspace={workspace} disabled={!prepared} onChange={onChamferAngleChange} /> : null}
 
+      {plateOverhang ? (
+        // A rounded edge on the plate begins level with it, so its first layers hang in the air: say it here, where
+        // the size is set, and what prints instead. The angle is rounded down, as in the line under the view.
+        <p className="edge-modifier-note" role="note" data-testid="edge-plate-overhang">
+          {t(kind === "fillet" && !concave ? "edge.plateOverhangFillet" : "edge.plateOverhang", { angle: Math.floor(plateOverhang.degrees), limit: plateOverhang.angle })}
+        </p>
+      ) : null}
+
       <EdgeModifierSlider label={t("edge.sharpThreshold")} value={sharpAngle} min={1} max={CAD_MODIFIER_MAX_SHARP_ANGLE} step={1} unit="°" workspace={workspace} disabled={!prepared} onChange={onSharpAngleChange} />
 
-      <label className="edge-modifier-check" title={t("edge.onlyVisibleEdgesHint")}>
-        <input type="checkbox" checked={onlyVisibleEdges} disabled={!prepared} onChange={(event) => onOnlyVisibleEdgesChange(event.currentTarget.checked)} />
-        <span>{t("edge.onlyVisibleEdges")}</span>
-      </label>
+      {onlyVisibleEdgesOption?.visible !== false ? (
+        <label className="edge-modifier-check" title={t("edge.onlyVisibleEdgesHint")}>
+          <input type="checkbox" checked={onlyVisibleEdges} disabled={!prepared || onlyVisibleEdgesOption?.locked} onChange={(event) => onOnlyVisibleEdgesChange(event.currentTarget.checked)} />
+          <span>{t("edge.onlyVisibleEdges")}</span>
+        </label>
+      ) : null}
 
       <label className="edge-modifier-check" title={t("edge.tangentChainsHint")}>
         <input type="checkbox" checked={tangentChain} disabled={!prepared} onChange={(event) => onTangentChainChange(event.currentTarget.checked)} />
@@ -579,9 +602,17 @@ export function EdgeModifierPanel({
       </label>
 
       {error ? <div ref={errorRef} className="edge-modifier-error" role="alert">{cadModifierUserErrorMessage(error)}</div> : null}
+      {(error && sizeRefused || searchingLargest) && onFindLargest ? (
+        <div className="edge-modifier-quick-actions">
+          <button type="button" disabled={!prepared || searchingLargest} title={t("edge.findLargestHint")} onClick={onFindLargest}>
+            {searchingLargest ? <LoaderCircle className="edge-modifier-spinner" size={15} /> : null}
+            {t(searchingLargest ? "edge.findLargestBusy" : "edge.findLargest")}
+          </button>
+        </div>
+      ) : null}
       <div className="edge-modifier-footer">
         <button type="button" className="secondary" onClick={onCancel}>{t(selectedCount === 0 && !busy ? "edge.done" : "common.cancel")}</button>
-        <button type="button" className="primary" disabled={!prepared || busy || selectedCount === 0 || Boolean(error)} onClick={onApply}>
+        <button type="button" className="primary" disabled={!prepared || busy || searchingLargest || selectedCount === 0 || Boolean(error)} onClick={onApply}>
           {busy ? <LoaderCircle className="edge-modifier-spinner" size={17} /> : <Check size={17} />}
           {t("edge.apply")}
         </button>

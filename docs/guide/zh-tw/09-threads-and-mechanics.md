@@ -26,6 +26,7 @@ summary: 能相互配合的螺絲、螺帽與螺紋孔，以及齒輪、彈簧�
 - **UNC，美制英吋粗牙：** 相機與三腳架螺絲為 1/4"-20 UNC（ISO 1222），較大的三腳架雲台使用 3/8"-16 UNC。
 - **UNF，美制英吋細牙：** 與 UNC 相同直徑，但螺距更細（ASME B1.1）。
 - **G，管螺紋：** 淋浴軟管以 G1/2 連接，洗衣機進水管為 G3/4。花園水龍頭末端為 G3/4，較小的水龍頭為 G1/2；快接軟管系統的水龍頭接頭就鎖在這裡。
+- **{{ui:thread.group.NPT}}：** 美制錐管螺紋，符合 ASME B1.20.1，從 1/16" 到 4"，用於管件、閥門、壓力錶和氣動工具。它靠錐度密封，通常搭配止洩帶或密封膠。規格指的是管子：直徑是管子的外徑，也就是螺紋在大端的直徑。選擇 NPT 規格會開啟{{ui:prop.threadTaper}}，並把牙型設為{{ui:thread.profileCustom}}，牙側角 60°；之後再選其他規格，螺紋又變回直的。
 
 G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、液壓與氣動接頭。規格指的是管子，不是螺紋：G1 在螺紋處量得 33.249 mm。選擇 G 規格會把牙型設為 {{ui:thread.profileWhitworth}}，選擇公制或英吋規格則設回 {{ui:thread.profileV}}。自己選的 {{ui:thread.profileTrapezoidal}} 或 {{ui:thread.profileRound}} 牙型會保留。標準只定義螺紋，因此 G 規格的螺絲頭與螺帽，比例和自行設定直徑時相同。錐形管螺紋 R、Rc 與 Rp 未包含在內。
 
@@ -34,7 +35,9 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 更多設定：
 
 - **{{ui:prop.threadHand}}：** {{ui:thread.right}} 或 {{ui:thread.left}}。
+- **{{ui:prop.threadStarts}}：** 多條螺紋並排，如導螺桿：T8x8 有 4 頭，每頭 2 mm，每條每轉升高 8 mm。此時螺距欄位顯示為{{ui:prop.threadDivision}}：相鄰兩條螺紋之間的距離，決定牙型深度，下方的提示給出導程。清單中的規格和錐螺紋只有一頭。
 - **{{ui:prop.threadProfile}}：** {{ui:thread.profileV}} 是公制與英吋螺紋的標準牙型，{{ui:thread.profileWhitworth}} 則是 G 管螺紋的牙型：55°，牙頂與牙底為圓角。{{ui:thread.profileTrapezoidal}} 與 {{ui:thread.profileRound}} 的牙頂與牙底是平的。這種牙型通常列印更可靠，因為不會留下細薄的牙尖。
+- **{{ui:prop.threadTaper}}：** 螺紋直徑按 1:16 收窄，就像錐管螺紋一樣；此時{{ui:prop.diameter}}是大端的直徑。{{ui:thread.rod}}或{{ui:thread.screw}}朝頂部的末端變細，{{ui:thread.nut}}或{{ui:thread.bore}}朝頂部的入口變寬，所以把錐形螺桿倒過來就能鎖進去。任何牙型都可以做成錐形，錐形螺紋也是精確實體，可用於邊緣工具和 STEP 匯出。
 - **{{ui:thread.profileCustom}}：** 自行塑造的梯形，牙頂與牙底同寬且平整。{{ui:prop.threadFlankAngle}} 是一顆螺牙兩側牙面之間的夾角：60° 是尖銳的 V 形螺紋，30° 是梯形螺紋；90° 以下時，牙面都不會比 45° 更平，因此螺紋不需支撐即可列印。{{ui:prop.threadDepth}} 與 {{ui:prop.threadCoreDiameter}} 是同一個尺寸的兩種說法：芯徑等於直徑減去兩倍深度，改動其中一個就會改變另一個。新的自訂牙型從 60° 的 V 形螺紋深度開始。深度受角度與螺距限制：不得淺於螺距的十分之一、不得深於直徑的 40%，也不能深到兩側牙面佔去超過十分之九的螺距。改變螺距時，深度按比例跟著變；縮放螺紋時，深度也一樣。間隙與倒角的作用與其他牙型相同。透過 MCP 橋接時，牙型為 `custom`，並帶 `threadFlankAngle` 與 `threadDepth`。
 - **{{ui:prop.clearance}}：** 對螺帽與螺紋孔而言，是確保列印出來的成對零件真的能轉動的餘裕。印表機越粗，這對零件需要的間隙越大。它是整個直徑上的額外空間，而 V 形螺紋牙面之間的縫隙大約只有它的一半，所以列印件需要比你想像更大的值：新螺帽從 0.4 mm 起，0.3 偏緊、0.5 偏鬆。先列印一對測試件。螺桿與螺絲在這裡有自己的間隙，會讓螺栓的直徑相應變細。它預設為 0。多出來的空間給哪一側，取決於你怎麼配對：
   - **列印螺絲配列印螺帽：** 螺絲保持 0，把空間給螺帽（它一開始的 0.4 mm）。
@@ -77,9 +80,11 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 邊緣工具會把螺紋當作精確實體。你可以在螺紋已就位的情況下，對承載它的零件倒角或倒圓，也可以處理螺絲頭的邊緣，參見[邊的修整與實體抽殼](chapter:edges-and-hollowing)。計算螺紋的邊需要一些時間：M6 幾秒鐘，G1/2 管螺紋約半分鐘。要斷開螺絲頭邊緣，最快的方法仍然是屬性裡的頭部倒角。
 
+**要受力的螺絲：剖開後平躺列印。** 直立列印的螺絲在第一次真正受力時就會沿層斷裂。選取螺絲或螺桿，在屬性中點選 {{ui:inspector.boltSplit}}：它會沿軸線剖成兩半，兩半都以剖切面貼床，放在螺絲原本的位置。平躺時每一圈螺紋都由長線條列印，螺絲強度高出許多倍；牙側從列印床升起，不需支撐。承載靠黏合面：每一半把自己那份力從頭部經自己的螺紋傳到螺帽，牙側還會把兩半壓在一起。關鍵是兩半要精確對齊，包括軸向，否則螺紋圈對不上，螺帽會卡住。{{ui:inspector.boltSplitPins}} 就負責這個：頭部一根銷，螺紋部分依長度一到三根，裝在垂直於剖切面的孔中，孔以 45° 錐面收尾，因此任何孔都不需要搭橋；銷直立列印。裝上銷後黏合兩半，例如用瞬間膠，壓緊一分鐘。復原會還原帶有全部設定的螺絲。M6 以下的螺絲太細，螺紋裡放不下列印銷釘：打開 {{ui:inspector.boltSplitFilament}}，改用 1.75 mm 線材剪成銷釘。一段放進沿螺紋的槽裡，兩半各嵌一半，讓兩半在橫向對準；螺絲頭有位置時，另一段橫穿螺絲頭，讓兩半在軸向也對準，否則在膠水固化前把兩半的端面推齊。提示訊息會告訴你剪多長。M4 起可用。
+
 ## 齒輪
 
-{{ui:shape.gear}} 有 {{ui:gear.spur}}、{{ui:gear.helical}}、{{ui:gear.herringbone}} 與 {{ui:gear.bevel}}，以及 {{ui:gear.internal}} 與 {{ui:gear.rack}}（見下文）。新齒輪在 {{ui:prop.gearProfile}} 下為 {{ui:gear.profileInvolute}}：齒面為漸開線的齒，與齒輪產生器及工程上的用法一致。這種齒能平順地互相滾動。你設定 {{ui:prop.teeth}} 的齒數（6 到 500）與 {{ui:prop.gearModule}}，尺寸隨之決定：外徑為模數 ×（齒數 + 2），節圓為模數 × 齒數。新齒輪從模數 2 開始。兩個齒輪要嚙合，必須模數相同、{{ui:prop.gearPressureAngle}} 相同（通常為 20°），且中心距為（齒數 + 齒數）× 模數 / 2。同時選取兩個齒輪，屬性面板會給出該中心距以及目前實際的中心距。如果齒輪應該留在原位，它也會給出讓它們在該處嚙合的模數，{{ui:inspector.gearPairFitApply}} 一步就能讓兩個齒輪都採用該模數；各自的齒數、高度與中心孔維持不變。如果此時齒對齒而不是齒對齒槽，就把其中一個齒輪轉半個齒，也就是 180° 除以它的齒數。{{ui:prop.gearBacklash}} 會從齒上削去一點，避免列印出來的成對齒輪卡死。這個值針對整對齒輪，每個齒輪承擔一半；0.2 mm 是不錯的起點，0 則是精確的齒輪。基圓以下，齒面筆直向下延伸到齒根，不像刀具加工那樣有根切。這適合列印，但齒數低於約 17 的極小齒輪可能會在齒根處輕微摩擦。
+{{ui:shape.gear}} 有 {{ui:gear.spur}}、{{ui:gear.helical}}、{{ui:gear.herringbone}} 與 {{ui:gear.bevel}}，以及 {{ui:gear.internal}} 與 {{ui:gear.rack}}（見下文）。新齒輪在 {{ui:prop.gearProfile}} 下為 {{ui:gear.profileInvolute}}：齒面為漸開線的齒，與齒輪產生器及工程上的用法一致。這種齒能平順地互相滾動。你設定 {{ui:prop.teeth}} 的齒數（6 到 500）與 {{ui:prop.gearModule}}，尺寸隨之決定：外徑為模數 ×（齒數 + 2），節圓為模數 × 齒數。新齒輪從模數 2 開始。兩個齒輪要嚙合，必須模數相同、{{ui:prop.gearPressureAngle}} 相同（通常為 20°），且中心距為（齒數 + 齒數）× 模數 / 2。同時選取兩個齒輪，屬性面板會給出該中心距以及目前實際的中心距。如果齒輪應該留在原位，它也會給出讓它們在該處嚙合的模數，{{ui:inspector.gearPairFitApply}} 一步就能讓兩個齒輪都採用該模數；各自的齒數、高度與中心孔維持不變。如果有兩個以上的齒輪，這樣做會破壞前一對：中間齒輪的模數又會改變。這時改用 {{ui:inspector.gearPairKeep}}，對兩個齒輪各用一次：該齒輪保持原樣，另一個齒輪採用它的模數，並沿兩個中心的連線移到兩者嚙合的距離。齒輪鏈要一對一對地調整，每次都保留已經就位的那個齒輪。如果此時齒對齒而不是齒對齒槽，就把其中一個齒輪轉半個齒，也就是 180° 除以它的齒數。{{ui:prop.gearBacklash}} 會從齒上削去一點，避免列印出來的成對齒輪卡死。這個值針對整對齒輪，每個齒輪承擔一半；0.2 mm 是不錯的起點，0 則是精確的齒輪。基圓以下，齒面筆直向下延伸到齒根，不像刀具加工那樣有根切。這適合列印，但齒數低於約 17 的極小齒輪可能會在齒根處輕微摩擦。
 
 斜齒輪多了 {{ui:prop.helixAngle}}。使用漸開線齒時，它是節圓上的真實螺旋角：兩個斜齒輪要嚙合，必須模數相同、角度相同，一個為正、一個為負。{{ui:gear.herringbone}} 是兩半旋向相反的斜齒輪：齒以同一方向上升到一半高度，再折返回來，像箭頭一樣。這對 3D 列印有兩個好處：齒輪會在軸上自行對正，而且沒有軸向推力，因為兩半的力相互抵消。相對地，斜齒輪會沿軸線向側面推。你像設定斜齒輪那樣設定 {{ui:prop.helixAngle}} 與 {{ui:prop.helixQuality}}；角度對每一半都適用。兩個人字齒輪要嚙合，必須模數相同、角度相同但符號相反，一個為正、一個為負。中間沒有銑削人字齒輪那樣的退刀槽：兩半無階差地相接。
 
@@ -91,9 +96,15 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 {{ui:gear.internal}} 的齒朝內：一個讓較小齒輪在裡面運轉的齒圈，就像行星齒輪組的外環。它像漸開線或圓齒輪那樣，用 {{ui:prop.teeth}}、{{ui:prop.gearModule}} 與 {{ui:prop.gearBacklash}} 設定，另外還有 {{ui:prop.gearRim}}，即齒外側的輪緣。外徑為模數 ×（齒數 + 2.5）加上兩倍輪緣；圓齒則為模數 ×（齒數 + 1.7）。相同模數的齒輪要在其中運轉，中心必須位於距齒圈中心（齒圈齒數 − 其齒數）× 模數 / 2 處；同時選取兩者，屬性面板會給出該距離。行星齒輪組中，齒圈齒數 = 太陽齒輪齒數 + 2 × 行星齒輪齒數，例如 30 = 12 + 2 × 9。齒圈沒有中心孔，它本身就是環。齒數介於 26 到 33 時，齒頂最多短四分之一模數，因為否則基圓處會形成極小的邊；嚙合不受影響。
 
+{{ui:shape.hirth}} 是一個圓盤，頂面是一圈從中心向外放射的 V 形齒。把它的副本翻過來，就能在一個齒的任意整數倍角度上與它嚙合：可用於可調角度的鉸鏈、三腳架雲台或會喀噠定位的旋鈕。每條齒頂線與齒根線都是穿過軸上同一點的直線，因此齒從中心的零高度增長到邊緣的全高，兩半會彼此自動對中。你設定 {{ui:prop.teeth}} 的數量（6 到 90）、邊緣處的 {{ui:prop.hirthToothHeight}}、{{ui:prop.centerHole}}（0 表示無）與 {{ui:prop.diameter}}；齒頂達到全高。齒高最多可達接頭的整個高度：此時齒根在邊緣處一直到達底面，適合放在另一個實體上面的齒。新接頭的齒為直角，改變齒數或尺寸時會保持齒面之間的夾角，屬性面板會顯示該角度；只有齒高會改變它。{{ui:prop.hirthProfile}} 可以從 {{ui:hirth.profileSymmetric}} 切換為 {{ui:hirth.profileSaw}}：此時每個齒的一個齒面在邊緣處以 {{ui:prop.hirthSteepFlank}} 中設定的角度立於端面（45° 到 90°，90° 即直角台階），另一個齒面佔據齒的其餘部分，因此接頭朝一個方向可沿平緩齒面轉過，朝另一個方向則卡住。{{ui:prop.hirthReverse}} 會交換兩者。此時屬性面板顯示平緩齒面的角度。翻轉的副本同樣能與鋸齒嚙合。接頭像圓柱一樣保持圓形，因為拉伸後齒就無法在整圈上嚙合：工作平面上的每個控制點都只改變它唯一的直徑。要做配對件，複製接頭，繞 X（前後方向）轉 180°，放到第一個上面，中心對中心，抬高其高度減去齒高：這樣每個齒頂都落在齒根裡。繞其他軸旋轉可能對不上，因為那樣會齒頂對齒頂。Hirth 接頭對邊緣工具與 STEP 匯出來說是精確實體。
+
+{{ui:shape.pulley}} 是用於節距 2 mm 的 GT2 同步帶的帶輪，多數 3D 印表機都用這種皮帶；齒槽為由圓弧構成的 GT2 形狀。節距固定，因此由 {{ui:prop.teeth}}（10 到 200）決定大小：外徑 = 齒數 × 2 mm / π 減 0.51 mm，20 齒為 12.22 mm。由下而上依序為：擋邊、寬度為 {{ui:prop.pulleyBeltWidth}} 的齒部（6 mm 皮帶約 7 mm）、第二個擋邊和輪轂；{{ui:prop.pulleyFlange}}（0 表示沒有）、{{ui:prop.pulleyFlangeRise}}、{{ui:prop.pulleyHubHeight}}（0 表示沒有）、{{ui:prop.pulleyHubDiameter}} 和 {{ui:prop.centerHole}} 在屬性中設定。側邊控點改變齒數，頂部控點改變皮帶寬度；如需止付螺絲，用一個孔圓柱穿過輪轂。帶輪是精確實體，可用於邊工具和 STEP 匯出。
+
 {{ui:gear.rack}} 是半徑無窮大的齒輪：一根單側帶齒的條，使用漸開線齒時齒面是壓力角下的直線。寬度（沿 X）為齒數 × 齒距，齒距為 π × 模數，所以同模數的齒條可以首尾相接，每一端都落在齒槽中。長度（沿 Y）是齒條的厚度，可自由設定，只要齒與半公釐的條身放得下。齒朝前，即朝向主視圖的觀察者；視需要轉動齒條。相同模數的齒輪要在其上滾動，中心必須位於節線前方齒數 × 模數 / 2 處；節線在齒頂後方一個模數處，圓齒則為 0.6 個模數。齒圈與齒條有漸開線齒與圓齒兩種，沒有簡單齒；切換齒輪類型會保留模數。
 
-邊緣工具與 STEP 匯出會把每個齒輪當作精確實體，漸開線齒面為平滑曲線。橢圓形輪廓上的斜齒輪仍是三角形網格，從約 31 齒起的漸開線斜齒輪也一樣。人字齒輪在這兩種情況下同樣仍是三角形網格。小齒限制了邊能倒圓的程度：簡單齒的齒輪直徑 30 mm、12 齒時，兩齒之間齒根處的平面只有約 0.65 mm 寬，所以全邊倒圓最多約 0.5 mm；傘齒輪頂端更小，最多約 0.4 mm。斜齒輪和人字齒輪的齒是傾斜的，會讓那個平面在斜邊上變窄：螺旋角相對齒輪高度越大，能容納的圓角越小。兩個平端面的邊可以倒圓，但只對這些邊倒角會在 CAD 核心中失敗；請改為倒圓，或以較小尺寸（例如 0.2 mm）對所有邊一起倒角。漸開線齒、螺旋角約 15 度以上（預設即如此）的人字齒輪不能一次對所有邊倒圓或倒角；請分別對兩端或兩半相接處的邊倒圓。
+{{ui:gear.internal}} 和 {{ui:gear.rack}} 也有 {{ui:prop.helixAngle}}（起初為 0，即直齒），這樣就能與斜齒輪或人字齒輪配合運轉。給它們與該齒輪相同的角度，正負號也相同，而不是像兩個斜齒輪之間那樣取相反的角度。{{ui:prop.ringRackHerringbone}} 讓它們的齒在一半高度處折回，用於相同角度的人字齒輪。齒條保持原來的長度：傾斜的齒在兩端被切平。對於內齒圈，{{ui:prop.helixQuality}} 與斜齒輪一樣，決定扭轉畫得多細。邊緣工具和 STEP 匯出都把兩者作為精確實體處理，內齒圈的限制與下文的斜齒輪相同。
+
+邊緣工具與 STEP 匯出會把每個齒輪當作精確實體，漸開線齒面為平滑曲線。橢圓形輪廓上的斜齒輪仍是三角形網格，從約 31 齒起的漸開線斜齒輪也一樣。人字齒輪在這兩種情況下同樣仍是三角形網格。從約 31 齒起，這只適用於邊緣工具：STEP 匯出在任何齒數下都以精確實體寫出這種齒輪，非常大的齒輪最多需要約一分鐘。小齒限制了邊能倒圓的程度：簡單齒的齒輪直徑 30 mm、12 齒時，兩齒之間齒根處的平面只有約 0.65 mm 寬，所以全邊倒圓最多約 0.5 mm；傘齒輪頂端更小，最多約 0.4 mm。斜齒輪和人字齒輪的齒是傾斜的，會讓那個平面在斜邊上變窄：螺旋角相對齒輪高度越大，能容納的圓角越小。兩個平端面的邊可以倒圓，但只對這些邊倒角會在 CAD 核心中失敗；請改為倒圓，或以較小尺寸（例如 0.2 mm）對所有邊一起倒角。漸開線齒、螺旋角約 15 度以上（預設即如此）的人字齒輪不能一次對所有邊倒圓或倒角；請分別對兩端或兩半相接處的邊倒圓。
 
 ## 彈簧
 
@@ -103,9 +114,13 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 在{{ui:prop.springForm}}中可把彈簧改為{{ui:spring.flat}}：一條在底板上呈波浪延伸、在自身平面內彈性變形的帶子，平放列印。{{ui:prop.springPattern}}可選{{ui:spring.round}}、{{ui:spring.zigzag}}或{{ui:spring.square}}，{{ui:prop.springEnds}}可選帶孔的{{ui:spring.eye}}、橫跨帶子的{{ui:spring.tab}}或{{ui:spring.none}}。{{ui:prop.bends}}和{{ui:prop.band}}決定它有多軟；長度是彈簧的長度，寬度是波浪的幅度，高度是列印厚度。扁平彈簧同樣是精確實體。
 
+{{ui:spring.spiral}}把帶子平繞在中心周圍，就像鐘錶裡的發條。{{ui:prop.turns}}、{{ui:prop.band}}和{{ui:prop.innerDiameter}}（內部空間）決定它，{{ui:prop.springHand}}決定繞向；各圈的間隙由此得出，顯示在{{ui:prop.band}}處。{{ui:prop.springEnds}}對內外兩端都有效：供軸穿過的圓環、穿過中心的橫條，或開放的端頭。螺旋同樣是精確實體。
+
 ## 彎管
 
 一個 {{ui:shape.bentTube}} 最多由十二段組成：一段直管，接著一個彎。每一段你設定 {{ui:prop.bentTubeSegmentLength}}、{{ui:prop.bentTubeBendAngle}}、{{ui:prop.bentTubeBendRadius}} 與 {{ui:prop.bentTubeRoll}}。正在編輯的那一段會以橘色亮起，方便你掌握順序。滾轉角為 0° 時在工作平面內彎曲，90° 時管子向上彎。輪廓可以是圓形、方形、六邊形或八邊形，內部同樣如此，也可以完全實心。如果管子撞到自己，layerling 會警告你。
+
+圓形截面設定{{ui:prop.outerDiameter}}，方形、六邊形或八邊形截面設定{{ui:prop.bentTubeAcrossFlats}}。內部截面相同時，還會顯示{{ui:prop.innerDiameter}}或{{ui:prop.bentTubeInnerAcrossFlats}}；輸入它，{{ui:prop.bentTubeWall}}會隨之調整。{{ui:prop.quality}}排在最前，位於普通管子顯示邊數的位置：它決定圓形截面有幾個角，以及彎曲部分分得多細。{{ui:prop.bentTubeBendAngle}}為 0° 的彎管就是直管，因此也可以用它做出方管、六角管或八角管。
 
 ## 放樣
 
@@ -113,15 +128,21 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 {{ui:prop.loftWall}} 把實體變成上下開口的管。兩端開口的橫向尺寸都比外形小一個壁厚；壁面傾斜處會略薄一些。把框架拖大，兩端也跟著變大，而圓角半徑與壁厚維持不變。
 
+{{ui:prop.loftTopWall}} 在有壁厚時為頂端設定單獨的壁厚：例如一個噴嘴，底部矩形處厚 3 公釐，頂部圓形處以 1 公釐結束。在你輸入自己的數值之前，它跟隨底部的壁厚。兩端之間壁厚均勻變化；在經過多個截面的過渡中，每個截面取與其高度相應的壁厚。
+
 {{ui:prop.loftSmooth}} 讓過渡變得平滑。為 0 時，側面從底部到頂部筆直延伸，像圓錐一樣。為 100 時，兩端先筆直向上，再以 S 曲線在中間改變尺寸：軟管接頭從窄管平滑地擴張到寬管，而不是像漏斗那樣斜張。中間的數值在兩者之間混合。平滑過渡可與 {{ui:prop.loftWall}}、扭轉、傾斜及側向偏移一起使用；帶壁的管兩端仍保持開口。它和直邊放樣一樣是精確實體，因此邊可以倒角與倒圓，但它由多個斷面構成，計算會稍久。
 
+{{ui:prop.loftSegments}} 設定圓與圓角繪製得有多精細：一個整圓在檢視以及 STL、OBJ 與 3MF 中由多少段直線組成。初始值為 96，對大多數零件已足夠平滑；對於想看起來沒有小平面的大圓端，可調高到 360。段數越多檔案越大。多邊形保持你設定的 {{ui:prop.loftBottomSides}}。當某端是圓形或帶圓角時會顯示該欄位。
+
 {{ui:prop.loftTwist}} 在上升過程中讓斷面繞垂直軸均勻旋轉，任一方向最多 360°；側面於是盤旋而上。{{ui:prop.loftTiltX}} 與 {{ui:prop.loftTiltZ}} 讓頂端傾斜，最多 45°：正值會抬高其前緣或右側。中間的斷面依比例傾斜，所以壁面平順地接到斜面上。最高點維持在設定高度。如果之後高度變得太小，傾斜端會伸到平台下方，傾斜就會退讓到剛好放得下。沿路徑彎曲（例如管彎頭）不是放樣能做到的。
+
+{{ui:prop.loftSectionCount}} 在底部與頂部之間最多加入十二個截面，用於不只是從一個輪廓過渡到另一個輪廓的實體：機身、帶瓶頸的瓶子、有腰身的花瓶。每個截面都有自己的輪廓、寬度與長度、圓角半徑或角數、離底部的高度，以及相對底端中心的側向偏移；{{ui:prop.loftSection}} 選擇下方欄位所針對的截面，和彎管的各段一樣。新截面放在最大的間隙中，尺寸介於相鄰截面之間，並成為接下來顯示的那個。{{ui:prop.loftThrough}} 設定實體如何穿過它們：{{ui:loft.throughSmooth}} 讓一個曲面穿過每個截面，並且在兩個截面之間保持在它們的尺寸之內，不會鼓出去；{{ui:loft.throughStraight}} 在截面之間用平直的壁連接。{{ui:prop.loftWall}} 在這裡也適用。扭轉、傾斜與 {{ui:prop.loftSmooth}} 只用於只有兩端的放樣，在中間有截面時隱藏。沒有截面的放樣保持原樣。
 
 放樣是精確實體，扭轉與傾斜後也是：邊可以倒角與倒圓，STEP 匯出也會保留。照常加上帶螺絲孔的法蘭再群組。
 
 ## Gridfinity
 
-{{ui:shape.gridfinity}} 形狀用來製作 Zack Freedman 的開放式收納系統零件：42 mm 網格上的收納盒，可放在底板裡，也能彼此堆疊。尺寸遵循公開的 Gridfinity 規格，所以 layerling 做的收納盒能裝進其他產生器做的底板，反之亦然。在 {{ui:prop.gridfinityType}} 下選擇：
+{{ui:shape.gridfinity}} 形狀用來製作 Gridfinity（Zack Freedman 的開放式收納系統）的零件：42 mm 網格上的收納盒，可放在底板裡，也能彼此堆疊。尺寸遵循公開的 Gridfinity 規格，所以 layerling 做的收納盒能裝進其他產生器做的底板，反之亦然。layerling 不屬於 Gridfinity 專案，該專案以 MIT 授權條款釋出。在 {{ui:prop.gridfinityType}} 下選擇：
 
 - **{{ui:gridfinity.bin}}：** 每個網格單元下方都有支腳的收納盒。{{ui:prop.gridfinityUnitsX}} 與 {{ui:prop.gridfinityUnitsZ}} 以 42 mm 的網格單元計數（收納盒小 0.5 mm，一個單元為 41.5 mm）；{{ui:prop.gridfinityUnitsY}} 以 7 mm 的高度單元計數，最多 20。壁頂的 {{ui:prop.gridfinityLip}} 托住下一個收納盒的支腳，並使收納盒增高 4.4 mm：3 單元帶唇緣的收納盒高 25.4 mm。啟用 {{ui:prop.gridfinityMagnets}} 後，每個支腳的每個角都會有一個 6 × 2 mm 磁鐵孔。
 - **{{ui:gridfinity.baseplate}}：** 收納盒所站的底板，高 5 mm，每個網格單元有一個插槽。它是沒有底面、沒有磁鐵孔的開放框架；開啟 {{ui:prop.gridfinitySwallowtail}} 後，它立在底面上（見下文）。
@@ -129,9 +150,15 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 收納盒與底板的尺寸一律是整數網格單元（或下文半尺寸網格的 21 mm 格），最大 6 × 6（252 mm，可放進 256 mm 的列印平台）；拖曳把手會吸附到最近的單元。列印平台較大時，可以開啟 {{ui:prop.gridfinityLargePlate}}，底板最多 12 × 12 個單元（504 mm）；在 {{ui:workspace.title}} 中選好印表機後，比列印平台大的底板會被標出。關閉後，較大的底板會回到 6 個單元並保留留邊；12 × 12 時，計算它的邊或匯出 STEP 大約需要半分鐘。壁厚（0.95 mm）、底面（1.2 mm）與磁鐵孔深度（2.4 mm）不在規格內；孔深固定，壁厚可以設定，底面則可以抬高（見下文）。規格中的 M3 螺絲孔不會做出。唇緣頂端是尖的，與規格的畫法一致；如果你的印表機打出來有毛邊，用邊緣工具倒圓或倒角。收納盒、底板與托盤是精確實體，所以倒圓、倒角與 STEP 匯出都能用。要分隔收納盒，可把薄長方體當作隔牆群組進去：讓它們立在底面上，即高 5.95 mm 處（或抬高的底面上）；帶唇緣的收納盒，頂端至少保持在每個高度單元 7 mm 下方 0.5 mm，從收納盒底面量起（3 單元為 20.5 mm），因為下一個收納盒的支腳會向下伸入收納盒 0.35 mm。列印收納盒與底板時不需支撐，依它們在列印平台上的姿態直立列印。
 
+在 {{ui:workspace.title}} 中選了印表機後，收納盒和托盤可以更大，最大到列印平台的範圍：在 320 × 330 mm 的平台上，收納盒最多 7 個單元（293.5 mm），托盤最多 330 mm。未選印表機時仍為 6 個單元和 252 mm。底板保持 6 個單元（開啟 {{ui:prop.gridfinityLargePlate}} 時為 12 個）。
+
 不是矩形的抽屜（切掉一角、後壁是圓的或呈 L 形）可以用貼合其輪廓的底板。把抽屜內部畫成草圖，或使用任何站在工作平面上的形狀，把它和一塊底板一起選取，然後在屬性中點選 {{ui:inspector.gridfinityOutlineFit}}。底板會填滿該形狀所在的底面區域，向內縮進 0.25 mm：42 mm 整格排在同一網格上，網格移到能放下最多格的位置（橫向和縱向各最多 6 格，開啟 {{ui:prop.gridfinityLargePlate}} 時各 12 格），其餘全部為實心，因此每個插槽仍能放一般收納盒。底板會移到那裡；形狀保持不動。之後底板的尺寸以 mm 計，{{ui:prop.length}} 和 {{ui:prop.width}} 會拉伸它的輪廓；{{ui:prop.width}} 下方的提示會說明它有多少格。關閉 {{ui:prop.gridfinityOutline}} 後，它會變回帶留邊的整單元底板。輪廓最大可以和一塊底板一樣大：每邊 334 mm，開啟 {{ui:prop.gridfinityLargePlate}} 時為 586 mm，只要輪廓需要，它就保持開啟；抽屜是斜的話，請在貼合前先把底板隨它轉過去。輪廓每邊至少 10 mm，最多 1000 個點。抽屜的照片也可以提供輪廓：先在兩個已量好距離的點上使用 {{ui:sketch.calibrateImage}}，再使用 {{ui:sketch.traceImage}}。斜著拍的照片尺寸並不準確，所以請把描出的輪廓當作起點，並檢查它的尺寸。
 
-分幾塊列印的底板可以用 {{ui:prop.gridfinitySwallowtail}} 連接，它得名於古埃及神廟中把石塊固定在一起的燕尾形扣件。開啟後，底板立在 2.4 mm 厚的底面上，高度從 5 mm 變為 7.4 mm：插槽止於底面，所以收納盒會高出 2.4 mm。每條沒有留邊的側邊下方，在每個格子的中間有半個蝴蝶結形凹槽，深 2 mm，兩塊底板並排且格子對齊時，就在接縫處合成完整的凹槽。{{ui:inspector.gridfinityKeys}} 會把連接件平放在底板前方，可以直接列印：後側和右側的每個凹槽各一個，這樣跨越與下一塊底板接縫的每個凹槽都有一個。再次點選會重新放置連接件，之前為這塊底板放置的連接件會被取代。從下方把一個連接件壓入每個跨越接縫的凹槽：它開槽的兩端會擠過凹槽底部的凸台，然後在其後方彈開，於是卡入定位，把底板連在一起。有留邊的側邊朝向抽屜的一面內壁，沒有凹槽；貼合輪廓的底板對其抽屜來說是一整塊，沒有 {{ui:prop.gridfinitySwallowtail}} 開關。Swallowtail 同樣不屬於規格。
+分幾塊列印的底板可以用 {{ui:prop.gridfinitySwallowtail}} 連接，它得名於古埃及神廟中把石塊固定在一起的燕尾形扣件。開啟後，底板立在 2.4 mm 厚的底面上，高度從 5 mm 變為 7.4 mm：插槽止於底面，所以收納盒會高出 2.4 mm。每條沒有留邊的側邊下方，在每個格子的中間有半個蝴蝶結形凹槽，深 2 mm，兩塊底板並排且格子對齊時，就在接縫處合成完整的凹槽。{{ui:inspector.gridfinityKeys}} 會把連接件平放在底板前方，可以直接列印：後側和右側的每個凹槽各一個，這樣跨越與下一塊底板接縫的每個凹槽都有一個。再次點選會重新放置連接件，之前為這塊底板放置的連接件會被取代。從下方把一個連接件壓入每個跨越接縫的凹槽：它開槽的兩端會擠過凹槽底部的凸台，然後在其後方彈開，於是卡入定位，把底板連在一起。凸台只在連接件兩端開槽的位置，所以連接件中間可以自由跨過接縫。{{ui:prop.gridfinitySwallowtailClearance}} 設定每個連接件比它的凹槽小多少，不更改時每側 0.05 mm：如果連接件在你的印表機上卡住或折斷，就調大它；如果裝得鬆，就調小它，然後再次點選 {{ui:inspector.gridfinityKeys}}；底板保持不變。有留邊的側邊朝向抽屜的一面內壁，沒有凹槽；貼合輪廓的底板對其抽屜來說是一整塊，沒有 {{ui:prop.gridfinitySwallowtail}} 開關。在 {{ui:workspace.title}} 中選好印表機後，{{ui:inspector.gridfinitySplit}} 會沿格子邊界把比列印平台大的底板切成盡可能少、能放上列印平台的底板，每塊都開啟 {{ui:prop.gridfinitySwallowtail}}，外側保留留邊，並在前方為每對跨越接縫的凹槽擺一個連接件；這些底板留在原本格子所在的位置，因此超出列印平台的底板會被標出，直到移到列印平台上（必要時旋轉四分之一圈）。旋轉四分之一圈就能放上列印平台的底板不會被分割：旋轉它即可。Swallowtail 同樣不屬於規格。
+
+{{ui:prop.gridfinityClipNotches}} 用另一種方式連接它們：使用 Gridfinity Extended 底板的小卡扣（卡扣尺寸 10），因此在這裡做的底板也能與那裡做的底板相連。在每個沒有留邊的一側，每個單元的中間把邊緣切低成一道 10.2 mm 寬的矮壁；兩塊底板並排時在那裡留下一道 2 mm 的壁，卡扣從上方壓在上面。底板保持 5 mm 的高度和原有尺寸。{{ui:inspector.gridfinityClips}} 是它下方的第二個開關：開啟時在底板前方擺放一個卡扣，腳朝下立著，可直接列印，接著由 {{ui:prop.gridfinityClipCount}} 設定數量，每次變更都會重新擺放；關閉時把它們移除。它們就是 Gridfinity Extended 為直壁產生的卡扣，所以兩種卡扣都適用於兩種底板。貼合輪廓的底板沒有缺口。用 {{ui:inspector.gridfinitySplit}} 分割帶 {{ui:prop.gridfinityClipNotches}} 的底板時，{{ui:prop.gridfinitySwallowtail}} 保持原樣：各塊切開的邊上也有缺口，並在前方為接縫處的每對缺口擺放一個卡扣，取代連接件；若同時開啟 {{ui:prop.gridfinitySwallowtail}}，卡扣排在連接件後面。
+
+{{ui:prop.gridfinityPuzzle}} 用 GridFlock 的交叉拼圖把分割後的底板各塊連起來；GridFlock 是 Jonas Konrad 的 OpenSCAD 底板產生器（MIT 授權），不需要列印連接件或卡扣。開啟後對整塊底板沒有任何改變；隨後 {{ui:inspector.gridfinitySplit}} 會在每塊切開的邊上，於後方和右側的每個單元角上給出一個凸榫，在前方和左側給出與之配合的凹槽，高度貫穿整塊底板，各塊從上方壓合在一起。各塊緊鄰切開邊的角保持方正，所以拼合後那裡沒有縫隙。凸榫伸出本塊約 1.2 mm，凹槽包住榫頸的卡爪約伸出 0.5 mm：每塊的尺寸已把它們算在內，分割時也在列印平台上為它們留出空間，因此底板可能比不用拼圖時多出一塊。{{ui:prop.gridfinityPuzzleFit}} 與 GridFlock 的配合度一樣，範圍從 0（鬆）到 1（緊），不變更時為 0.7（GridFlock 本身從 1 開始）：用 PLA 和 PETG 列印的測試塊在 0.5 時就能連住，在 0.7 時更牢一些。各塊壓不到一起就調低，太鬆就調高，然後重新分割。凸榫和凹槽的卡爪都很小，所以拼好的底板適合一次放進抽屜後就留在那裡，而不是反覆拆裝。{{ui:editor.tool.printCheck}} 會把它們列在 {{ui:printCheck.thin.title}} 下，約 0.5 mm：這是 GridFlock 的形狀本身帶來的。底板保持 {{ui:prop.gridfinitySwallowtail}} 的原有設定，其連接件也照常擺放，各塊的卡扣缺口保留，但不再擺放卡扣。貼合輪廓的底板沒有拼圖。
 
 收納盒也可以做在半尺寸網格上：開啟 {{ui:prop.gridfinityHalfGrid}}，此時 {{ui:prop.gridfinityUnitsX}} 與 {{ui:prop.gridfinityUnitsZ}} 以 21 mm 的格計數，最多 12（與 6 單元相同的 251.5 mm）。每個格都有自己的支腳，頂部寬 20.5 mm，帶有規格中的階梯，四個這樣的支腳站在普通底板的一個插槽裡，所以 1½ 或 2½ 單元的收納盒能與整數單元的並排使用。開啟 {{ui:prop.gridfinityHalfGrid}} 時，收納盒保持其輪廓（2 單元變成 4 格）；關閉時，奇數格會向上取整為整數單元。唇緣照舊跟隨收納盒的輪廓。啟用 {{ui:prop.gridfinityMagnets}} 後，每個支腳得到一個孔，從其中點朝位於 42 mm 網格上的那個格子角落，兩個方向各偏移 2.5 mm，從收納盒左後角算起：當這個角位於網格角上時，這些孔會與其他產生器所做、帶磁鐵的底板孔對齊；奇數格的收納盒還可以轉 180°，讓這個角位於右前方的網格角上。底板仍維持 42 mm 網格。半尺寸網格不屬於規格。
 
@@ -143,21 +170,45 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 收納盒也可以有抬高的底面，當作可切出形狀的實心坯料：{{ui:prop.gridfinityFloorHeight}} 設定底面的高度，從收納盒底面量起（在你設定之前為 5.95 mm，即支腳上的 1.2 mm 底面），收納盒到該高度為止都是實心。帶唇緣時，只要底面不高於唇緣支撐離開牆面處，即每個高度單元 7 mm 下方 1.65 mm（3 單元為 19.35 mm），收納盒上仍可堆疊，這樣唇緣保持完整，疊在其上的收納盒支腳也保有 1.3 mm 的間隙。高於該高度時唇緣也會填滿，收納盒成為實心塊，頂面平齊於唇緣頂端，即每個高度單元 7 mm 上方 4.4 mm（3 單元為 25.4 mm）：與旁邊帶唇緣的收納盒一樣高，沒有供上方收納盒堆疊的唇緣，也沒有可倒角的邊緣，所以 {{ui:prop.gridfinityLipChamfer}} 會消失；由於沒有內部空間，{{ui:prop.gridfinityWallThickness}} 也會消失。在兩者之間，該欄位不接受任何高度：向上時，無論輸入、逐步調整或拖曳，都會繼續到唇緣頂端；從已填滿的收納盒向下時，會停在仍可堆疊的最高底面。從較早版本的收納盒保留下來，或由較薄的壁厚留下的兩者之間的高度，同樣以這個最高底面建構。沒有唇緣時可升到頂部，收納盒成為實心塊。把工具形狀的孔群組進去，深度依需要而定。取物口從抬高的底面開始，標籤架伸入收納盒的深度會減少，使其底面仍止於底面之上；一旦底面讓它們沒有空間，相關開關就會消失（帶唇緣的 3 單元收納盒中，取物口高於 15.35 mm 時消失，標籤架高於 15.54 mm 時消失），降低底面後又會回復。帶唇緣、壁厚不超過 1.6 mm 的 1 單元高收納盒沒有空間容納仍可堆疊的底面：其中抬高的任何底面都會把它填到唇緣頂端，即 11.4 mm。抬高底面同樣不屬於規格。
 
-收納盒也可以分隔成隔間，而不必把隔牆群組進去：在 {{ui:inspector.gridfinityCompartments}} 下，就在 {{ui:inspector.properties}} 下方，{{ui:prop.gridfinityCompartmentsX}} 與 {{ui:prop.gridfinityCompartmentsZ}} 設定數量，每個方向每個網格單元最多 4 個（半尺寸網格的每格 2 個），總共最多 40 個。隔板貫穿整個高度，從底面（或抬高的底面）一直到每個高度單元 7 mm 下方 0.85 mm 處，標籤架也止於那裡，所以疊在唇緣上的收納盒照常安放。隔板要求收納盒至少有 2 個高度單元，且底面至少低於其頂部 3 mm；空間不足時，收納盒會在不做隔板的情況下建構，等又有空間時再回復。{{ui:prop.gridfinityDividerThickness}} 在設定前為 1.2 mm，範圍 0.8 到 3 mm。隔板初始均勻分布。要移動某一塊，在 {{ui:prop.gridfinityDividerAcross}} 或 {{ui:prop.gridfinityDividerDeep}} 下選取它（從左或從後計數），並設定其 {{ui:prop.gridfinityDividerPosition}}，從左牆或後牆內側量到隔板中央；每個隔間至少保持 6 mm 寬。一旦移動過隔板，調整收納盒尺寸時，該方向的隔板會以公釐為單位保持位置；重新設定隔間數量會讓該方向的隔板再次均勻分布。每個隔間都有收納盒的內角，按 2.8 mm 倒圓，其底面邊也按 2.8 mm 倒圓，無論有沒有取物口。取物口會在每個隔間重複：後牆有取物口時，每個隔間的後側都有一個，靠著牆或隔板。在狹窄的隔間裡，半徑會縮小，以留下 2 mm 平的底面；若隔間窄到連 3.5 mm 都放不下，該方向的取物口就會消失；{{ui:prop.gridfinityScoopRadius}} 下方的說明會指出這一點。隔板同樣不屬於規格。
+對於收納盒，{{ui:prop.gridfinityCornerRadius}} 會讓外角的圓角小於規範的 3.75 mm，最小到 0 即直角，這樣在抽屜裡並排的收納盒在四個相交處只留下 0.5 mm 的縫隙。只有外壁採用它，從腳上方 0.5 mm 開始：腳、內部以及疊放時收納盒所靠的唇邊斜面都保持原來的圓角，因此收納盒仍能放進底板並像以前一樣疊放，單格收納盒也仍能落在其插座的斜面上。在直角處，壁以平面結束，與唇邊頂部齊平（沒有唇邊時與收納盒頂部齊平），或與其倒角的底部齊平。開放側上的角本來就是直角。
+
+收納盒也可以分隔成隔間，而不必把隔牆群組進去：在 {{ui:inspector.gridfinityCompartments}} 下，就在 {{ui:inspector.properties}} 下方，{{ui:prop.gridfinityCompartmentsX}} 與 {{ui:prop.gridfinityCompartmentsZ}} 設定數量，每個方向每個網格單元最多 4 個（半尺寸網格的每格 2 個），總共最多 40 個。隔板貫穿整個高度，從底面（或抬高的底面）一直到每個高度單元 7 mm 下方 0.85 mm 處，標籤架也止於那裡，所以疊在唇緣上的收納盒照常安放。隔板要求收納盒至少有 2 個高度單元，且底面至少低於其頂部 3 mm；空間不足時，收納盒會在不做隔板的情況下建構，等又有空間時再回復。{{ui:prop.gridfinityDividerThickness}} 在設定前為 1.2 mm，範圍 0.8 到 3 mm。其下方的 {{ui:prop.gridfinityDividerHeight}} 可以讓隔板變矮：從底面量起，從 3 mm 到隔板的完整高度，未設定時顯示完整高度；與完整高度相差 0.1 mm 以內時，隔板仍貫穿整個高度。只有隔板變矮：牆保持不變，隔間靠牆的標籤架也一樣；靠隔板的標籤架則與隔板頂端齊平，空間較小，低於約 4.6 mm 時就放不下了。隔間裡的取物口保持在隔板頂端下方 0.5 mm，隔板低於 4 mm 時省略。隔板初始均勻分布。要移動某一塊，在 {{ui:prop.gridfinityDividerAcross}} 或 {{ui:prop.gridfinityDividerDeep}} 下選取它（從左或從後計數），並設定其 {{ui:prop.gridfinityDividerPosition}}，從左牆或後牆內側量到隔板中央；每個隔間至少保持 6 mm 寬。一旦移動過隔板，調整收納盒尺寸時，該方向的隔板會以公釐為單位保持位置；重新設定隔間數量會讓該方向的隔板再次均勻分布。每個隔間都有收納盒的內角，按 2.8 mm 倒圓，其底面邊也按 2.8 mm 倒圓，無論有沒有取物口。取物口會在每個隔間重複：後牆有取物口時，每個隔間的後側都有一個，靠著牆或隔板。在狹窄的隔間裡，半徑會縮小，以留下 2 mm 平的底面；若隔間窄到連 3.5 mm 都放不下，該方向的取物口就會消失；{{ui:prop.gridfinityScoopRadius}} 下方的說明會指出這一點。隔板同樣不屬於規格。
+
+單一隔間還可以繼續分割，在大隔間旁放幾個小隔間：用 {{ui:prop.gridfinityCompartmentRow}} 和 {{ui:prop.gridfinityCompartmentColumn}} 選取它，再在 {{ui:prop.gridfinityCompartmentSplitX}} 和 {{ui:prop.gridfinityCompartmentSplitZ}} 中設定分成幾個等份，每個方向最多 6 份。各部分之間的隔板與其他隔板一樣厚、一樣高，每部分至少 6 mm 寬，整個收納盒最多 40 個隔間。指槽會像在任何隔間裡一樣在各部分中重複，隔間的標籤架位於其所在側最左或最靠後的部分中。把兩者都設回 1，隔間就恢復為一個整體。
 
 帶隔板的收納盒可以在每個隔間裡設定標籤架，而不是沿牆的標籤架：沿牆的標籤架是給沒有隔間的收納盒用的，當收納盒回到單一隔間時，那些開關會回復。在高度 3 單元以上的收納盒中，用 {{ui:prop.gridfinityCompartmentRow}} 與 {{ui:prop.gridfinityCompartmentColumn}} 選擇隔間（各在隔間數多於一個時顯示），並在 {{ui:prop.gridfinityCompartmentLabel}} 下選擇標籤架所靠的一側，即收納盒的牆或某塊隔板；只有當該側的標籤架仍能讓隔間保持開口時，才會提供這一側。{{ui:prop.gridfinityCompartmentLabelLength}} 的範圍是 10 到 100；若標籤架會短於 4 mm 就不做，並在其下方加註說明。較短的標籤架會顯示 {{ui:prop.gridfinityLabelOffset}}：在後側或前側時為 {{ui:gridfinity.alignLeft}}、{{ui:gridfinity.alignMiddle}} 或 {{ui:gridfinity.alignRight}}；在左側或右側時為 {{ui:gridfinity.alignBack}}、{{ui:gridfinity.alignMiddle}} 或 {{ui:gridfinity.alignFront}}。{{ui:prop.gridfinityLabelWidth}} 在設定前為 14 mm，狹窄隔間中更小；標籤架絕不會伸到把隔間封死：前方至少保持 6 mm 開口。這些標籤架的斷面與沿牆的標籤架相同，{{ui:inspector.properties}} 下的 {{ui:prop.gridfinityLabelCorner}} 與 {{ui:prop.gridfinityLabelCornerSize}} 也套用於它們。
+
+每個標籤架，無論沿牆還是在隔間裡，都可以帶一行文字，作為收納盒的一部分凸出其頂面 0.4 mm：在標籤架各項設定下方的 {{ui:prop.text}} 中輸入，一行最多 24 個字元。只要有一個標籤架帶文字，角落設定下方的 {{ui:prop.font}} 就為所有標籤架選擇一種字型，內建字型或自己的字型皆可，與文字相同：{{ui:font.title}} 視窗中的 {{ui:font.use}} 也能將字型套用到選取的收納盒，設計會儲存收納盒所用字母的輪廓，因此在另一台電腦上開啟時字母保持不變。文字依字距調整排列，並在標籤架頂面允許的範圍內盡量放大。{{ui:prop.font}} 下方的 {{ui:nameTag.letterSize}} 設定大寫字母的高度，每個標籤架都相同，使長短不同的標籤彼此一致；對它而言太小的標籤架會把字母放大到它允許的程度，設為 0 時每個標籤架都把字母盡量放大。帶堆疊唇緣且壁厚 0.95 mm 時，文字離牆 1.5 mm，因為唇緣的支撐在此伸到標籤架上方；沒有唇緣或靠著隔板時離牆 0.3 mm；離前緣 0.4 mm，離自由端 0.4 mm，若其角為圓角則離開圓角的大小（未設定時為 2 mm）；並避開內角的圓角和在角落相接的另一個標籤架。後側和前側標籤架上的文字從收納盒前方閱讀，側面標籤架上的文字沿其牆、從收納盒內部看去閱讀；鏡像的收納盒文字方向仍然正確。文字頂部比疊放在唇緣上的收納盒底腳低 0.1 mm。若大寫字母會低於 3 mm，這段文字將被略過，下方會有提示說明；縮短文字，或加寬、加長標籤架即可騰出空間。托盤的標籤架一直到頂部，帶文字的標籤架會低 0.4 mm，使文字與托盤頂部齊平；沿牆的標籤架會一起降低。文字是精確實體的一部分，因此 STEP 匯出中也有它們。在鏡像的群組裡，文字會反著顯示，文字物件也是如此；取消群組後，收納盒會把它們恢復正確。邊緣工具一次最多精確處理 700 段輪廓，所選全部收納盒的文字合併計算：Multilanguage 約 35 個字母，Serif 或 Script 約 15 個；超過時，部分收納盒會以網格交給邊緣工具。若要用另一種顏色列印文字，請在切片軟體中於標籤架頂面高度加入換色，3 單元的收納盒為 20.15 mm；這也會讓上方的一切換色：牆的最上方 0.85 mm 和唇緣，共 5.25 mm。20 mm 高的托盤中，帶文字的標籤架頂面在 19.6 mm，換色還會讓牆、隔板以及隔間裡沒有文字的標籤架的最上方 0.4 mm 變色。
+
+{{ui:prop.gridfinityLabelColor}}位於{{ui:prop.font}}下方，為收納盒所有標籤架上的文字設定單獨的顏色。在你選擇之前，文字使用收納盒的顏色，該列下方的提示會說明這一點；旁邊的箭頭會讓文字恢復收納盒的顏色，選擇收納盒的顏色也一樣。收納盒仍是一個實體：檢視中文字的頂面和側面顯示為它們的顏色，3MF 會在收納盒唯一的物件中給這些面賦予該顏色，並像在切片軟體中塗色那樣，用各自顏色對應的線材為它們以及檔案中的其他所有面塗色，因此 Bambu Studio、PrusaSlicer 2.9、OrcaSlicer 以及基於它的切片軟體（如 Snapmaker Orca 和 ElegooSlicer）會用單獨的線材列印文字，無需換色。切片軟體會以自己線材的顏色顯示它們：檔案中的第一種顏色（通常是收納盒的顏色）是線材 1，文字的顏色是下一個，檔案中的每個實體都一樣，因此請把這些線材設為你想要的顏色。已在 Snapmaker Orca 中試過；尚未在 Bambu Studio、ElegooSlicer 或 PrusaSlicer 2.9 中試過：歡迎回饋。Cura 既不讀取顏色也不讀取塗色；對它來說，上文所述的換色方法依然適用。OBJ 只在點上帶顏色，因此兩種顏色之間的邊界並不清晰。STL 和 STEP 匯出只有一種顏色；經過邊緣工具、{{ui:editor.tool.hollow}}、{{ui:editor.tool.split}}或{{ui:editor.tool.simplify}}之後的收納盒也是如此，這些操作留下的是不帶收納盒設定的實體，即使之後用{{ui:editor.tool.makeExact}}轉為精確實體也一樣。如果收納盒與另一個同色實體重疊，匯出時可能會把兩者合併為一個實體，這時文字會使用收納盒的顏色。在群組或綁定中，只要{{ui:inspector.multicolor}}開啟，文字就保留自己的顏色，正如各部件保留各自的顏色，群組被放入另一個群組時也是如此。新建的實體群組，以及有孔切到收納盒的群組，開始時該選項為關閉，只有一種顏色。
+
+收納盒還可以在任意一側開放，這樣並排放置的收納盒能連成一長條：開啟 {{ui:prop.gridfinityOpenBack}}、{{ui:prop.gridfinityOpenFront}}、{{ui:prop.gridfinityOpenLeft}} 或 {{ui:prop.gridfinityOpenRight}}，可任意組合；四個全開時只剩腳上的底板。開放側在底板以上沒有壁，也沒有疊放唇邊。旁邊的壁與它們的唇邊筆直延伸到收納盒的外形並以直角結束，因此兩個相鄰的開放收納盒和任意兩個收納盒一樣相距 0.5 mm，底板也平直延伸到邊緣並在那裡以直角結束。開放側上的標籤架或指槽不會產生，其開關也會消失，該側靠隔板的指槽也一樣；該設定會保留，等你再次關閉該側時使用。旁邊壁上的標籤架與指槽，以及與之相接的隔板，都會延伸到邊緣；隔間在開放側不提供標籤架，已經在那裡選擇的會被略去，{{ui:prop.gridfinityCompartmentLabel}} 下的提示會說明。腳與磁鐵孔保持不變。疊放在開放收納盒上的收納盒只靠封閉側的唇邊支撐。底板抬到頂部（有唇邊時抬到唇邊頂部）的收納盒是實心塊，不顯示開放側的開關。開放側同樣不屬於規範。
+
+開啟的一側也可以只部分開放，做成伸手進去的槽口或前面較低的壁。在開關下方，每個開放側都有自己的幾列，這裡以前側為例：{{ui:prop.gridfinityOpeningDepthFront}} 是開口的深度，從唇邊頂部向下量（沒有唇邊時從收納盒頂部），至少 2 mm；{{ui:prop.gridfinityOpeningWidthFront}} 是它沿該側的寬度，至少 5 mm；{{ui:prop.gridfinityOpeningPositionFront}} 是它的位置：{{ui:gridfinity.alignLeft}}、{{ui:gridfinity.alignMiddle}} 或 {{ui:gridfinity.alignRight}}；位於一端時，{{ui:prop.gridfinityOpeningDistanceFront}} 是它離該端的距離。起初開口就是向下到底板的整個側面，即上面描述的開放側。深度距底板不到 0.5 mm 時會直通到底板，寬度與整個側面相差不到 0.5 mm 時就是整個側面。小於這些的開口會保留該側的壁、圓角與唇邊，並從中切出一個平底直角端的缺口：直通到底板就是槽口，橫貫整個側面就是較低的壁。開口留在兩個角之間的直壁部分，或在完全開放的相鄰側旁延伸到邊緣（那裡的壁沒有圓角）；直段短於 5 mm 的側面會完全開放。缺口兩側的底板、隔板與唇邊都保留，因此疊放在上面的收納盒仍坐在唇邊上，而該側的標籤架、指槽與隔間標籤架和任何開放側一樣保持關閉。對於因壁而成為實心的收納盒，開啟的一側會完全開放。部分開放的一側仍有壁，因此即使四側都開啟，{{ui:prop.gridfinityWallThickness}} 也會保留。一旦某側部分開放，開放側各列下方會出現 {{ui:prop.gridfinityOpeningCorner}}（{{ui:gridfinity.labelRound}} 或 {{ui:gridfinity.labelChamfer}}）與 {{ui:prop.gridfinityOpeningCornerSize}}（在你設定之前為 0 即直角；最大 10 mm，該列提供的最大值以最大的角所能容納的為準），它們對從壁外看到的缺口角——上面兩個與下面兩個——進行倒圓或倒角，所有部分開放的側面都一樣。上面的角先取用尺寸，下面的角得到深度剩下的部分，因此尺寸超過深度一半時下面的角會更小，一旦上面的角用完全部尺寸，下面的角就保持直角。每個角取用的尺寸以缺口及其旁邊的壁所能容納的為限，因此對於放在一端的開口，那一端的上角不會大於開口到該端的距離；如果某個角會恰好結束在壁邊緣旁，它會縮小最多 0.5 mm 以避開邊緣，小於 0.5 mm 時保持直角。橫貫整個側面的開口沒有上角，在完全開放的相鄰側旁延伸到邊緣的開口在那一端也沒有。有唇邊時，上角只在外壁上完整地倒圓或倒角，在倒角唇邊下稍小一些；再往裡，唇邊向下傾斜的地方會更小。
+
+底板可以加襯邊，用於寬度不是整數個網格單元的抽屜：{{ui:prop.gridfinityPaddingBack}}、{{ui:prop.gridfinityPaddingFront}}、{{ui:prop.gridfinityPaddingLeft}} 與 {{ui:prop.gridfinityPaddingRight}} 在網格外加上與底板 5 mm 高度（使用 {{ui:prop.gridfinitySwallowtail}} 時為 7.4 mm）相同的實心邊框，每側 0 到 41 mm。網格仍是整數個 42 mm 的單元，並遠離加了襯邊的一側移動，外角保持圓角，除非 {{ui:prop.gridfinityCornerRadius}} 改變它。底板尺寸是包括襯邊的整塊底板；改變襯邊會保持單元數，拖曳一側會改變單元數並保持襯邊。要填滿一個抽屜，在 {{ui:prop.gridfinityDrawerWidth}} 與 {{ui:prop.gridfinityDrawerDepth}} 中輸入它的內部尺寸：每個方向上底板取能放下的單元數，最多 6 個（使用 {{ui:prop.gridfinityLargePlate}} 時為 12 個），並把剩餘部分減去 0.5 mm（讓底板能放進去）後平均分給該方向兩側的襯邊；這兩列顯示底板所填滿的抽屜。寬 230 mm 的抽屜得到 5 個單元即 210 mm，加上 19.5 mm 的襯邊，總共 229.5 mm；請確認底板放得進你的列印床。如果想讓網格貼住抽屜的某一面牆，可以在底板設定下方點擊 {{ui:inspector.gridfinityPaddingToBack}}、{{ui:inspector.gridfinityPaddingToFront}}、{{ui:inspector.gridfinityPaddingToLeft}} 或 {{ui:inspector.gridfinityPaddingToRight}}：這個方向上的全部襯邊移到那一側，最多 41 mm，其餘留在另一側。底板保持尺寸並留在原處，所以移動的是網格；放在上面的收納盒留在原處，請把它們重新放到網格上。如果有一側沒有襯邊，開啟 {{ui:prop.gridfinitySwallowtail}} 時它會得到凹槽，開啟 {{ui:prop.gridfinityClipNotches}} 時會得到缺口（見下文）；需要連接件的話再點一次 {{ui:inspector.gridfinityKeys}}。不會改變任何東西的按鈕顯示為灰色；會給帶 {{ui:prop.gridfinityPuzzle}} 的一側加襯邊、或空出一側讓拼圖隨後佔用的按鈕也是灰色，因為那會改變底板尺寸。一塊底板在你的列印床上填不滿的抽屜，就用幾塊底板並排，每塊只在朝向抽屜壁的那幾側加襯邊；用襯邊那幾列設定它們的襯邊，或者先用一塊底板填滿抽屜，再用 {{ui:inspector.gridfinitySplit}} 把它切開（見下文）。收納盒會保留襯邊設定，但產生時不使用；變回底板時它們會恢復。
+
+收納盒可以伸到這些襯邊上方，這樣沿抽屜壁擺放的收納盒就能補上到壁的縫隙，旁邊不會有東西掉下去：{{ui:prop.gridfinityOverhangBack}}、{{ui:prop.gridfinityOverhangFront}}、{{ui:prop.gridfinityOverhangLeft}} 與 {{ui:prop.gridfinityOverhangRight}} 讓收納盒底腳以上的部分在該側伸出網格，0 到 41 mm，從網格線量起。底腳留在網格上，因此收納盒仍放在底板中，而且底腳維持原位：收納盒在那一側變大。在同一側輸入底板的襯邊，收納盒就會與底板切齊；角落裡的收納盒要設定兩側。收納盒的尺寸是包括外伸在內的整個收納盒，改變單元數會保持外伸。收納盒一直中空到新的壁，唇邊沿著新壁延伸，隔間、標籤架與指槽鋪滿整個內部。外伸部分的底面平貼在襯邊上，印表機無法憑空列印，所以這樣的收納盒要加支撐列印，或者設定 {{ui:prop.gridfinityOverhangChamfer}}：底面會從底腳結束處（收納盒的壁上，網格線以內 0.25 mm）筆直斜升到外壁處的該高度，斜面上方留有 1.2 mm 厚的底。每一側都升到相同的高度，因此伸出較少的一側更陡，斜面在角上整齊相接。只有四個側面都外伸的收納盒，邊緣工具才能對外伸的外側底邊倒圓角或倒角：否則這條邊會繞過角延伸到沒有外伸的一側，工具無法沿著它繼續。升高至少與伸出一樣多的一側，即 45° 或更陡，不需支撐即可列印；提示會列出可能需要支撐的較平緩側面。較矮的收納盒容不下很高的斜面；實心外伸在外壁處最高可升到其頂面下方 0.6 mm。{{ui:prop.gridfinityOverhangSolid}} 讓外伸部分變成實心，並把內部、隔間與隔板留在網格上；有唇邊時，它的平整頂面與唇邊頂部齊平，唇邊的銳邊削去 0.05 mm 與之相接。完全開啟的一側在實心外伸處同樣保持敞開，底一直延伸到外形邊緣；而部分開口只切在收納盒自身的壁上，外伸會把它封住；外伸那幾列下方的提示會說明這一點。疊放在帶外伸的收納盒上的收納盒只在沒有外伸的幾側被卡住；{{ui:prop.gridfinityOverhangLipOnGrid}} 把唇邊留在網格上，這樣一般收納盒就能像疊在其他收納盒上一樣疊在它上面，同時讓外伸部分變成實心，頂面平整，與唇邊根部齊平，因此開啟時 {{ui:prop.gridfinityOverhangSolid}} 會呈灰色。外伸不屬於 Gridfinity 規範。
 
 ## 鉸鏈
 
 {{ui:shape.hinge}} 一次列印成型，之後可以活動（列印即組裝）：兩片葉片平攤在平台上，中間沿同一軸線交替排列鉸鏈節。銷屬於後片，並帶間隙穿過前片的鉸鏈節。你設定 {{ui:prop.hingeLength}}、{{ui:prop.hingeOpenWidth}} 與 {{ui:prop.hingeKnuckleDiameter}}，還有 {{ui:prop.hingeKnuckles}} 的數量（奇數，讓銷兩端都被固定）、{{ui:prop.hingePinDiameter}} 與 {{ui:prop.hingeLeafThickness}}。
 
-{{ui:prop.hingeClearance}} 是活動零件之間的間隙：銷周圍、鉸鏈節之間，以及葉片前方。0.4 mm 時，調校良好的印表機通常輕輕一扭就能鬆開；如果零件黏在一起就加大，晃得太厲害就減小。依平台上呈現的姿態平放列印鉸鏈，不要支撐。如果你偏好用自己的銷，例如一段線材或鐵絲，在小鉸鏈上它比列印的銷更光滑，就開啟 {{ui:prop.hingePinless}}：列印的銷會被略去，孔徑等於銷直徑加間隙，貫穿每個鉸鏈節，包括兩端。用 {{ui:prop.hingeAngle}} 讓第二片繞銷折起，把鉸鏈擺成設計中的姿態：0° 平躺如列印時，180° 為閉合。鉸鏈節維持原位，鉸鏈仍是一體；就地列印前記得設回 0°。你可以給葉片加孔，或把它們群組進更大的零件，例如蓋子。
+{{ui:prop.hingeClearance}} 是活動零件之間的間隙：銷周圍、鉸鏈節之間，以及葉片前方。0.4 mm 時，調校良好的印表機通常輕輕一扭就能鬆開；如果零件黏在一起就加大，晃得太厲害就減小。依平台上呈現的姿態平放列印鉸鏈，不要支撐（下文的抬高葉片則需要在下方加支撐）。如果你偏好用自己的銷，例如一段線材或鐵絲，在小鉸鏈上它比列印的銷更光滑，就開啟 {{ui:prop.hingePinless}}：列印的銷會被略去，孔徑等於銷直徑加間隙，貫穿每個鉸鏈節，包括兩端。用 {{ui:prop.hingeAngle}} 讓第二片繞銷折起，把鉸鏈擺成設計中的姿態：0° 平躺如列印時，180° 為閉合，低於 0° 時則越過平躺繼續向下折，最多到 -180°。角度不會在兩片相碰處停下；用 {{ui:editor.tool.clearance}} 並開啟 {{ui:clearance.splitParts}} 可以看出它們是否接觸。鉸鏈節維持原位，鉸鏈仍是一體；就地列印前記得設回 0°。你可以給葉片加孔，或把它們群組進更大的零件，例如蓋子。
 
 鉸鏈也可以做成{{ui:hinge.styleCone}}（在{{ui:prop.hingeStyle}}下）：每隔一個關節的兩端是圓錐，嵌入相鄰關節的錐形凹坑。沒有銷，也沒有可能下垂的長懸空橋，所以可以平放列印；圓錐為 45°。和其他樣式一樣，它是精確實體，因此倒角和圓角對它有效，STEP 匯出包含它真正的圓錐；關節對圓錐來說太短時，會做得更少。除了關節數量，也可以指定{{ui:prop.hingeKnuckleWidth}}：關節不會比它更寬，數量由長度決定；輸入關節數量會取消寬度。
 
 {{ui:hinge.styleLiftOff}} 做出像許多門上那樣的可拆式鉸鏈：兩個鉸節，下方的帶著銷子一直到端部，上方的是可以從銷子上拔出的套筒，所以蓋子或門可以取下再掛回去。它總是兩個鉸節。它和其他樣式一樣平放整體列印；要直立列印、銷子朝上，就用 {{ui:inspector.separateParts}} 把它拆開，把帶銷的那件立在它的鉸節上，另一件立在它的套筒上：這樣兩件都不需要支撐。另一側用鏡像。在 {{ui:prop.hingeScrewHead}} 下，所有樣式都可選 {{ui:hinge.screwNut}}：在每個孔上方開一個六角螺帽槽，位於闔上時朝向另一片的那一面，這樣從下方鎖入的螺栓能固定；{{ui:hinge.screwCountersunkNut}} 把後片（帶銷的那片）做成沉頭，前片開螺帽槽。{{ui:prop.hingeNutWidth}} 是螺帽的對邊寬度；為 0 時依孔取值（M3 5.8 mm，M4 7.3 mm，含間隙）。槽深等於螺帽高度，但下面留 0.6 mm 的葉片，所以葉片越厚，螺帽嵌得越深。
 
-{{ui:prop.hingeStyle}}有三個選項：{{ui:hinge.stylePin}}、{{ui:prop.hingePinless}}（為自備銷留的孔）和{{ui:hinge.styleCone}}。選圓錐時，{{ui:prop.hingeConeSize}}決定圓錐從關節長出處的大小；圓錐越大越牢固，預設取能放下的最大值。帶圓錐的鉸鏈沒有銷也沒有孔，所以它的翼板可以和整個關節一樣厚：把{{ui:prop.hingeLeafThickness}}設為關節直徑，翼板就與關節齊平；這樣的鉸鏈最多開啟約 90°，因為厚翼板會相碰。
+{{ui:hinge.styleSnap}} 做出兩半分開列印、再喀一聲扣合的鉸鏈。後片的鉸節照常帶著銷子；前片的鉸節是卡夾，頂部開口，開在鉸鏈闔上時面對另一片的那一側。開口比銷子窄 {{ui:prop.hingeSnapGrip}} 所設的量，預設 0.3 mm，開口邊緣的 45° 倒角把銷子引進去。用 {{ui:inspector.separateParts}} 把鉸鏈拆開，兩半都照原樣平放列印，不需支撐：卡夾正好在孔需要搭橋的地方開口，銷子只跨過它的鉸節之間的短間隙。組裝時，把帶卡夾的一半按闔上的姿態放到銷子上，按下直到喀一聲卡入；之後它可以自由轉動，銷子周圍留有間隙（{{ui:prop.hingeClearance}}）。卡緊量越大越牢，但需要的力也越大：卡夾裂了就調小，兩半太容易脫開就調大。選 {{ui:hinge.leafRaised}} 時，只有前片在開口下方仍連著它的卡夾，才會被抬高。
+
+{{ui:prop.hingeStyle}}有五個選項：{{ui:hinge.stylePin}}、{{ui:prop.hingePinless}}（為自備銷留的孔）、{{ui:hinge.styleCone}}、{{ui:hinge.styleLiftOff}}和{{ui:hinge.styleSnap}}。選圓錐時，{{ui:prop.hingeConeSize}}決定圓錐從關節長出處的大小；圓錐越大越牢固，預設取能放下的最大值。帶圓錐的鉸鏈沒有銷也沒有孔，所以它的翼板可以和整個關節一樣厚：把{{ui:prop.hingeLeafThickness}}設為關節直徑，翼板就與關節齊平；這樣的鉸鏈最多開啟約 90°，因為厚翼板會相碰。
+
+要用螺絲固定鉸鏈，設定 {{ui:prop.hingeScrewHoles}}：沿軸最多六個孔，孔徑為你選擇的 {{ui:prop.hingeScrewDiameter}}。在 {{ui:prop.hingeScrewHead}} 下，它們預設為 {{ui:hinge.screwCountersunk}}，90° 用於沉頭螺絲，位於鉸鏈合上時朝向另一片的那一面，因此螺絲頭齊平；{{ui:hinge.screwStraight}} 則保持直孔。不設其他數值時，孔平均分配長度並位於每片的中間；{{ui:prop.hingeScrewSpacing}} 與 {{ui:prop.hingeScrewAcross}} 依中心距設定它們，例如為了對上你要替換的購買鉸鏈。每個孔到邊緣、鉸節與下一個孔之間都至少保留半毫米的片；放不下那麼多時就少放，欄位會說明。{{ui:prop.hingeCornerRadius}} 會把兩片的四個外角倒圓。無論有無銷軸，孔與圓角在 STEP 匯出與邊緣工具中都保持精確。
+
+在 {{ui:prop.hingeLeafStyle}} 下，{{ui:hinge.leafFingers}} 讓每個鉸節有自己的指片，寬度與鉸節相同，而不是每側一片整板；兩側的指片像兩把梳子一樣交錯。由於沒有指片位於另一側鉸節的下方，鉸鏈可以完全翻轉，使用 {{ui:hinge.styleCone}} 樣式且指片與鉸節一樣厚（{{ui:prop.hingeLeafThickness}} 達到 {{ui:prop.hingeKnuckleDiameter}}）時，它能平平地合上，一側的指片夾在另一側的指片之間。沒有板把一側的指片連起來：用列印銷軸時它們掛在銷軸上，用錐體或在裝上你自己的銷軸之前，它們是鬆散的零件。把每一側連接到你的模型上，例如一把梳子連到盒子，另一把連到盒蓋，或與模型群組。這時 {{ui:prop.hingeCornerRadius}} 會把指尖倒圓；指片不帶螺絲孔。
+
+{{ui:hinge.leafRaised}} 把前片抬高，使鉸鏈闔上時它平貼在後片上，中間留出 {{ui:prop.hingeClearance}}：它抬高的量為 {{ui:prop.hingeKnuckleDiameter}} 減去兩倍 {{ui:prop.hingeLeafThickness}} 再減去間隙，並且起點離軸稍遠一些，以保持與其他鉸節之間的間隙。這樣的鉸鏈在兩片相碰之前能開啟到遠遠越過平躺的位置：鉸節 6 mm、葉片 1.1 mm 時，低於 0° 約 125°，也就是從閉合算起約 305°，而一般鉸鏈在 84° 左右就會停住。抬高的葉片是懸空列印的，所以要從平台開始為它加支撐。螺絲孔、沉頭與螺帽槽隨它一起移動，闔上時仍朝向另一片。使用 {{ui:hinge.styleCone}} 樣式時，兩片葉片及其間的間隙必須容納在鉸節直徑之內，因此較厚的葉片會被調薄。
 
 ## 彈性關節（Flexi）
 
@@ -191,11 +242,21 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 ## 接頭開孔
 
-電子產品外殼需要為線材留開孔。{{ui:shape.port}} 就是這種開孔：一個橫放、帶圓角的挖空體。在 {{ui:prop.portPreset}} 中選擇接頭（{{ui:port.usbC}}、{{ui:port.microUsb}} 或 {{ui:port.usbA}}），它就會取得該接頭的尺寸，並在每邊多留約 0.25 mm 間隙。{{ui:port.usbCPlug}} 用於裝在壁後方的接頭，插頭外殼需要伸進來。寬度、高度和 {{ui:prop.portCorner}} 都可以手動修改，此時清單會顯示 {{ui:port.custom}}。{{ui:port.hdmi}}、{{ui:port.miniHdmi}}、{{ui:port.microHdmi}}、{{ui:port.displayPort}} 和 {{ui:port.miniDisplayPort}} 像接頭本身一樣把下方的角斜切掉，DisplayPort 只切左下角；{{ui:port.rj45}} 適用於網路接頭。這些尺寸來自廠商建議的面板開孔和 VESA 圖紙。
+電子產品外殼需要為線材留開孔。{{ui:shape.port}} 就是這種開孔：一個橫放、帶圓角的挖空體。在 {{ui:prop.portPreset}} 中選擇接頭（{{ui:port.usbC}}、{{ui:port.microUsb}} 或 {{ui:port.usbA}}），它就會取得該接頭的尺寸，並在每邊多留約 0.25 mm 間隙。{{ui:port.usbCPlug}} 用於裝在壁後方的接頭，插頭外殼需要伸進來。寬度、高度和 {{ui:prop.portCorner}} 都可以手動修改，此時清單會顯示 {{ui:port.custom}}。{{ui:port.hdmi}}、{{ui:port.miniHdmi}}、{{ui:port.microHdmi}}、{{ui:port.displayPort}} 和 {{ui:port.miniDisplayPort}} 像接頭本身一樣把下方的角斜切掉，DisplayPort 只切左下角；{{ui:port.rj45}} 適用於網路接頭。這些尺寸來自廠商建議的面板開孔和 VESA 圖紙。 {{ui:prop.portClearance}} 會在此基礎上在每一側再加間隙，清單仍顯示該接頭：列印的盒子用 0.2 到 0.5 mm，讓電路板能滑進去。
 
 對於航模電池和馬達，清單裡有{{ui:port.xt30}}、{{ui:port.xt60}}、{{ui:port.mt60}}和{{ui:port.mpx}}，橫放，四周比插頭大約寬 0.25 mm，讓插頭能穿過——尺寸取自 Amass 和 Multiplex 的圖紙。{{ui:port.dsub9}}是序列埠（RS-232 或 RS-485）插頭的面板開孔，兩側像插頭一樣傾斜。它的兩個螺絲孔（3.18 mm）一併帶上，相距 24.99 mm，位於開口的中間高度：開口和孔是一個群組，會一起移動和旋轉，與牆壁成組後三者一起被切開。
 
+對於 Anderson Powerpole（PP15、PP30 和 PP45），清單裡有{{ui:port.powerpole1}}到{{ui:port.powerpole4}}：外殼並排拼插，每極 7.9 mm，留出燕尾榫凸舌的位置，四周約有 0.25 mm 餘量——尺寸來自 Anderson 的圖紙。
+
 它預設為挖空體，朝向前方。把 {{ui:prop.portDepth}} 設得比壁厚稍大，移到電路板上接頭所在的位置，再與外殼組合。用於側壁時，繞垂直軸旋轉 90°。
+
+### 單板電腦
+
+{{ui:shape.sbcBoard}} 是依實際尺寸製作的單板電腦，用來圍繞它設計外殼：帶四個安裝孔的電路板，以及各自上色的元件：輪廓各異的插座——兩端圓形的 USB-C、下角切掉的 HDMI 插座——帶開口的 USB 與網路外殼、帶圓形套環的音訊插孔、每針一個圓點的排針、作為方塊的較大晶片。在 {{ui:sbcBoard.board}} 下選擇：Raspberry Pi 5、4 Model B、3 Model B+ 或 Zero 2 W、BIGTREETECH Pi V1.2，或小型 ESP32 板之一：Seeed Studio XIAO ESP32-C6、ESP32-C3 Super Mini 或 ESP32-C6 Super Mini——這些沒有安裝孔，USB-C 在右端，郵票孔接腳顯示為圓點。兩塊 Super Mini 沒有廠商圖紙；它們的尺寸來自社群發布的模型，全部是估計值。或者選擇一塊微控制器板：Adafruit ESP32-S3 Feather、Arduino UNO R3、Arduino MEGA 2560 Rev3、Arduino Nano 或 LOLIN (WEMOS) D1 mini V4.0.0——它們的 USB 插座在左端，與廠商自己的 PCB 檔案一致，UNO 與 MEGA 保留其階梯狀輪廓。Feather 的高度來自 Adafruit 的 3D 模型；Arduino 的檔案沒有給出高度，所以 UNO、MEGA 與 Nano 上的高度是估計的。D1 mini 依 Wemos 的尺寸圖製作，不含它的兩個安裝孔；其元件的尺寸與高度是估計的。Raspberry Pi Pico、Pico W、Pico 2 與 Pico 2 W 來自 Raspberry Pi 自己的 3D 模型，micro-USB 在左端；Pico 2 W 沒有自己的模型，沿用 Pico W 的元件，屬於估計。接著是兩塊相機板：ESP32-CAM（AI-Thinker）及其下方的 ESP32-CAM-MB USB 燒錄板，以及帶 USB-C 的 nulllab ESP32-S3-CAM；兩家廠商都沒有給出元件的位置與高度，所以是估計的，ESP32-CAM 上的 microSD 卡槽是邊緣的一個接頭。在這兩塊板上，「相機鏡頭向上穿過蓋子」會讓鏡頭依「向上延伸」的長度向上穿過蓋子。最後是帶 WROOM 模組的 ESP32 板：樂鑫的 ESP32-DevKitC V4（38 針），依樂鑫自己的尺寸圖製作；以及無品牌販售的 30 針 ESP32 DevKit V1，依一份公開的實際尺寸圖製作，因此全部是估計值。在每塊帶按鈕的板上，「按鈕延伸」（初始為 0，最大 100 mm）讓 RESET、BOOT 與電源按鈕沿按壓方向延伸：向上穿過蓋子；Pi 5 的電源按鈕與 D1 mini 的 RESET 從側面按壓，則穿出側壁。帶 USB-C 與 HDMI 的前邊緣朝向你。輪廓與孔來自廠商的圖紙與模型；沒有圖紙給出的高度是估計的。
+
+電路板顯示其螺絲柱應放在哪裡，以及外殼需要多高。對於開口，在 {{ui:sbcBoard.clearance}} 下給接頭留出餘量——列印外殼用 0.2 到 0.5 mm——把電路板的副本設為孔，放到電路板在外殼中的位置並與外殼群組：邊緣的每個接頭都會在壁上切出它的開口。真實接頭只伸出電路板 1 到 3 mm，比許多壁都薄：{{ui:sbcBoard.reach}} 讓邊緣的每個接頭在其一側再向外伸出這麼多，從而完全切穿——比壁厚稍多一點。換一塊板或改變設定會在原位重新產生它。每塊板都以同樣的方式使用這兩個設定。
+
+microSD 卡槽也是左邊緣的接頭，位於電路板下方（Zero 2 W 上在上方），因此延伸量會切出卡穿過壁的通道；這時電路板立在卡槽上，比其底面低 1.4 mm。排線也可以引出：{{ui:sbcBoard.ribbonUp}} 讓攝影機、顯示器與 PCIe 接頭向上穿過蓋子開口，{{ui:sbcBoard.ribbonSide}} 讓每個接頭的開口沿其長邊——排線離開的方向——延伸到較近的邊緣，再加上延伸量；在 Raspberry Pi 5 上，攝影機與顯示器排線從 PCIe 一端引出，三個開口上下疊放，在 Pi 4 與 3 B+ 上攝影機的開口在顯示器的上方。{{ui:sbcBoard.gpioUp}} 讓排針向上穿過蓋子，用於 HAT 或杜邦線。向上的部分會伸出其頂部 {{ui:sbcBoard.upReach}}，至少 20 mm，並在周圍留出餘量。
 
 ## 沉頭孔與錐形沉頭孔
 
@@ -203,4 +264,42 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 {{ui:shape.doubleCountersink}} 是兩面都倒角的孔，用於正面與背面都要整潔的板件。它在形狀庫裡沒有獨立項目：取用 {{ui:shape.countersink}}，並在其屬性中開啟 {{ui:prop.screwHoleBothSides}}（本身就是雙面錐形沉頭孔的實體已顯示該開關開啟）：兩端各有一個錐面張開到 {{ui:prop.screwHoleHead}}，中間是 {{ui:prop.screwHoleShaft}}。你照舊設定 {{ui:prop.screwHoleAngle}} 與 {{ui:prop.screwHoleLength}}。如果孔太短，容不下兩個完整的錐面，它們會以該角度在中央相接，桿部會比你設定的更寬：10 mm 的頭部、6 mm 的桿部、90° 與 2 mm 的長度，會形成兩個從 10 mm 收窄到 8 mm 的錐面。作為孔，它像其他孔一樣被推穿零件。
 
-把形狀設為孔，並與零件群組。讓它的頂端略高於頭部應貼合的表面，使沉頭孔開口乾淨。要為六角螺帽做沉頭孔，就用六邊的 {{ui:shape.polygon}} 當作孔。 在{{ui:prop.screwHoleSize}}中可選 M2 到 M30（錐形沉孔到 M20），軸徑（ISO 273 中等通孔）、頭部直徑以及深度或角度即依標準設定（DIN 974-1、ISO 15065），長度不變。對於六角柱，{{ui:prop.nutPocketSize}}依 ISO 4032 設定螺帽的對邊寬度和高度，並留 0.4 mm 列印餘量。
+把形狀設為孔，並與零件群組。讓它的頂端略高於頭部應貼合的表面，使沉頭孔開口乾淨。要為六角螺帽做沉頭孔，就用六邊的 {{ui:shape.polygon}} 當作孔。 在{{ui:prop.screwHoleSize}}中可選 M2 到 M30（錐形沉孔到 M20），軸徑（ISO 273 中等通孔）、頭部直徑以及深度或角度即依標準設定（DIN 974-1、ISO 15065），長度不變。對於六角柱，{{ui:prop.nutPocketSize}}依 ISO 4032 設定螺帽的對邊寬度和高度，並留 0.4 mm 列印餘量。 錐形沉孔也提供 ASME B18.6.1 的英制規格 #2 至 #14：它們的頭部為 82°，澳洲木螺絲販售時所用的 gauge 規格也是同樣的編號（6-gauge 就是 #6）。
+
+鑽出的盲孔底部不是平的，而是鑽頭尖端留下的錐形（Discussion #621）。{{ui:shape.counterbore}}、{{ui:shape.countersink}}以及設為孔的{{ui:shape.cylinder}}都可以這樣收尾：在{{ui:prop.holeBottom}}中選擇 90°、118°（常見麻花鑽）或 135° 的鑽尖，或選{{ui:holeBottom.drillPointOther}}，再在{{ui:prop.drillPointAngle}}中輸入 60° 到 150° 之間的角度。與圖面相同，深度——圓柱體的{{ui:prop.height}}、螺絲孔的{{ui:prop.screwHoleLength}}——只算到錐形開始的台階處；尖端在它下方，118° 時約為直徑的 0.3 倍，角度下方的一行會寫出具體多深。錐形與孔一樣寬，螺絲孔則與桿部一樣寬。{{ui:holeBottom.flat}}讓孔底保持原樣。實體圓柱體保留平的端面，貫通的雙面錐形沉頭孔也一樣。
+
+長孔讓零件在鎖緊螺絲前仍能稍微移動，方便對齊（Discussion #1531）。在{{ui:shape.counterbore}}、{{ui:shape.countersink}}或{{ui:shape.doubleCountersink}}上開啟{{ui:prop.screwHoleSlot}}：沉頭孔或錐面以及孔身會繞過長孔的兩端，並沿其兩側筆直延伸。{{ui:prop.screwHoleSlotLength}}決定延伸多長；起初與頭部一樣寬，沿寬度方向——要換方向就旋轉該孔。{{ui:prop.screwHoleHead}}和{{ui:prop.screwHoleSize}}只改變頭部，長孔保持不變。長孔沒有鑽尖，和圓孔一樣是精確實體。
+
+沉頭螺絲的頭部與表面齊平。若要沉得更深，可在{{ui:shape.countersink}}上設定{{ui:prop.screwHoleRecess}}（Discussion #1531）：錐面上方會多出一段與頭部同寬的直孔，深度為所設公釐數，{{ui:prop.screwHoleLength}}也包含這一段。{{ui:shape.doubleCountersink}}兩端都有這段直孔。設為 0 時頭部仍與表面齊平；長孔同樣適用，且仍是精確實體。
+
+要去掉沉孔邊緣的銳邊，在{{ui:shape.counterbore}}上設定{{ui:prop.screwHoleChamfer}}（Discussion #1632）：沉孔頂部隨之以 45 度向外展開這麼多毫米。倒角位於{{ui:prop.screwHoleHead}}之外，螺絲頭仍然放得下，並且它始終比{{ui:prop.screwHoleHeadDepth}}淺。設為 0 時邊緣保持原來的銳邊；長槽孔同樣可以使用，並且仍是精確實體。
+
+內六角圓柱頭螺絲按頭部下方的長度販售，沉頭螺絲按含頭部的長度販售。因此{{ui:shape.counterbore}}有第二個欄位 {{ui:prop.screwHoleLengthBelowHead}}（Discussion #1670）：在那裡輸入螺絲長度，會加上 {{ui:prop.screwHoleHeadDepth}} 得到 {{ui:prop.screwHoleLength}}。M3 × 12 的螺絲配 3.2 mm 的沉頭孔，得到長 15.2 mm 的孔。錐形沉頭孔仍只有一個長度。
+
+{{ui:shape.finishingWasher}}（一種裝飾墊圈，Discussion #1131）是放在沉頭或半沉頭螺絲下面的拱形墊圈，用於在木頭或蓋板上顯得整潔。它是實心件，底面平；從較低的邊緣起，拱頂升到座面，座面是承托螺絲頭的錐面，下面是孔。在 {{ui:prop.screwHoleSize}} 下選擇 M2 到 M20：孔是該規格的過孔，座面是該規格的沉頭孔，{{ui:prop.diameter}} 與 {{ui:prop.height}} 由此得出（M3：10.3 × 2.95 mm，M6：16.6 × 4.5 mm）。你也可以自己設定 {{ui:prop.diameter}}、{{ui:prop.height}}、{{ui:prop.centerHole}}、座面頂部的 {{ui:prop.screwHoleHead}} 及其 {{ui:prop.screwHoleAngle}}。它保持圓形，並且是精確實體，因此邊緣工具與 STEP 都能處理它。
+
+## 螺絲柱
+
+{{ui:shape.screwBoss}} 是外殼裡用來鎖固蓋子或電路板的柱子：圓形，從頂部開孔。在 {{ui:prop.screwBossFastener}} 中選擇裝入什麼。{{ui:screwBoss.insert}} 是用烙鐵壓入的黃銅螺帽：{{ui:prop.screwBossSize}} 提供 M2 到 M5 以及 #2-56 到 1/4-20，孔依常見熱熔螺帽的要求（M3：長 5.7 mm 的螺帽用 4.0 mm 孔），比螺帽深一公釐，讓被擠開的塑膠有地方去，柱子約為孔的兩倍粗。{{ui:screwBoss.selfTapping}} 自己攻出螺紋：ST2.2 到 ST4.2（DIN 7981）、2.5 到 5 mm (K25–K50) 的塑膠螺絲或 #2 到 #10，底孔約為螺絲的 0.8 倍，柱子 2.5 倍，孔深約 2.5 個螺絲直徑。{{ui:screwBoss.custom}} 使用你輸入的孔徑和孔深。
+
+{{ui:prop.screwBossHole}}、{{ui:prop.screwBossHoleDepth}} 和 {{ui:prop.screwBossDiameter}} 都可以手動修改；直徑下方會顯示孔周壁厚，如果比固定方式要求的薄會提示。孔與柱子一樣深時為通孔。孔口有一個小倒角，方便螺帽或螺絲進入。{{ui:prop.screwBossGussets}} 從柱子到底面加上兩到六條細肋；{{ui:prop.screwBossReach}}、{{ui:prop.screwBossGussetHeight}} 和 {{ui:prop.screwBossGussetThickness}} 設定它們伸出多遠、多高、多厚。
+
+把螺絲柱立在已薄殼的盒子底面上並與盒子群組；在蓋子上，其上方作為孔的 {{ui:shape.counterbore}} 用來容納螺絲頭。設為孔並與實心零件組合時，它只切出自己的孔——放嵌件或螺絲的孔腔及其倒角——這樣你自己的塊或立柱就得到一個用於嵌件的盲孔；孔從它的頂面開始。列印出來的孔會比圖面略小：先列印一個柱子試試，再把 {{ui:prop.screwBossHole}} 調整零點一兩公釐。
+
+## 卡扣
+
+能扣合的蓋子不需要螺絲。{{ui:shape.snapFit}} 是帶底座的卡鉤及其配對件卡座。{{ui:prop.snapFitPart}} 設為 {{ui:snapFit.both}} 時，兩者都位於扣合後的位置，可以一起放到蓋子和盒子上；{{ui:snapFit.hook}} 或 {{ui:snapFit.catch}} 只產生其中一個。卡齒下方是讓它滑入的斜面，即 {{ui:prop.snapFitLeadAngle}}（30° 容易插入），上方是保持面：{{ui:prop.snapFitRetainAngle}} 為 90° 時永久卡住，45° 時還能拆開。{{ui:prop.snapFitUndercut}} 是卡齒伸到卡座下方的深度，{{ui:prop.snapFitClearance}} 是兩者之間的間隙。
+
+扣合時懸臂會彎曲一個倒扣深度。{{ui:prop.snapFitThickness}} 下方顯示根部的拉伸量：PLA 約 2 % 以上會斷，PETG 和 ABS 可承受約 4 %。懸臂更長或更薄，或倒扣更小，拉伸就更小。這一對的擺放就像在直立列印的盒子裡，蓋子在上：卡鉤掛在底座下面，卡座頂面傾斜 45°，只有與倒扣深度一樣寬的保持面平伸出來，所以在壁上列印不需支撐。
+
+把這一對放在蓋子與盒壁相接的地方：卡鉤底座在蓋子下面，卡座背面貼在盒壁內側。然後用 {{ui:inspector.separateParts}} 把它們分成兩個實體；卡鉤與蓋子群組，卡座與盒子群組。盡量讓蓋子列印時懸臂平躺：直立的懸臂會垂直於層彎曲，更容易斷。
+
+## 加強肋
+
+{{ui:shape.rib}} 用來加強底面或側壁。作為 {{ui:rib.straight}}，長度、高度和厚度都依你的設定，{{ui:prop.ribTop}} 可以是平的、圓的或倒角的。作為 {{ui:rib.gusset}}，它是把側壁撐在底面上的三角形：{{ui:prop.ribGussetFoot}} 沿底面，{{ui:prop.ribGussetLeg}} 沿壁面向上，兩端都切短一點，方便乾淨地列印。
+
+開啟 {{ui:prop.ribFoot}} 後，加強肋沿整條長度立在一塊薄板上，位於板的中間，板比肋寬（{{ui:rib.gusset}} 的底腳在沿底面的那條邊下方）；薄板讓肋牢牢附著在列印平台或底面上，更薄的肋也能立得住。底腳起初是肋的三倍寬、0.8 mm 厚；{{ui:prop.ribFootWidth}} 依整個寬度計算，所以形狀和底腳一樣寬，{{ui:prop.ribFootThickness}} 從底部往上算。
+
+{{ui:prop.ribFootShape}} 可選 {{ui:rib.footSquare}} 或 {{ui:rib.footOval}}。橢圓形底腳從上面看是一個橢圓，沒有轉角，塑料冷卻收縮時不會從列印平台上翹起。它和底腳一樣寬，長度恰好讓它在肋的兩端仍有肋的兩倍寬，這樣兩端也立在底腳上（三角補強板下方則是半個橢圓，從壁面一直延伸到尖端之外）。底腳比肋的約 2.7 倍還窄時，橢圓會很長：它最長到肋長的 1.5 倍，但絕不會短到讓兩端懸空。形狀會因伸出兩端的部分而變長，肋本身的長度不變。
+
+厚度與壁厚相當或略薄、為線寬整數倍（0.4 mm 噴嘴用 0.8 或 1.6 mm）、高度為厚度幾倍的加強肋，既能加強又不會讓壁面變形。多條排成一列用 {{ui:editor.tool.array}}；把它們與盒子群組。

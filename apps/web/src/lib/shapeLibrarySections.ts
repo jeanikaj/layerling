@@ -12,6 +12,7 @@ export type ShapeLibrarySectionId =
   | "vessels"
   | "holes"
   | "connections"
+  | "enclosure"
   | "mechanics"
   | "systems"
   | "lettering"
@@ -25,14 +26,15 @@ export type ShapeLibrarySectionId =
  * that no section names lands in "other", at the end, so a new shape is never missing from the library.
  */
 export const SHAPE_LIBRARY_SECTIONS: readonly { id: Exclude<ShapeLibrarySectionId, "other">; shapes: readonly string[] }[] = [
-  { id: "basic", shapes: ["box", "roundedBox", "cylinder", "slot", "ellipse", "polygon", "wedge", "sphere", "cone", "curvedCone", "pyramid", "round-roof", "half-sphere", "paraboloid", "torus"] },
-  { id: "vessels", shapes: ["loft", "tube", "bentTube", "vase"] },
-  { id: "holes", shapes: ["counterbore", "countersink", "teardrop", "port"] },
+  { id: "basic", shapes: ["box", "roundedBox", "cylinder", "slot", "ellipse", "polygon", "wedge", "sphere", "cone", "curvedCone", "pyramid", "roof", "round-roof", "half-sphere", "paraboloid", "torus", "sector"] },
+  { id: "vessels", shapes: ["loft", "tube", "bentTube", "vase", "planter", "lampshade"] },
+  { id: "holes", shapes: ["counterbore", "countersink", "teardrop", "port", "threadInsert", "magnetPocket"] },
   { id: "connections", shapes: ["thread", "finishingWasher", "hinge", "dovetail"] },
-  { id: "mechanics", shapes: ["spring", "gear", "hirth"] },
-  { id: "systems", shapes: ["gridfinity", "sbcBoard"] },
+  { id: "enclosure", shapes: ["screwBoss", "snapFit", "rib"] },
+  { id: "mechanics", shapes: ["spring", "gear", "hirth", "pulley"] },
+  { id: "systems", shapes: ["gridfinity", "sbcBoard", "fan"] },
   { id: "lettering", shapes: ["text", "nameTag", "iconTag", "qrCode"] },
-  { id: "decorative", shapes: ["star", "heart", "crescent", "knurl"] },
+  { id: "decorative", shapes: ["star", "heart", "crescent", "knurl", "patties"] },
   { id: "helpers", shapes: ["ruler"] },
 ];
 
@@ -41,6 +43,7 @@ export const SHAPE_LIBRARY_SECTION_LABELS: Record<ShapeLibrarySectionId, Message
   vessels: "library.section.vessels",
   holes: "library.section.holes",
   connections: "library.section.connections",
+  enclosure: "library.section.enclosure",
   mechanics: "library.section.mechanics",
   systems: "library.section.systems",
   lettering: "library.section.lettering",

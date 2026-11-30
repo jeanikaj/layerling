@@ -119,6 +119,23 @@ describe("STEP export round-trip (real OCCT kernel)", () => {
     }
   });
 
+  it("exports a raised leaf, folded up and down, with the display mesh's volume (#1259)", async () => {
+    const { hingeTriangles } = await import("@/lib/hingeGeometry");
+    for (const [hingeStyle, hingeAngle, extra] of [["pin", 0, {}], ["pin", 180, {}], ["pin", -120, { hingeScrewHoles: 2, hingeCornerRadius: 3 }], ["liftOff", 90, { hingeScrewHoles: 2, hingeScrewHead: "countersunkNut" }], ["pinless", -60, {}], ["cone", 0, {}], ["pin", 0, { height: 8, hingePinDiameter: 6.4, hingeLeafThickness: 2 }], ["liftOff", 45, { hingePinDiameter: 4.4 }], ["pinless", 0, { height: 8, hingePinDiameter: 5.2, hingeLeafThickness: 0.4, hingeClearance: 1 }]] as const) {
+      // The last three with a pin near its largest, where the bore reaches above the raised leaf's lowest level.
+      const fields = { width: 40, depth: 40, height: 6, sides: 96, hingePinDiameter: 3, hingeLeafThickness: 1.1, hingeLeafStyle: "raised" as const, hingeStyle, hingeAngle, ...extra };
+      const hinge = shape({ kind: "hinge", name: "Hinge", size: 40, rotation: 30, x: 12, z: -7, elevation: 3, ...fields });
+      const { blob, exportedCount, skipped } = await exportShapesToStep([hinge]);
+      expect(skipped).toEqual([]);
+      expect(exportedCount).toBe(1);
+      const meshVolume = hingeTriangles(fields).reduce(
+        (sum, [a, b, c]) => sum + (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6,
+        0,
+      );
+      expect(near(await reimportVolume(blob), meshVolume, 0.01), `${hingeStyle} ${hingeAngle}`).toBe(true);
+    }
+  });
+
   it("exports a lift-off hinge and nut pockets, turned, folded and mirrored, with the display mesh's volume", async () => {
     const { hingeTriangles } = await import("@/lib/hingeGeometry");
     const volume = (fields: Parameters<typeof hingeTriangles>[0]) => hingeTriangles(fields).reduce(
@@ -161,6 +178,31 @@ describe("STEP export round-trip (real OCCT kernel)", () => {
       const plan = hingePlan(drawn);
       const recess = (PI * plan.recessRadius ** 2 * plan.recessDepth) / 3;
       expect(Math.abs(await reimportVolume(blob) - volume(drawn))).toBeLessThan(recess / 4);
+    }
+  });
+
+  it("exports a snap hinge with each clip cut open on its own round the pin, with the display mesh's volume (#1520)", async () => {
+    const { hingePlan, hingeTriangles } = await import("@/lib/hingeGeometry");
+    const volume = (fields: Parameters<typeof hingeTriangles>[0]) => hingeTriangles(fields).reduce(
+      (sum, [a, b, c]) => sum + (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6,
+      0,
+    );
+    const cases = [
+      { width: 40, depth: 40, height: 8 },
+      { width: 40, depth: 40, height: 8, hingeAngle: 180, hingeLeafStyle: "raised" as const },
+      { width: 50, depth: 44, height: 10, hingeAngle: 70, hingeSnapGrip: 0.6, hingeScrewHoles: 2, hingeScrewHead: "nut" as const, mirrorY: true },
+      { width: 40, depth: 40, height: 6, hingeLeafStyle: "fingers" as const, hingeCornerRadius: 2, hingeAngle: -60, mirrorX: true },
+    ];
+    for (const fields of cases) {
+      const drawn = { ...fields, hingeStyle: "snap", sides: 384 };
+      const hinge = shape({ kind: "hinge", name: "Hinge", size: fields.width, rotation: 30, x: 12, z: -7, elevation: 3, ...drawn });
+      const { blob, exportedCount, skipped } = await exportShapesToStep([hinge]);
+      expect(skipped).toEqual([]);
+      expect(exportedCount).toBe(1);
+      // Close enough that one clip left closed, or the pin cut along with a clip, would show: the slot over one bore.
+      const plan = hingePlan(drawn);
+      const slot = 2 * plan.snapHalf * (plan.radius - Math.sqrt(plan.boreRadius ** 2 - plan.snapHalf ** 2)) * plan.knuckleLength;
+      expect(Math.abs(await reimportVolume(blob) - volume(drawn)), JSON.stringify(fields)).toBeLessThan(slot / 4);
     }
   });
 
@@ -408,6 +450,27 @@ describe("STEP export round-trip (real OCCT kernel)", () => {
     expect(near(await reimportVolume(blob), expected, 1e-4)).toBe(true);
   });
 
+  it("cuts with a group set as a hole as the group is, its solids less its own holes (Discussion #1748)", async () => {
+    // A frame - a 60 x 60 plate with a 20 x 20 hole - set as a hole over the top half of a 40 x 40 x 20 block leaves
+    // the bottom half and a 20 x 20 post in the middle. Before, the plate was left out and the 20 x 20 hole cut the
+    // block itself: a block with a pocket.
+    const block = shape({ kind: "box", name: "Block", x: 0, width: 40, depth: 40, height: 20 });
+    const plate = shape({ kind: "box", name: "Plate", x: 0, width: 60, depth: 60, height: 10 });
+    const opening = shape({ kind: "box", name: "Opening", x: 0, width: 20, depth: 20, height: 10, hole: true });
+    const frame = shape({ kind: "mesh", name: "Frame", x: 0, elevation: 10, width: 60, depth: 60, height: 10, hole: true, groupedShapes: [plate, opening] });
+    // A group of holes alone stays the holes it holds.
+    const second = shape({ kind: "box", name: "Second block", x: 80, width: 40, depth: 40, height: 20 });
+    const pocketA = shape({ kind: "box", name: "Pocket A", x: -10, width: 10, depth: 10, height: 10, hole: true });
+    const pocketB = shape({ kind: "box", name: "Pocket B", x: 10, width: 10, depth: 10, height: 10, hole: true });
+    const pockets = shape({ kind: "mesh", name: "Pockets", x: 80, elevation: 10, width: 30, depth: 10, height: 10, hole: true, groupedShapes: [pocketA, pocketB] });
+
+    const { blob, exportedCount, skipped } = await exportShapesToStep([block, frame, second, pockets]);
+    expect(skipped).toEqual([]);
+    expect(exportedCount).toBe(2);
+    const expected = 40 * 40 * 10 + 20 * 20 * 10 + (40 * 40 * 20 - 2 * 10 * 10 * 10);
+    expect(near(await reimportVolume(blob), expected, 1e-4)).toBe(true);
+  });
+
   it("exports springs as their exact bodies, round wire and all", async () => {
     const { springBuildPlan } = await import("@/lib/springGeometry");
     const plain = shape({ kind: "spring", name: "Spring", x: -30, width: 20, depth: 20, height: 30, springTurns: 6, springWire: 3 });
@@ -547,6 +610,20 @@ describe("STEP export round-trip (real OCCT kernel)", () => {
     // Shaft from 8.1 to 16.9, head pocket from 16.9 up to the top of the plate at 20.
     const expected = 20 * 20 * 20 - PI * 1.7 ** 2 * (16.9 - 8.1) - PI * 3.2 ** 2 * (20 - 16.9);
     expect(near(await reimportVolume(blob), expected, 0.001)).toBe(true);
+  });
+
+  it("cuts a drilled blind hole out of a plate, the drill point with it (Discussion #621)", async () => {
+    const plate = shape({ kind: "box", name: "Plate", width: 20, depth: 20, height: 20 });
+    const drilled = shape({ kind: "cylinder", name: "Drilled", hole: true, width: 6, depth: 6, height: 12, elevation: 9, drillPointAngle: 118 });
+
+    const { blob, exportedCount, skipped } = await exportShapesToStep([plate, drilled]);
+    expect(exportedCount).toBe(1);
+    expect(skipped).toEqual([]);
+
+    // The wall from 9 up through the top at 20, the tip below 9.
+    const tip = 3 / Math.tan((59 * PI) / 180);
+    const expected = 20 * 20 * 20 - PI * 3 * 3 * (20 - 9) - (PI * 3 * 3 * tip) / 3;
+    expect(near(await reimportVolume(blob), expected, 0.0005)).toBe(true);
   });
 
   it("keeps the planes and cylinders of an edited body that was moved and turned, and still exports a stretched one", async () => {

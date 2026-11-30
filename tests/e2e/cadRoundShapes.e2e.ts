@@ -179,11 +179,11 @@ describe("exact bodies for the round shapes with the real OCCT kernel", () => {
 
   it("roundedBox: uses the four independent radii in the exact solid", () => {
     const dimensions = { width: 40, depth: 30, height: 20 };
-    const roundedBoxCornerFillets = [2, 10, 0, 5] as const;
-    const plain = build(shape("roundedBox", { ...dimensions, roundedBoxCornerFillets }));
-    const squaredRadii = roundedBoxCornerFillets.reduce((sum, radius) => sum + radius ** 2, 0);
+    const cornerFillets = [2, 10, 5, 0] as const;
+    const plain = build(shape("roundedBox", { ...dimensions, cornerFillets }));
+    const squaredRadii = cornerFillets.reduce((sum, radius) => sum + radius ** 2, 0);
     expect(cad.getVolume(plain)).toBeCloseTo((40 * 30 - (1 - Math.PI / 4) * squaredRadii) * 20, 2);
-    const rounded = build(shape("roundedBox", { ...dimensions, roundedBoxCornerFillets, topBottomFillet: 1 }));
+    const rounded = build(shape("roundedBox", { ...dimensions, cornerFillets, topBottomFillet: 1 }));
     expect(cad.getVolume(rounded)).toBeLessThan(cad.getVolume(plain));
   });
 

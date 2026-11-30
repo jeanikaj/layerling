@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import manifoldModule from "manifold-3d";
 import {
+  DEFAULT_ICON_TAG_FINISHED_WIDTH,
+  DEFAULT_ICON_TAG_WIDTH,
   ICON_TAG_LAYERS,
+  ICON_TAG_START_REACH,
+  iconLayersReach,
+  iconTagFinishedWidth,
+  iconWidthForFinishedWidth,
+  iconWidthInFinished,
+  MAX_ICON_TAG_FINISHED_WIDTH,
+  MAX_ICON_TAG_WIDTH,
+  MIN_ICON_TAG_FINISHED_WIDTH,
+  MIN_ICON_TAG_WIDTH,
   iconLayerElevations,
   iconLayerProfile,
   iconLayersOf,
@@ -12,6 +23,9 @@ import {
   normalizeIconTagCount,
   scaledIconProfile,
 } from "@/lib/iconTag";
+import { iconLayerStack, tagLayerUnderTexture } from "@/lib/editorTextTags";
+import { groupedShape } from "@/lib/editorBooleans";
+import { tagHasLayerSteps } from "@/lib/nameTag";
 import { orderedCadSketchPaths } from "@/lib/sketchCadProfile";
 import { filledGrowPockets } from "@/lib/sketchStroke";
 import type { SketchPoint, SketchProfile, SketchSegment, WorkplaneShape } from "@/types/layerling";
@@ -36,6 +50,15 @@ const body = (overrides: Partial<WorkplaneShape> & { sketchProfile: SketchProfil
 });
 
 const closedOutlines = (profile: SketchProfile) => orderedCadSketchPaths(profile).filter((path) => path.closed).length;
+
+/** A layer as a surface texture leaves it: a mesh that keeps the body under it as its last step. */
+const textureOf = (layer: WorkplaneShape): WorkplaneShape => ({
+  ...layer,
+  kind: "mesh",
+  sketchProfile: undefined,
+  surfaceTexture: { pattern: "knurl" } as unknown as WorkplaneShape["surfaceTexture"],
+  edgeTreatmentHistory: [{ id: "texture", createdAt: 0, feature: { kind: "surfaceTexture", amount: 0.4, edgeCount: 0 }, before: layer }],
+});
 
 describe("icon tag", () => {
   it("starts in the name tag's layers: icon, a 1.5 mm rim, a 3 mm plate 3 mm wider without holes", () => {
@@ -91,6 +114,28 @@ describe("icon tag", () => {
     expect(stack.place.x).toBeCloseTo(10, 6);
     expect(stack.place.z).toBeCloseTo(0, 6);
     expect(stack.place.elevation).toBeCloseTo(10, 6);
+  });
+
+  it("reads a layer with a surface texture by the body under its texture (Discussion #1692)", () => {
+    const rim = body({ id: "rim", name: "Heart 2", color: "#d41721", elevation: 3, height: 1.2, width: 23, depth: 23, sketchProfile: iconLayerProfile(square, { grow: 1.5, height: 1.2, color: "#d41721", join: "miter" }) });
+    // The texture makes the layer a mesh; it keeps the body under it as its step, which is what the tag reads.
+    expect(tagLayerUnderTexture(textureOf(rim))).toMatchObject({ id: "rim", sketchProfile: rim.sketchProfile, elevation: 3 });
+    expect(tagLayerUnderTexture(rim)).toBe(rim);
+  });
+
+  it("reads an icon tag with a textured layer as its layers, and says the layer has a change of its own", () => {
+    const top = body({ id: "top", name: "Heart 1", elevation: 4.2, height: 1.2, sketchProfile: square });
+    const rim = body({ id: "rim", name: "Heart 2", color: "#d41721", elevation: 3, height: 1.2, width: 23, depth: 23, sketchProfile: iconLayerProfile(square, { grow: 1.5, height: 1.2, color: "#d41721", join: "miter" }) });
+    const plate = body({ id: "plate", name: "Heart 3", color: "#2b2b2b", elevation: 0, height: 3, width: 26, depth: 26, sketchProfile: iconLayerProfile(square, ICON_TAG_LAYERS[2]) });
+    const tagOf = (parts: WorkplaneShape[]) => ({ ...groupedShape(parts)!, groupOperation: "bundle" as const, layeredIcon: true });
+    const plain = tagOf([top, rim, plate]);
+    expect(tagHasLayerSteps(plain)).toBe(false);
+    const withTexture = tagOf([top, textureOf(rim), plate]);
+    expect(tagHasLayerSteps(withTexture)).toBe(true);
+    expect(iconLayerStack(withTexture)?.ids).toHaveLength(3);
+    expect(iconLayerStack(withTexture)?.layers).toEqual(iconLayerStack(plain)?.layers);
+    // Not a tag: no note.
+    expect(tagHasLayerSteps({ ...withTexture, layeredIcon: false })).toBe(false);
   });
 
   it("takes one sketch body as a stack of itself, and refuses parts that are not one icon", () => {
@@ -170,5 +215,57 @@ describe("finding the icon tag", () => {
     const tag = { kind: "mesh" as const, groupedShapes: [{}], groupOperation: "bundle", layeredIcon: true };
     expect(guideHref("en", guideChapterForShape(tag), guideSectionForShape(tag))).toBe("/guide/text.html#icon-tags");
     expect(guideHref("de", guideChapterForShape(tag), guideSectionForShape(tag))).toBe("/anleitung/text.html#symbolschilder");
+  });
+});
+
+describe("a colour change keeps the layers' own changes (Discussion #1999)", () => {
+  it("tells new colours apart from any other change", async () => {
+    const { layersOnlyRecolored } = await import("@/lib/iconTag");
+    const before = [{ grow: 0, height: 1.2, color: "#ffffff" }, { grow: 3, height: 2, color: "#2b2b2b", silhouette: true }];
+    expect(layersOnlyRecolored(before, [{ ...before[0], color: "#ff0000" }, before[1]])).toBe(true);
+    expect(layersOnlyRecolored(before, before)).toBe(false);
+    expect(layersOnlyRecolored(before, [{ ...before[0], color: "#ff0000", height: 1.4 }, before[1]])).toBe(false);
+    expect(layersOnlyRecolored(before, [before[0]])).toBe(false);
+    expect(layersOnlyRecolored(before, [before[0], { ...before[1], silhouette: false }])).toBe(false);
+  });
+
+  it("recolours the layers in place, keeping a texture and a pattern part's own colour", async () => {
+    const { recoloredTagLayers } = await import("@/lib/editorTextTags");
+    const textured = { ...body({ id: "top-group-child-1", sketchProfile: square }), surfaceTexture: { pattern: "knurl" } as unknown as WorkplaneShape["surfaceTexture"] };
+    const patternBody = body({ id: "rim-body", sketchProfile: square, color: "#d41721" });
+    const pattern = body({ id: "rim-pattern", sketchProfile: square, color: "#d4a72c" });
+    const rim = { ...body({ id: "rim-group-child-2", sketchProfile: square, color: "#d41721" }), surfaceTexture: { pattern: "bricks" } as unknown as WorkplaneShape["surfaceTexture"], groupOperation: "bundle" as const, groupedShapes: [patternBody, pattern] };
+    const tag = { ...body({ id: "tag", sketchProfile: square }), layeredIcon: true, groupedShapes: [textured, rim] } as WorkplaneShape;
+    // The stack reads the parts loose, under ids of their own that come from the same ones.
+    const next = recoloredTagLayers(tag, ["top-ungroup-7", "rim-ungroup-8"], [{ grow: 0, height: 1.2, color: "#00ff00" }, { grow: 1.5, height: 1.2, color: "#0000ff" }]);
+    const [top, ring] = next.groupedShapes!;
+    expect(top).toMatchObject({ id: "top-group-child-1", color: "#00ff00", surfaceTexture: { pattern: "knurl" } });
+    expect(ring).toMatchObject({ id: "rim-group-child-2", color: "#0000ff", surfaceTexture: { pattern: "bricks" } });
+    expect(ring.groupedShapes!.map((part) => part.color)).toEqual(["#0000ff", "#d4a72c"]);
+  });
+});
+
+describe("the icon tag window's finished width (Discussion #2059)", () => {
+  it("takes the start layers' reach off both sides of the finished width", () => {
+    expect(ICON_TAG_START_REACH).toBe(3);
+    expect(iconWidthForFinishedWidth(50)).toBe(44);
+    expect(iconWidthForFinishedWidth(DEFAULT_ICON_TAG_FINISHED_WIDTH)).toBe(DEFAULT_ICON_TAG_WIDTH);
+    expect(iconWidthForFinishedWidth(MIN_ICON_TAG_FINISHED_WIDTH)).toBe(MIN_ICON_TAG_WIDTH);
+    expect(iconWidthForFinishedWidth(MAX_ICON_TAG_FINISHED_WIDTH)).toBe(MAX_ICON_TAG_WIDTH);
+  });
+});
+
+describe("an icon tag keeps its finished width (Discussion #2059)", () => {
+  it("reads the finished width as the widest layer's, without the key ring tab", () => {
+    expect(iconLayersReach(ICON_TAG_LAYERS)).toBe(3);
+    expect(iconTagFinishedWidth({ width: 44, layers: [...ICON_TAG_LAYERS] })).toBe(50);
+  });
+
+  it("makes the icon smaller, not the tag wider, when a layer reaches further", () => {
+    const wider = ICON_TAG_LAYERS.map((layer, index) => (index === 2 ? { ...layer, grow: 5 } : layer));
+    expect(iconWidthInFinished(50, wider)).toBe(40);
+    expect(iconWidthInFinished(50, ICON_TAG_LAYERS)).toBe(44);
+    // Never under the smallest icon: then the tag grows after all.
+    expect(iconWidthInFinished(10, wider)).toBe(MIN_ICON_TAG_WIDTH);
   });
 });

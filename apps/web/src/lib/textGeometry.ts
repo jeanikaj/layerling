@@ -6,6 +6,7 @@ import { shapeText, textNeedsShaping } from "@/lib/arabicShaping";
 import { normalizeSketchStroke } from "@/lib/sketchStroke";
 import { customFontRevision, ensureJapaneseGlyphs, textFont } from "@/lib/textFonts";
 import { shapeDepth, shapeWidth } from "@/lib/workplaneShapes";
+import { kernBetween, kernedFont } from "@/lib/textKerning";
 import type { FreeKeyring, TextKeyring, TextKeyringSide, WorkplaneShape } from "@/types/layerling";
 
 /** Font size the straight text is laid out at before it is fitted into its box. */
@@ -15,6 +16,11 @@ export const MIN_TEXT_RADIUS = 5;
 export const MAX_TEXT_RADIUS = 500;
 /** Longest arc the lettering may take, as a share of the full circle - leaves a gap so the ends never meet. */
 const MAX_ARC_SHARE = 0.84;
+
+/** Curved text that closes its circle (#1840): a line of letters only, a column of upright letters has no such thing. */
+export function textClosesCircle(shape: Pick<WorkplaneShape, "textCurved" | "textVertical" | "textFullCircle">): boolean {
+  return Boolean(shape.textCurved && shape.textFullCircle && !shape.textVertical);
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -85,11 +91,14 @@ export function spacedFont(font: Font, percent: number): Font {
   return made;
 }
 
-/** The typeface a shape's text is laid out with: its font, with its spacing. */
-export function textLayoutFont(shape: Pick<WorkplaneShape, "font" | "text" | "textSpacing">): Font {
+/** The typeface a shape's text is laid out with: its font, with its spacing and, when switched on, its kerning (#1297). */
+export function textLayoutFont(shape: Pick<WorkplaneShape, "font" | "text" | "textSpacing" | "textKerning">): Font {
   // Arabic and Hebrew letters join up and read from the right: a gap between them would break the words (#594).
-  const spaced = textNeedsShaping(shape.text ?? "") ? 0 : textSpacingOf(shape);
-  return spacedFont(textFont(shape.font ?? "Multilanguage"), spaced);
+  const shaped = textNeedsShaping(shape.text ?? "");
+  const base = textFont(shape.font ?? "Multilanguage");
+  const spaced = spacedFont(base, shaped ? 0 : textSpacingOf(shape));
+  // Kerned on the font's own advances, so the spacing stays as set on top of it; without it the font is as before.
+  return shape.textKerning && !shaped ? kernedFont(spaced, base) : spaced;
 }
 
 /** The gap between two letters of vertical text, in parts of a capital's height, with no spacing set. */
@@ -116,7 +125,7 @@ function translateGlyph(glyph: THREE.Shape, dx: number, dy: number) {
  * them plus the spacing in per cent of the letter size. A space leaves the room of a capital. Everything that
  * draws or measures straight text takes its outlines from here.
  */
-export function straightTextShapes(shape: Pick<WorkplaneShape, "text" | "font" | "textSpacing" | "textVertical">, size: number): THREE.Shape[] {
+export function straightTextShapes(shape: Pick<WorkplaneShape, "text" | "font" | "textSpacing" | "textKerning" | "textVertical">, size: number): THREE.Shape[] {
   const font = textLayoutFont(shape);
   const text = displayTextOf(shape);
   if (!shape.textVertical) return font.generateShapes(text, size);
@@ -484,17 +493,32 @@ export function curvedTextLayout(shape: WorkplaneShape) {
   const advanceAt = (char: string, letterSize: number) => advanceOf(font, char, letterSize) + (stretch - 1) * advanceOf(baseFont, char, letterSize);
 
   // Too long for the circle: shrink the letters rather than let the ends overlap.
-  const naturalLength = chars.reduce((sum, char) => sum + advanceAt(char, size), 0);
-  const maxLength = 2 * Math.PI * radius * MAX_ARC_SHARE;
+  const lineLength = (letterSize: number) => chars.reduce((sum, char, index) => sum + advanceAt(char, letterSize) + (index + 1 < chars.length ? kernBetween(font, char, chars[index + 1], letterSize) : 0), 0);
+  // All the way round (#1840): the line closes the circle. Between the last letter and the first lies what lies between
+  // two words - a space, when the text has any - and the room left over is shared out evenly behind every character, so
+  // the join looks like every other gap ("1 2 3 ... 31" as a date ring). The join lies opposite the middle of the line.
+  const closing = textClosesCircle(shape);
+  const joinSpace = (letterSize: number) => (closing && chars.some((char) => !char.trim()) ? advanceAt(" ", letterSize) : 0);
+  const circle = 2 * Math.PI * radius;
+  const naturalLength = lineLength(size) + joinSpace(size);
+  const maxLength = closing ? circle : circle * MAX_ARC_SHARE;
   if (naturalLength > maxLength) size *= maxLength / naturalLength;
+  const slots = chars.length + (joinSpace(size) > 0 ? 1 : 0);
+  const spread = closing ? Math.max(0, circle - lineLength(size) - joinSpace(size)) / Math.max(1, slots) : 0;
 
   // Upside down: the straight line turned over before it is bent - the letters
   // swap order and each turns half round about the middle of the capital band,
   // so the line keeps its place on the circle and reads from the other side.
   const flipped = Boolean(shape.textFlipped);
   const ordered = flipped ? [...chars].reverse() : chars;
-  const advances = ordered.map((char) => advanceAt(char, size));
-  const totalLength = advances.reduce((sum, advance) => sum + advance, 0);
+  const advances = ordered.map((char) => advanceAt(char, size) + spread);
+  // Kerning (#1297) between neighbours, taken in reading order: upside down the line runs the other way round.
+  const kerns = ordered.map((char, index) => {
+    const next = ordered[index + 1];
+    if (next === undefined) return 0;
+    return flipped ? kernBetween(font, next, char, size) : kernBetween(font, char, next, size);
+  });
+  const totalLength = advances.reduce((sum, advance) => sum + advance, 0) + kerns.reduce((sum, kern) => sum + kern, 0);
   const bandMiddle = capHeightOf(font, size) / 2;
   const inward = Boolean(shape.textInward);
   const options = textOptions(shape, size);
@@ -504,7 +528,7 @@ export function curvedTextLayout(shape: WorkplaneShape) {
   ordered.forEach((char, index) => {
     const advance = advances[index];
     const angle = (run + advance / 2) / radius;
-    run += advance;
+    run += advance + kerns[index];
     if (!char.trim()) return;
 
     // Built right to left: the first factor is the last step.
@@ -630,7 +654,7 @@ const footprintCache = new Map<string, { width: number; depth: number }>();
 
 /** The width and depth curved text takes at its own radius and letter size. */
 export function curvedTextFootprint(shape: WorkplaneShape): { width: number; depth: number } {
-  const key = JSON.stringify([textOf(shape), shape.font ?? "Multilanguage", customFontRevision(shape.font), curvedSize(shape), curvedRadius(shape), Boolean(shape.textInward), Boolean(shape.textFlipped), Boolean(shape.textVertical), shape.bevel ?? 0, textSpacingOf(shape), textLetterWidthOf(shape)]);
+  const key = JSON.stringify([textOf(shape), shape.font ?? "Multilanguage", customFontRevision(shape.font), curvedSize(shape), curvedRadius(shape), Boolean(shape.textInward), Boolean(shape.textFlipped), Boolean(shape.textVertical), shape.bevel ?? 0, textSpacingOf(shape), Boolean(shape.textKerning), textLetterWidthOf(shape), textClosesCircle(shape)]);
   const cached = footprintCache.get(key);
   if (cached) return cached;
   const geometry = buildCurvedText({ ...shape, height: 1 });
@@ -653,7 +677,7 @@ function straightTextExtent(shape: WorkplaneShape) {
   return extent;
 }
 
-const CURVE_KEYS = ["textCurved", "textVertical", "textRadius", "textInward", "textFlipped", "textSize", "text", "font", "bevel", "textStroke", "textSpacing", "textLetterWidth"] as const;
+const CURVE_KEYS = ["textCurved", "textVertical", "textRadius", "textInward", "textFlipped", "textSize", "text", "font", "bevel", "textStroke", "textSpacing", "textKerning", "textLetterWidth", "textFullCircle"] as const;
 
 /**
  * Keeps curved text and its box in step. Straight text simply fills its box;
@@ -721,6 +745,8 @@ export function curvedTextPatch(shape: WorkplaneShape, patch: Partial<WorkplaneS
  * other way by the change of radius, turned and mirrored as the shape is.
  */
 export function curvedRadiusPatch(shape: WorkplaneShape, textRadius: number): Partial<WorkplaneShape> {
+  // A closed circle (#1840) has no middle letter to hold in place: it grows about its centre.
+  if (textClosesCircle(shape)) return { textRadius };
   const change = curvedRadius({ ...shape, textRadius }) - curvedRadius(shape);
   const side = shape.textInward ? 1 : -1;
   const middle = shape.textVertical ? new THREE.Vector3(side, 0, 0) : new THREE.Vector3(0, 0, side);

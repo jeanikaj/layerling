@@ -12,6 +12,8 @@ import { createScrewHoleGeometry } from "@/lib/screwHoleGeometry";
 import { createPortGeometry, PORT_PROFILE_POLYGONS, portPolygonCorners, portPresetSize, type PortPreset } from "@/lib/portGeometry";
 import { createFinishingWasherGeometry } from "@/lib/finishingWasherGeometry";
 import { finishingWasherFields } from "@/lib/screwHoleSizes";
+import { drillPointLength } from "@/lib/drillPoint";
+import { meshForShape } from "@/lib/editorMeshCore";
 
 /*
  * The teardrop, the port opening and the two screw holes as exact bodies against the real
@@ -283,5 +285,107 @@ describe("exact bodies for the bore shapes with the real OCCT kernel", () => {
 
   it("screw holes: an oval footprint keeps the display mesh", () => {
     expect(cadModifierProfileForShape(shape("counterbore", { width: 6.4, depth: 9, height: 12 }))).toBeNull();
+  });
+
+  /** The exact body of a shape against its own display mesh, as the edge tool and STEP get it. */
+  function exactAgainstMesh(source: WorkplaneShape) {
+    const part = cadModifierProfileForShape(source);
+    expect(part).not.toBeNull();
+    const mesh = meshForShape(source);
+    const profile = { ...(part as CadModifierProfilePart), expected: cadProfileExpectation(mesh.vertices, mesh.faces) };
+    const local = profileExtrusionSolid(cad, profile);
+    const solid = profile.transform ? cad.transform(local, profile.transform) : local;
+    expect(cad.isSolid(solid)).toBe(true);
+    expect(cad.isValid(solid)).toBe(true);
+    expect(cadProfileSolidMismatch(cad, solid, profile.expected)).toBeNull();
+    return { solid, meshVolume: profile.expected.volume };
+  }
+
+  it.each([90, 118, 135])("drilled hole at %s degrees: the wall and a real cone below the depth, where its mesh has them (Discussion #621)", (angle) => {
+    const tip = drillPointLength(6, angle);
+    const { solid, meshVolume } = exactAgainstMesh(shape("cylinder", { x: 3, z: -1, elevation: 4, width: 6, depth: 6, height: 10, hole: true, drillPointAngle: angle }));
+    expect(surfaceTypes(solid)).toEqual(["cone", "cylinder", "plane"]);
+    const box = cad.getBoundingBox(solid);
+    // The height counts to the shoulder, as in a drawing: the tip lies below it.
+    expect(box.ymin).toBeCloseTo(4 - tip, 4);
+    expect(box.ymax).toBeCloseTo(14, 4);
+    expect(box.xmin).toBeCloseTo(0, 3);
+    const volume = Math.PI * 9 * 10 + (Math.PI * 9 * tip) / 3;
+    expect(cad.getVolume(solid)).toBeCloseTo(volume, 2);
+    expect(Math.abs(meshVolume - volume) / volume).toBeLessThan(0.005);
+    // Its mouth takes a chamfer, as a drilled hole often has.
+    const rim = cad.getSubShapes(solid, "edge").filter((edge) => {
+      const edgeBox = cad.getBoundingBox(edge);
+      return Math.abs(edgeBox.ymin - 14) < 1e-6 && Math.abs(edgeBox.ymax - 14) < 1e-6;
+    });
+    expect(rim.length).toBeGreaterThan(0);
+    expect(cad.isValid(cad.chamfer(solid, rim, 0.5))).toBe(true);
+  });
+
+  it("drilled counterbore and countersink: the drill point below the shaft as one more cone (Discussion #621)", () => {
+    const tip = drillPointLength(3.4, 118);
+    const tipVolume = (Math.PI * 1.7 ** 2 * tip) / 3;
+    const counterbore = exactAgainstMesh(shape("counterbore", { elevation: 3, width: 6.4, depth: 6.4, height: 12, hole: true, screwHoleShaft: 3.4, screwHoleHeadDepth: 3.2, drillPointAngle: 118 })).solid;
+    expect(surfaceTypes(counterbore)).toEqual(["cone", "cylinder", "cylinder", "plane", "plane"]);
+    expect(cad.getVolume(counterbore)).toBeCloseTo(Math.PI * 1.7 ** 2 * 8.8 + Math.PI * 3.2 ** 2 * 3.2 + tipVolume, 2);
+    expect(cad.getBoundingBox(counterbore).ymin).toBeCloseTo(3 - tip, 4);
+    const countersink = exactAgainstMesh(shape("countersink", { width: 6.6, depth: 6.6, height: 8, hole: true, screwHoleShaft: 3.4, screwHoleAngle: 90, drillPointAngle: 118 })).solid;
+    expect(surfaceTypes(countersink)).toEqual(["cone", "cone", "cylinder", "plane"]);
+    const cone = (Math.PI * 1.6 / 3) * (1.7 ** 2 + 1.7 * 3.3 + 3.3 ** 2);
+    expect(cad.getVolume(countersink)).toBeCloseTo(Math.PI * 1.7 ** 2 * 6.4 + cone + tipVolume, 2);
+    expect(cad.getBoundingBox(countersink).ymin).toBeCloseTo(-tip, 4);
+  });
+
+  it("slotted countersink: two half cones joined by flat flanks along the slot, as its mesh draws it (Discussion #1531)", () => {
+    const source = shape("countersink", { x: 4, z: -2, width: 14, depth: 6.6, height: 8, hole: true, screwHoleShaft: 3.4, screwHoleAngle: 90, screwHoleSlot: true });
+    const { solid } = exactAgainstMesh(source);
+    const cone = (Math.PI * 1.6 / 3) * (1.7 ** 2 + 1.7 * 3.3 + 3.3 ** 2);
+    const section = 3.4 * 6.4 + ((3.4 + 6.6) / 2) * 1.6;
+    expect(cad.getVolume(solid)).toBeCloseTo(Math.PI * 1.7 ** 2 * 6.4 + cone + section * 7.4, 2);
+    const box = cad.getBoundingBox(solid);
+    expect([box.xmin, box.xmax, box.ymin, box.ymax, box.zmin, box.zmax].map((value) => Number(value.toFixed(4)) + 0)).toEqual([-3, 11, 0, 8, -5.3, 1.3]);
+    // Real cones and cylinders at the ends, no facets: the edge tool and STEP get the curved faces.
+    const types = surfaceTypes(solid);
+    expect(types.filter((type) => type === "cone").length).toBeGreaterThan(0);
+    expect(types.filter((type) => type === "cylinder").length).toBeGreaterThan(0);
+    expect(types.every((type) => type === "cone" || type === "cylinder" || type === "plane")).toBe(true);
+    const rim = cad.getSubShapes(solid, "edge").filter((edge) => {
+      const edgeBox = cad.getBoundingBox(edge);
+      return Math.abs(edgeBox.ymin - 8) < 1e-6 && Math.abs(edgeBox.ymax - 8) < 1e-6;
+    });
+    expect(rim.length).toBeGreaterThan(0);
+    expect(cad.isValid(cad.chamfer(solid, rim, 0.3))).toBe(true);
+  });
+
+  it("recessed countersink: a cylinder as wide as the head above the cone, and on both ends of a double one (Discussion #1531)", () => {
+    const { solid } = exactAgainstMesh(shape("countersink", { width: 6.6, depth: 6.6, height: 12, hole: true, screwHoleShaft: 3.4, screwHoleAngle: 90, screwHoleRecess: 4 }));
+    const cone = (Math.PI * 1.6 / 3) * (1.7 ** 2 + 1.7 * 3.3 + 3.3 ** 2);
+    expect(cad.getVolume(solid)).toBeCloseTo(Math.PI * 1.7 ** 2 * 6.4 + cone + Math.PI * 3.3 ** 2 * 4, 2);
+    expect(surfaceTypes(solid).filter((type) => type === "cylinder").length).toBe(2);
+    const double = exactAgainstMesh(shape("doubleCountersink", { width: 6.6, depth: 6.6, height: 12, hole: true, screwHoleShaft: 3.4, screwHoleAngle: 90, screwHoleRecess: 2 })).solid;
+    expect(cad.getVolume(double)).toBeCloseTo(Math.PI * 1.7 ** 2 * 4.8 + 2 * cone + 2 * Math.PI * 3.3 ** 2 * 2, 2);
+    const slotted = exactAgainstMesh(shape("countersink", { width: 14, depth: 6.6, height: 12, hole: true, screwHoleShaft: 3.4, screwHoleAngle: 90, screwHoleSlot: true, screwHoleRecess: 4 })).solid;
+    expect(cad.isValid(slotted)).toBe(true);
+  });
+
+  it("chamfered counterbore: a real cone at the rim, outside the head's diameter, round and slotted (Discussion #1632)", () => {
+    const { solid } = exactAgainstMesh(shape("counterbore", { width: 6.4, depth: 6.4, height: 12, hole: true, screwHoleShaft: 3.4, screwHoleHeadDepth: 3.2, screwHoleChamfer: 1 }));
+    const rim = (Math.PI * 1 / 3) * (3.2 ** 2 + 3.2 * 4.2 + 4.2 ** 2);
+    expect(cad.getVolume(solid)).toBeCloseTo(Math.PI * 1.7 ** 2 * 8.8 + Math.PI * 3.2 ** 2 * 2.2 + rim, 2);
+    expect(surfaceTypes(solid).filter((type) => type === "cone").length).toBe(1);
+    const box = cad.getBoundingBox(solid);
+    expect(box.xmax - box.xmin).toBeCloseTo(8.4, 3);
+    expect(box.ymax - box.ymin).toBeCloseTo(12, 3);
+    const slotted = exactAgainstMesh(shape("counterbore", { width: 14, depth: 6.4, height: 12, hole: true, screwHoleShaft: 3.4, screwHoleHeadDepth: 3.2, screwHoleSlot: true, screwHoleChamfer: 1 })).solid;
+    expect(cad.isValid(slotted)).toBe(true);
+  });
+
+  it("slotted counterbore along the depth and slotted double countersink: valid bodies where their meshes are (Discussion #1531)", () => {
+    const counterbore = exactAgainstMesh(shape("counterbore", { width: 6.4, depth: 10, height: 12, hole: true, screwHoleShaft: 3.4, screwHoleHeadDepth: 3.2, screwHoleSlot: true, rotation: 30 })).solid;
+    const round = Math.PI * 1.7 ** 2 * 8.8 + Math.PI * 3.2 ** 2 * 3.2;
+    expect(cad.getVolume(counterbore)).toBeCloseTo(round + (3.4 * 8.8 + 6.4 * 3.2) * 3.6, 2);
+    const double = exactAgainstMesh(shape("doubleCountersink", { width: 12, depth: 6.6, height: 6, hole: true, screwHoleShaft: 3.4, screwHoleAngle: 90, screwHoleSlot: true })).solid;
+    expect(cad.isValid(double)).toBe(true);
+    expect(cad.getBoundingBox(double).xmax).toBeCloseTo(6, 4);
   });
 });

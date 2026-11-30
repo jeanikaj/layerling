@@ -5,6 +5,8 @@ import { disposeManifold, shapeToManifoldSolid, visibleExportShapes } from "@/li
 import { getManifoldRuntime } from "@/lib/editorMeshCore";
 import { t } from "@/lib/i18n";
 import type { ManifoldSolid } from "@/lib/manifoldSplit";
+import { printerPlayStart } from "@/lib/printerPlay";
+import { supportRibHolds } from "@/lib/supportRibMark";
 import { isNonSolidShape } from "@/lib/workplaneShapes";
 import type { WorkplaneShape } from "@/types/layerling";
 
@@ -172,15 +174,23 @@ export function clearanceSourceShapes(source: readonly WorkplaneShape[]) {
   return visibleExportShapes(source).visible.filter((shape) => !shape.hole && !isNonSolidShape(shape));
 }
 
-type Part = ClearancePart & { solid: ManifoldSolid; geometry: THREE.BufferGeometry };
+/** `geometry` is built the first time a pair near enough needs it: parts far from every other never get their tree. */
+type Part = ClearancePart & { solid: ManifoldSolid; geometry: THREE.BufferGeometry | null };
+
+function partGeometry(part: Part) {
+  return (part.geometry ??= closestPointGeometry(part.solid));
+}
 
 function boxOf(solid: ManifoldSolid): ClearanceBox {
   const box = solid.boundingBox();
   return { min: [box.min[0], box.min[1], box.min[2]], max: [box.max[0], box.max[1], box.max[2]] };
 }
 
-/** The part's triangles with a bounding-volume tree, for the closest points. */
-function geometryOf(solid: ManifoldSolid) {
+/**
+ * The part's triangles with a bounding-volume tree, for the closest points. The print check (lib/printCheck.ts) asks
+ * the same of its bodies, whether one rests on another; whoever builds it frees it (boundsTree undefined, dispose).
+ */
+export function closestPointGeometry(solid: ManifoldSolid) {
   const mesh = solid.getMesh();
   try {
     const count = mesh.vertProperties.length / mesh.numProp;
@@ -200,9 +210,10 @@ function geometryOf(solid: ManifoldSolid) {
 
 /**
  * The separate parts of one object: its outer skins, each with the cavities inside it (a ball printed in a cage lies
- * in the cage's cavity, not in the cage). A skin's cavities are cut back out of it.
+ * in the cage's cavity, not in the cage). A skin's cavities are cut back out of it. The print check takes the same
+ * parts as the pieces that print, so a cavity never counts as a part of its own.
  */
-function separateParts(runtime: ManifoldToplevel, solid: ManifoldSolid, created: ManifoldSolid[]): ManifoldSolid[] {
+export function separateParts(runtime: ManifoldToplevel, solid: ManifoldSolid, created: ManifoldSolid[]): ManifoldSolid[] {
   const components = solid.decompose();
   created.push(...components);
   const bodies = components.filter((component) => component.volume() > 0);
@@ -261,15 +272,19 @@ export async function checkClearance(source: readonly WorkplaneShape[], given: P
           box: boxOf(piece),
           triangles: piece.numTri(),
           solid: piece,
-          geometry: geometryOf(piece),
+          geometry: null,
         });
       });
     }
     const result: ClearanceResult = { ...empty, parts: parts.map(({ solid: _solid, geometry: _geometry, ...part }) => part), tooFew: parts.length < 2 };
     const identity = new THREE.Matrix4();
+    const shapeOf = new Map(shapes.map((shape) => [shape.id, shape]));
     for (let i = 0; i < parts.length; i += 1) {
       for (let j = i + 1; j < parts.length; j += 1) {
         const a = parts[i], b = parts[j];
+        // A support rib and the part it holds (Discussion #1385): its bridges reach into the part on purpose.
+        const shapeA = shapeOf.get(a.id), shapeB = shapeOf.get(b.id);
+        if (shapeA && shapeB && supportRibHolds(shapeA, shapeB)) continue;
         if (!clearanceBoxesNear(a.box, b.box, options.searchLength)) {
           result.clearCount += 1;
           continue;
@@ -303,8 +318,8 @@ export async function checkClearance(source: readonly WorkplaneShape[], given: P
           }
           const hitA = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
           const hitB = { point: new THREE.Vector3(), distance: 0, faceIndex: 0 };
-          const bvh = a.geometry.boundsTree as MeshBVH;
-          const found = bvh.closestPointToGeometry(b.geometry, identity, hitA, hitB, 0, options.searchLength);
+          const bvh = partGeometry(a).boundsTree as MeshBVH;
+          const found = bvh.closestPointToGeometry(partGeometry(b), identity, hitA, hitB, 0, options.searchLength);
           if (!found && volume <= 0) {
             result.clearCount += 1;
             continue;
@@ -323,6 +338,7 @@ export async function checkClearance(source: readonly WorkplaneShape[], given: P
     return sortClearanceResult(result);
   } finally {
     for (const part of parts) {
+      if (!part.geometry) continue;
       part.geometry.boundsTree = undefined;
       part.geometry.dispose();
     }
@@ -352,20 +368,51 @@ export function reclassifyClearance(result: ClearanceResult, threshold: number):
 
 const CLEARANCE_SETTINGS_KEY = "layerling.clearanceCheck";
 
-/** The threshold and the split-parts switch as last used in this browser; blocked storage gives the defaults. */
-export function readClearanceSettings(): Pick<ClearanceOptions, "threshold" | "splitParts"> {
+/**
+ * The minimum gap a check starts with when none was chosen: the printer's play when it is measured (printerPlay.ts),
+ * held within the field, otherwise CLEARANCE_DEFAULT_THRESHOLD_MM.
+ */
+export function clearanceStartThreshold(play: number | null) {
+  const start = printerPlayStart("clearance.threshold", play);
+  return start === null ? CLEARANCE_DEFAULT_THRESHOLD_MM : normalizeClearanceOptions({ threshold: start }).threshold;
+}
+
+function storedClearanceSettings(storage: Storage): Partial<ClearanceOptions> {
+  const stored: unknown = JSON.parse(storage.getItem(CLEARANCE_SETTINGS_KEY) ?? "{}");
+  return stored && typeof stored === "object" ? stored as Partial<ClearanceOptions> : {};
+}
+
+/**
+ * The threshold and the split-parts switch as last used in this browser; blocked storage gives the defaults. A
+ * threshold never chosen here starts from the printer's play, so it follows the play until one is.
+ */
+export function readClearanceSettings(play: number | null = null, storage: Storage | null = typeof window === "undefined" ? null : window.localStorage): Pick<ClearanceOptions, "threshold" | "splitParts"> {
+  const start = clearanceStartThreshold(play);
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(CLEARANCE_SETTINGS_KEY) ?? "{}");
-    const { threshold, splitParts } = normalizeClearanceOptions(stored && typeof stored === "object" ? stored as Partial<ClearanceOptions> : {});
+    if (!storage) throw new Error("no storage");
+    const stored = storedClearanceSettings(storage);
+    const { threshold, splitParts } = normalizeClearanceOptions({ threshold: start, ...stored });
     return { threshold, splitParts };
   } catch {
-    return { threshold: CLEARANCE_DEFAULT_THRESHOLD_MM, splitParts: true };
+    return { threshold: start, splitParts: true };
   }
 }
 
-export function writeClearanceSettings(settings: Pick<ClearanceOptions, "threshold" | "splitParts">) {
+/**
+ * Keeps what was changed (the threshold, the switch, or both) beside what this browser kept before. Only a threshold
+ * set by hand is written, so one that was never touched keeps following the printer's play.
+ */
+export function writeClearanceSettings(patch: Partial<Pick<ClearanceOptions, "threshold" | "splitParts">>, storage: Storage | null = typeof window === "undefined" ? null : window.localStorage) {
   try {
-    window.localStorage.setItem(CLEARANCE_SETTINGS_KEY, JSON.stringify(settings));
+    if (!storage) return;
+    let before: Partial<ClearanceOptions> = {};
+    try {
+      before = storedClearanceSettings(storage);
+    } catch {
+      // A kept value that is no JSON is written over.
+    }
+    const next = Object.fromEntries(Object.entries({ ...before, ...patch }).filter(([key, value]) => (key === "threshold" || key === "splitParts") && value !== undefined));
+    storage.setItem(CLEARANCE_SETTINGS_KEY, JSON.stringify(next));
   } catch {
     // Blocked storage: the settings hold until the page is closed.
   }

@@ -47,11 +47,11 @@ it("edits rounded-box corners independently and links them to the smallest curre
     enterRadius(cornerInputs()[2], "3");
     enterRadius(cornerInputs()[3], "3");
     expect(values()).toEqual([10, 10, 3, 3]);
-    expect(shape.roundedBoxCornerFillets).toEqual([10, 10, 3, 3]);
+    expect(shape.cornerFillets).toEqual([10, 10, 3, 3]);
 
     act(() => linked.click());
     expect(values()).toEqual([3, 3, 3, 3]);
-    expect(shape.roundedBoxCornerFillets).toBeUndefined();
+    expect(shape.cornerFillets).toBeUndefined();
     enterRadius(cornerInputs()[1], "6");
     expect(values()).toEqual([6, 6, 6, 6]);
     expect(shape.cornerFillet).toBe(6);

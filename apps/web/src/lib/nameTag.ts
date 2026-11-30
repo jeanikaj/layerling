@@ -66,7 +66,7 @@ const measuresCache = new Map<string, { width: number; depth: number; cap: numbe
  */
 function layoutMeasures(shape: WorkplaneShape) {
   const fontName = shape.font ?? "Multilanguage";
-  const key = JSON.stringify([wordsOf(shape), fontName, customFontRevision(shape.font), textSpacingOf(shape), Boolean(shape.textVertical)]);
+  const key = JSON.stringify([wordsOf(shape), fontName, customFontRevision(shape.font), textSpacingOf(shape), Boolean(shape.textKerning), Boolean(shape.textVertical)]);
   const cached = measuresCache.get(key);
   if (cached) return cached;
   // The spacing between the letters (#594) is part of the line, so it is part of its measure.
@@ -187,6 +187,18 @@ export function textSpacingPatch(shape: WorkplaneShape, percent: number): Partia
 }
 
 /**
+ * The change that switches a text's automatic kerning (#1297) and keeps the letters as tall as they were: pairs such as
+ * AY move closer, the line gets shorter, so a straight text's box follows it and curved text re-measures its box.
+ */
+export function textKerningPatch(shape: WorkplaneShape, kerning: boolean): Partial<WorkplaneShape> {
+  const patch: Partial<WorkplaneShape> = { textKerning: kerning };
+  if (shape.textCurved) return curvedTextPatch(shape, patch);
+  if (shape.textStretch) return patch;
+  const size = textLetterSize(shape);
+  return { ...patch, ...textLetterSizePatch({ ...shape, ...patch } as WorkplaneShape, size) };
+}
+
+/**
  * The change that makes the capitals of a text `size` mm tall: a straight text gets the box its
  * line needs at that size, the fill's and an ear's reach added, so other words or another font keep the
  * size; curved text takes it as its letter size.
@@ -200,4 +212,11 @@ export function textLetterSizePatch(shape: WorkplaneShape, size: number): Partia
   const width = shape.textStretch ? textLetterBox(shape).width : measures.width * scale;
   // Round the letters the fill's reach all round, and a key ring's ear on its side.
   return textBoxAroundLetters(shape, { width, depth: measures.depth * scale });
+}
+/**
+ * Whether a layer of this name tag or icon tag has a step of its own (a surface texture, rounded or bevelled edges,
+ * paint): building the layers anew from the tag's card makes them plain again, which the card says beforehand.
+ */
+export function tagHasLayerSteps(shape: WorkplaneShape | null | undefined) {
+  return Boolean((shape?.layeredText || shape?.layeredIcon) && shape.groupedShapes?.some((part) => part.surfaceTexture || part.edgeTreatmentHistory?.length || part.edgeTreatments?.length || part.paint?.length));
 }
