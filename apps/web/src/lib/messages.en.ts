@@ -3695,6 +3695,7 @@ export const MESSAGES_EN = {
   "prop.portCorner": "Corner radius",
   "prop.portDepth": "Depth",
   "prop.cornerFillet": "Corner fillet",
+  "prop.sameCornerFillet": "Same fillet for all",
   "prop.topBottomFillet": "Top/bottom fillet",
   "prop.bentTubeProfile": "Profile",
   "prop.bentTubeInnerProfile": "Inner profile",

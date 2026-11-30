@@ -3688,6 +3688,7 @@ export const MESSAGES_RU: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Радиус углов",
   "prop.portDepth": "Глубина",
   "prop.cornerFillet": "Скругление углов",
+  "prop.sameCornerFillet": "Одинаковое скругление всех углов",
   "prop.topBottomFillet": "Скругление сверху и снизу",
   "prop.bentTubeProfile": "Профиль",
   "prop.bentTubeInnerProfile": "Внутренний профиль",

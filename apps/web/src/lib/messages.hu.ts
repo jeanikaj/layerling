@@ -2380,6 +2380,7 @@ export const MESSAGES_HU: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Sarokrádiusz",
   "prop.portDepth": "Mélység",
   "prop.cornerFillet": "Saroklekerekítés",
+  "prop.sameCornerFillet": "Azonos lekerekítés minden saroknál",
   "prop.topBottomFillet": "Felső/alsó lekerekítés",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "Belső profil",

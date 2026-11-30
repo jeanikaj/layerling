@@ -82,7 +82,7 @@ describe("layerling .lyl project packages", () => {
 
   it("round-trips every supported native shape kind and editable properties", async () => {
     const nativeKinds: ShapeKind[] = [
-      "box", "cylinder", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "roof", "text", "roundRoof",
+      "box", "roundedBox", "cylinder", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "roof", "text", "roundRoof",
       "halfSphere", "torus", "tube", "gear", "thread", "spring", "ring", "wedge", "polygon", "icosahedron", "ruler",
     ];
     const shapes = nativeKinds.map((kind, index) => shape(kind, `${kind}-${index}`, {
@@ -91,6 +91,7 @@ describe("layerling .lyl project packages", () => {
       hidden: index === 4,
       mirrorX: index === 5,
       sides: index + 3,
+      roundedBoxCornerFillets: kind === "roundedBox" ? [2, 10, 0, 5] : undefined,
       teeth: kind === "gear" ? 18 : undefined,
       toothSize: kind === "gear" ? 3.25 : undefined,
       toothWidth: kind === "gear" ? 2.75 : undefined,

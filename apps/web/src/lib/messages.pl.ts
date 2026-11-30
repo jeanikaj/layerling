@@ -3527,6 +3527,7 @@ export const MESSAGES_PL: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Promień narożników",
   "prop.portDepth": "Głębokość",
   "prop.cornerFillet": "Zaokrąglenie narożników",
+  "prop.sameCornerFillet": "Jednakowe zaokrąglenie wszystkich narożników",
   "prop.topBottomFillet": "Zaokrąglenie góry/dołu",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "Profil wewnętrzny",

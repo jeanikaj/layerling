@@ -3741,6 +3741,7 @@ export const MESSAGES_CS: Record<MessageKey, string> = {
   "prop.portCorner": "Poloměr rohů",
   "prop.portDepth": "Hloubka",
   "prop.cornerFillet": "Zaoblení rohů",
+  "prop.sameCornerFillet": "Stejné zaoblení všech rohů",
   "prop.topBottomFillet": "Zaoblení horní a spodní hrany",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "Vnitřní profil",

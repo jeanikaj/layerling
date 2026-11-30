@@ -3585,6 +3585,7 @@ export const MESSAGES_ES: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Radio de esquina",
   "prop.portDepth": "Profundidad",
   "prop.cornerFillet": "Radio de esquina",
+  "prop.sameCornerFillet": "Mismo radio para todas las esquinas",
   "prop.topBottomFillet": "Radio arriba/abajo",
   "prop.bentTubeProfile": "Perfil",
   "prop.bentTubeInnerProfile": "Perfil interior",

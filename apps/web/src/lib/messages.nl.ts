@@ -3695,6 +3695,7 @@ export const MESSAGES_NL: Record<MessageKey, string> = {
   "prop.portCorner": "Hoekradius",
   "prop.portDepth": "Diepte",
   "prop.cornerFillet": "Afronding hoeken",
+  "prop.sameCornerFillet": "Dezelfde afronding voor alle hoeken",
   "prop.topBottomFillet": "Afronding boven/onder",
   "prop.bentTubeProfile": "Profiel",
   "prop.bentTubeInnerProfile": "Binnenprofiel",

@@ -3681,6 +3681,7 @@ export const MESSAGES_FR: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Rayon des coins",
   "prop.portDepth": "Profondeur",
   "prop.cornerFillet": "Congé d'angle",
+  "prop.sameCornerFillet": "Même congé pour tous les angles",
   "prop.topBottomFillet": "Congé supérieur/inférieur",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "Profil intérieur",

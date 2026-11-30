@@ -1,3 +1,6 @@
+/** Rounded box radii in top-view order: top left, top right, bottom left, bottom right. */
+export type RoundedBoxCornerFillets = readonly [number, number, number, number];
+
 /** Editable rectangular compartment partitions, stored with the generated container group. */
 export type ContainerGridNode = { id: string; split?: { axis: "x" | "z"; ratio: number; first: ContainerGridNode; second: ContainerGridNode } };
 export type ContainerGridOptions = { columns: number; rows: number; thickness: number; height: number; positionsX?: number[]; positionsZ?: number[]; removed?: string[]; layout?: "grid" | "custom"; custom?: ContainerGridNode };
@@ -125,6 +128,7 @@ export type ShapeCustomization = {
   height?: number;
   maxDimension?: number;
   cornerFillet?: number;
+  roundedBoxCornerFillets?: RoundedBoxCornerFillets;
   topBottomFillet?: number;
   roundedBoxQuality?: number;
   steps?: number;
@@ -1204,6 +1208,7 @@ export type WorkplaneShape = {
   /** Port opening: extra room in mm on every side on top of the preset's, already in width and height; it lets the preset be recognised. */
   portClearance?: number;
   cornerFillet?: number;
+  roundedBoxCornerFillets?: RoundedBoxCornerFillets;
   topBottomFillet?: number;
   roundedBoxQuality?: number;
   bentTubeProfile?: BentTubeProfile;

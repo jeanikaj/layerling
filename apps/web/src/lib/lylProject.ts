@@ -1877,6 +1877,17 @@ function validateShapeDefinition(definition: Record<string, unknown>, label: str
       const cornerFillet = finiteNumber(definition.cornerFillet, `${label}.cornerFillet`);
       if (cornerFillet < 0 || cornerFillet > 1e6) throw new Error(`${label}.cornerFillet is outside the supported range`);
     }
+    const corners = definition.roundedBoxCornerFillets;
+    if (corners !== undefined) {
+      if (!Array.isArray(corners) || corners.length !== 4) {
+        throw new Error(`${label}.roundedBoxCornerFillets must contain four radii`);
+      }
+      corners.forEach((value, index) => {
+        const field = `${label}.roundedBoxCornerFillets[${index}]`;
+        const radius = finiteNumber(value, field);
+        if (radius < 0 || radius > 1e6) throw new Error(`${field} is outside the supported range`);
+      });
+    }
     if (definition.topBottomFillet !== undefined) {
       const topBottomFillet = finiteNumber(definition.topBottomFillet, `${label}.topBottomFillet`);
       if (topBottomFillet < 0 || topBottomFillet > 1e6) throw new Error(`${label}.topBottomFillet is outside the supported range`);

@@ -3570,6 +3570,7 @@ export const MESSAGES_IT: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Raggio degli angoli",
   "prop.portDepth": "Profondità",
   "prop.cornerFillet": "Arrotondamento degli angoli",
+  "prop.sameCornerFillet": "Stesso arrotondamento per tutti gli angoli",
   "prop.topBottomFillet": "Arrotondamento superiore/inferiore",
   "prop.bentTubeProfile": "Profilo",
   "prop.bentTubeInnerProfile": "Profilo interno",

@@ -19,6 +19,7 @@ export function patchTouchesBodyParameters(patch: Partial<WorkplaneShape>) {
   return (
     MCP_SHAPE_SETTING_KEYS.some((key) => key in patch) ||
     LEGACY_BODY_PARAMETER_KEYS.some((key) => key in patch) ||
+    "roundedBoxCornerFillets" in patch ||
     "width" in patch ||
     "depth" in patch ||
     "height" in patch ||
@@ -824,6 +825,8 @@ export function workplaneShapesEqual(a: WorkplaneShape, b: WorkplaneShape) {
     a.portProfile === b.portProfile &&
     a.portClearance === b.portClearance &&
     a.cornerFillet === b.cornerFillet &&
+    (a.roundedBoxCornerFillets === b.roundedBoxCornerFillets ||
+      Boolean(a.roundedBoxCornerFillets?.every((radius, index) => radius === b.roundedBoxCornerFillets?.[index]))) &&
     a.topBottomFillet === b.topBottomFillet &&
     a.roundedBoxQuality === b.roundedBoxQuality &&
     a.bentTubeProfile === b.bentTubeProfile &&

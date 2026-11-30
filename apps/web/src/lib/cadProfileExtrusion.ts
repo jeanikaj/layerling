@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { taperedSlotOutline } from "@/lib/slotGeometry";
 import { weldOnGrid } from "@/lib/gridWeld";
-import type { WorkplaneShape } from "@/types/layerling";
+import type { RoundedBoxCornerFillets, WorkplaneShape } from "@/types/layerling";
 import type { CadModifierProfileLoop, CadModifierProfilePart, CadModifierProfileSegment, CadModifierGridfinityPart, CadModifierHelicalGearPart, CadModifierHirthPart, CadModifierSpringPart, CadModifierSweepPiece, CadModifierThreadPart } from "@/lib/cadModifierTypes";
 import { hirthMeasures } from "@/lib/hirthGeometry";
 import { profileArcPoint, profileLoopBounds, TWIST_SECTION_STEP, validateCadProfile } from "@/lib/cadProfileSolid";
@@ -26,7 +26,7 @@ import { normalizePyramidTop, pyramidOutline } from "@/lib/pyramidGeometry";
 import { screwHoleProfile } from "@/lib/screwHoleGeometry";
 import { curvedConeSection } from "@/lib/curvedCone";
 import { finishingWasherMeasures } from "@/lib/finishingWasherGeometry";
-import { DEFAULT_ROUNDED_BOX_CORNER_FILLET, DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET, normalizeCornerFillet, normalizeRoundedBoxQuality, normalizeTopBottomFillet } from "@/lib/roundedBoxGeometry";
+import { DEFAULT_ROUNDED_BOX_CORNER_FILLET, DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET, normalizeCornerFillet, normalizeRoundedBoxQuality, normalizeTopBottomFillet, resolveRoundedBoxCornerFillets } from "@/lib/roundedBoxGeometry";
 import { textGlyphShapes, textKeyringOf } from "@/lib/textGeometry";
 import { normalizeSketchStroke } from "@/lib/sketchStroke";
 import { textHasEdge } from "@/lib/textEdge";
@@ -957,20 +957,23 @@ function upright(stretch = 1) {
   return new THREE.Matrix4().makeScale(1, 1, stretch).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
 }
 
-/** A rectangle with all four corners rounded by `radius`, counter-clockwise from the lower right. */
-function roundedRectLoop(width: number, depth: number, radius: number): CadModifierProfileLoop {
+/** A rectangle with four rounded or sharp corners, counter-clockwise from the top right. */
+function roundedRectLoop(width: number, depth: number, radius: number, corners?: RoundedBoxCornerFillets): CadModifierProfileLoop {
   const hw = width / 2;
   const hd = depth / 2;
-  if (radius <= 1e-4) return polygonLoop([{ x: hw, z: -hd }, { x: hw, z: hd }, { x: -hw, z: hd }, { x: -hw, z: -hd }]);
-  const corner = (cx: number, cz: number, start: number): Corner => {
-    const arc: Arc = { cx, cz, rx: radius, rz: radius, start, end: start + Math.PI / 2 };
+  const corner = (sx: number, sz: number, start: number, r: number): Corner => {
+    if (r <= 1e-4) {
+      const point = { x: sx * hw, z: sz * hd };
+      return { start: point, end: point };
+    }
+    const arc: Arc = { cx: sx * (hw - r), cz: sz * (hd - r), rx: r, rz: r, start, end: start + Math.PI / 2 };
     return { start: profileArcPoint(arc, arc.start), end: profileArcPoint(arc, arc.end), arc };
   };
   return loopFromCorners([
-    corner(hw - radius, -(hd - radius), -Math.PI / 2),
-    corner(hw - radius, hd - radius, 0),
-    corner(-(hw - radius), hd - radius, Math.PI / 2),
-    corner(-(hw - radius), -(hd - radius), Math.PI),
+    corner(1, -1, -Math.PI / 2, corners?.[1] ?? radius),
+    corner(1, 1, 0, corners?.[3] ?? radius),
+    corner(-1, 1, Math.PI / 2, corners?.[2] ?? radius),
+    corner(-1, -1, Math.PI, corners?.[0] ?? radius),
   ]);
 }
 
@@ -1189,10 +1192,11 @@ export function cadProfileForShapeKind(shape: WorkplaneShape, designedRound = fa
     }
     case "roundedBox": {
       const corner = normalizeCornerFillet(shape.cornerFillet ?? DEFAULT_ROUNDED_BOX_CORNER_FILLET, Math.min(width, depth) / 2);
+      const corners = resolveRoundedBoxCornerFillets(width, depth, corner, shape.roundedBoxCornerFillets);
       const ends = normalizeTopBottomFillet(shape.topBottomFillet ?? DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET, shape.height / 2);
       // Quality 1 is drawn as a flat chamfer (#239); the exact round would contradict what the view shows.
-      if (normalizeRoundedBoxQuality(shape.roundedBoxQuality) === 1 && (corner > 1e-4 || ends > 1e-4)) return null;
-      return { loops: [roundedRectLoop(width, depth, corner)], capFillet: ends > 1e-4 ? ends : undefined };
+      if (normalizeRoundedBoxQuality(shape.roundedBoxQuality) === 1 && (corners.some((radius) => radius > 1e-4) || ends > 1e-4)) return null;
+      return { loops: [roundedRectLoop(width, depth, corner, corners)], capFillet: ends > 1e-4 ? ends : undefined };
     }
     case "counterbore":
     case "countersink":

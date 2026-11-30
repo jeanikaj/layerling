@@ -659,6 +659,7 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
         depth,
         height,
         cornerFillet: shape.cornerFillet,
+        roundedBoxCornerFillets: shape.roundedBoxCornerFillets,
         topBottomFillet: shape.topBottomFillet,
         roundedBoxQuality: shape.roundedBoxQuality,
       });

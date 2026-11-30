@@ -3217,6 +3217,7 @@ export const MESSAGES_AR: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "نصف قطر الزاوية",
   "prop.portDepth": "العمق",
   "prop.cornerFillet": "تنعيم الزاوية",
+  "prop.sameCornerFillet": "نفس نصف القطر لكل الزوايا",
   "prop.topBottomFillet": "تنعيم الأعلى/الأسفل",
   "prop.bentTubeProfile": "المقطع",
   "prop.bentTubeInnerProfile": "المقطع الداخلي",

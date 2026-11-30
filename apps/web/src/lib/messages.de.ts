@@ -3694,6 +3694,7 @@ export const MESSAGES_DE: Record<MessageKey, string> = {
   "prop.portCorner": "Eckenradius",
   "prop.portDepth": "Tiefe",
   "prop.cornerFillet": "Eckenverrundung",
+  "prop.sameCornerFillet": "Gleiche Verrundung für alle Ecken",
   "prop.topBottomFillet": "Kantenverrundung oben/unten",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "Innenprofil",

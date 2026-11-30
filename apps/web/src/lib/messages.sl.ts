@@ -2963,6 +2963,7 @@ export const MESSAGES_SL: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Polmer vogalov",
   "prop.portDepth": "Globina",
   "prop.cornerFillet": "Zaokrožitev vogalov",
+  "prop.sameCornerFillet": "Enaka zaokrožitev vseh vogalov",
   "prop.topBottomFillet": "Zaokrožitev zgoraj/spodaj",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "Notranji profil",

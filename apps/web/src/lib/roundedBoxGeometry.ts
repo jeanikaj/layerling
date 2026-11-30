@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { RoundedBoxCornerFillets } from "@/types/layerling";
 import { toCreasedNormals } from "@/lib/creasedNormals";
 
 export const DEFAULT_ROUNDED_BOX_WIDTH = 40;
@@ -17,6 +18,23 @@ export function normalizeCornerFillet(val: unknown, maxFillet = 50): number {
   return Math.max(0, Math.min(maxFillet, Math.round(n * 100) / 100));
 }
 
+export function resolveRoundedBoxCornerFillets(
+  width: number,
+  depth: number,
+  cornerFillet = DEFAULT_ROUNDED_BOX_CORNER_FILLET,
+  corners?: RoundedBoxCornerFillets,
+): RoundedBoxCornerFillets {
+  const max = Math.min(width, depth) / 2;
+  const clamp = (radius: number) => Math.max(0, Math.min(max, radius));
+  const shared = clamp(cornerFillet);
+  return corners ? [clamp(corners[0]), clamp(corners[1]), clamp(corners[2]), clamp(corners[3])]
+    : [shared, shared, shared, shared];
+}
+
+function cornerRadius(corners: RoundedBoxCornerFillets, x: number, z: number): number {
+  return corners[(z > 0 ? 2 : 0) + (x > 0 ? 1 : 0)];
+}
+
 export function normalizeTopBottomFillet(val: unknown, maxFillet = 50): number {
   const n = typeof val === "number" && Number.isFinite(val) ? val : DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET;
   return Math.max(0, Math.min(maxFillet, Math.round(n * 100) / 100));
@@ -32,6 +50,7 @@ export type RoundedBoxGeometryOptions = {
   depth: number;
   height: number;
   cornerFillet?: number;
+  roundedBoxCornerFillets?: RoundedBoxCornerFillets;
   topBottomFillet?: number;
   roundedBoxQuality?: number;
 };
@@ -44,51 +63,34 @@ type Point2D = { x: number; z: number };
 export function buildRoundedRectContour(
   width: number,
   depth: number,
-  cornerFillet: number,
+  cornerFillet: number | RoundedBoxCornerFillets,
   quality: number,
 ): Point2D[] {
-  const safeW = Math.max(0.01, width);
-  const safeD = Math.max(0.01, depth);
-  const maxR = Math.min(safeW / 2, safeD / 2);
-  const r = Math.max(0, Math.min(maxR, cornerFillet));
+  const hw = Math.max(0.01, width) / 2;
+  const hd = Math.max(0.01, depth) / 2;
+  const corners = typeof cornerFillet === "number"
+    ? resolveRoundedBoxCornerFillets(hw * 2, hd * 2, cornerFillet)
+    : cornerFillet;
   const q = Math.max(1, quality);
-
-  if (r <= 1e-5) {
-    const hw = safeW / 2;
-    const hd = safeD / 2;
-    return [
-      { x: hw, z: -hd },
-      { x: hw, z: hd },
-      { x: -hw, z: hd },
-      { x: -hw, z: -hd },
-    ];
+  const quadrants = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  if (corners.every((radius) => radius <= 1e-5)) {
+    return [{ x: hw, z: -hd }, { x: hw, z: hd }, { x: -hw, z: hd }, { x: -hw, z: -hd }];
   }
 
-  const cx = safeW / 2 - r;
-  const cz = safeD / 2 - r;
   const pts: Point2D[] = [];
-
-  // Ecke 1: +X, -Z nach +X, +Z (im Gegenuhrzeigersinn von oben: 0° bis 90° etc.)
-  // Quadrant 1: X > 0, Z > 0 (Winkel 0 bis PI/2)
-  for (let i = 0; i <= q; i += 1) {
-    const a = (i / q) * (Math.PI / 2);
-    pts.push({ x: cx + r * Math.cos(a), z: cz + r * Math.sin(a) });
-  }
-  // Quadrant 2: X < 0, Z > 0 (Winkel PI/2 bis PI)
-  for (let i = 0; i <= q; i += 1) {
-    const a = Math.PI / 2 + (i / q) * (Math.PI / 2);
-    pts.push({ x: -cx + r * Math.cos(a), z: cz + r * Math.sin(a) });
-  }
-  // Quadrant 3: X < 0, Z < 0 (Winkel PI bis 3PI/2)
-  for (let i = 0; i <= q; i += 1) {
-    const a = Math.PI + (i / q) * (Math.PI / 2);
-    pts.push({ x: -cx + r * Math.cos(a), z: -cz + r * Math.sin(a) });
-  }
-  // Quadrant 4: X > 0, Z < 0 (Winkel 3PI/2 bis 2PI)
-  for (let i = 0; i <= q; i += 1) {
-    const a = 1.5 * Math.PI + (i / q) * (Math.PI / 2);
-    pts.push({ x: cx + r * Math.cos(a), z: -cz + r * Math.sin(a) });
-  }
+  quadrants.forEach(([sx, sz], index) => {
+    const radius = cornerRadius(corners, sx, sz);
+    if (radius <= 1e-5) {
+      pts.push({ x: sx * hw, z: sz * hd });
+      return;
+    }
+    const cx = sx * (hw - radius);
+    const cz = sz * (hd - radius);
+    for (let i = 0; i <= q; i += 1) {
+      const angle = (index + i / q) * Math.PI / 2;
+      pts.push({ x: cx + radius * Math.cos(angle), z: cz + radius * Math.sin(angle) });
+    }
+  });
 
   // Konsekutive Duplikate filtern
   const clean: Point2D[] = [];
@@ -117,7 +119,7 @@ function createExtrudedRoundedBox(
   width: number,
   depth: number,
   height: number,
-  cornerFillet: number,
+  cornerFillet: RoundedBoxCornerFillets,
   quality: number,
 ): THREE.BufferGeometry {
   const contour = buildRoundedRectContour(width, depth, cornerFillet, quality);
@@ -190,16 +192,17 @@ function createExtrudedRoundedBox(
  * the axes leave it (A along x, B along y, C along z), joined by a triangle across each corner,
  * a quad along each edge and a quad on each face.
  */
-function createChamferedBox(width: number, depth: number, height: number, rc: number, rtb: number): THREE.BufferGeometry {
-  const innerX = width / 2 - rc;
+function createChamferedBox(width: number, depth: number, height: number, corners: RoundedBoxCornerFillets, rtb: number): THREE.BufferGeometry {
   const innerY = height / 2 - rtb;
-  const innerZ = depth / 2 - rc;
   const signs = [1, -1];
-  const point = (kind: "A" | "B" | "C", sx: number, sy: number, sz: number) => new THREE.Vector3(
-    (innerX + (kind === "A" ? rc : 0)) * sx,
-    (innerY + (kind === "B" ? rtb : 0)) * sy + height / 2,
-    (innerZ + (kind === "C" ? rc : 0)) * sz,
-  );
+  const point = (kind: "A" | "B" | "C", sx: number, sy: number, sz: number) => {
+    const radius = cornerRadius(corners, sx, sz);
+    return new THREE.Vector3(
+      (width / 2 - (kind === "A" ? 0 : radius)) * sx,
+      (innerY + (kind === "B" ? rtb : 0)) * sy + height / 2,
+      (depth / 2 - (kind === "C" ? 0 : radius)) * sz,
+    );
+  };
 
   const centre = new THREE.Vector3(0, height / 2, 0);
   const vertices: number[] = [];
@@ -255,7 +258,7 @@ function createFullRoundedBox(
   width: number,
   depth: number,
   height: number,
-  rc: number,
+  corners: RoundedBoxCornerFillets,
   rtb: number,
   q: number,
 ): THREE.BufferGeometry {
@@ -263,15 +266,10 @@ function createFullRoundedBox(
   const segZ = q * 2 + 1;
   const segY = q * 2 + 1;
 
-  const baseGeo = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ);
-  const nonIndexed = baseGeo.toNonIndexed();
-  baseGeo.dispose();
+  const geometry = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ);
+  const pos = geometry.attributes.position.array;
 
-  const pos = nonIndexed.attributes.position.array;
-
-  const innerX = width / 2 - rc;
   const innerY = height / 2 - rtb;
-  const innerZ = depth / 2 - rc;
 
   const halfSegX = 0.5 / segX;
   const halfSegY = 0.5 / segY;
@@ -289,14 +287,34 @@ function createFullRoundedBox(
 
     normal.normalize();
 
-    pos[i] = innerX * Math.sign(v.x) + normal.x * rc;
+    const radius = cornerRadius(corners, v.x, v.z);
+    pos[i] = (width / 2 - radius) * Math.sign(v.x) + normal.x * radius;
     pos[i + 1] = innerY * Math.sign(v.y) + normal.y * rtb + height / 2;
-    pos[i + 2] = innerZ * Math.sign(v.z) + normal.z * rc;
+    pos[i + 2] = (depth / 2 - radius) * Math.sign(v.z) + normal.z * radius;
   }
 
-  nonIndexed.computeVertexNormals();
-  const creased = toCreasedNormals(nonIndexed, THREE.MathUtils.degToRad(30));
-  nonIndexed.dispose();
+  // At a sharp corner, the projected corner patch collapses onto a vertical line.
+  // Drop the zero-area triangles (including collapsed strips at maximum radii).
+  const a = new THREE.Vector3();
+  const ab = new THREE.Vector3();
+  const ac = new THREE.Vector3();
+  const sourceIndices = geometry.index!.array;
+  const indices: number[] = [];
+  for (let i = 0; i < sourceIndices.length; i += 3) {
+    const ia = sourceIndices[i];
+    const ib = sourceIndices[i + 1];
+    const ic = sourceIndices[i + 2];
+    a.fromArray(pos, ia * 3);
+    ab.fromArray(pos, ib * 3).sub(a);
+    ac.fromArray(pos, ic * 3).sub(a);
+    if (ab.cross(ac).lengthSq() > 0) indices.push(ia, ib, ic);
+  }
+  if (indices.length !== sourceIndices.length) {
+    geometry.setIndex(indices);
+    geometry.clearGroups();
+  }
+  const creased = toCreasedNormals(geometry, THREE.MathUtils.degToRad(30));
+  geometry.dispose();
 
   creased.computeBoundingBox();
   creased.computeBoundingSphere();
@@ -317,6 +335,7 @@ export function createRoundedBoxGeometry({
   depth,
   height,
   cornerFillet = DEFAULT_ROUNDED_BOX_CORNER_FILLET,
+  roundedBoxCornerFillets,
   topBottomFillet = DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET,
   roundedBoxQuality = DEFAULT_ROUNDED_BOX_QUALITY,
 }: RoundedBoxGeometryOptions): THREE.BufferGeometry {
@@ -324,20 +343,19 @@ export function createRoundedBoxGeometry({
   const safeD = Math.max(0.01, depth);
   const safeH = Math.max(0.01, height);
 
-  const maxCorner = Math.min(safeW / 2, safeD / 2);
   const maxTopBottom = safeH / 2;
 
-  const rc = Math.max(0, Math.min(maxCorner, cornerFillet));
+  const corners = resolveRoundedBoxCornerFillets(safeW, safeD, cornerFillet, roundedBoxCornerFillets);
   const rtb = Math.max(0, Math.min(maxTopBottom, topBottomFillet));
   const q = normalizeRoundedBoxQuality(roundedBoxQuality);
 
   if (rtb <= 1e-4) {
-    return createExtrudedRoundedBox(safeW, safeD, safeH, rc, q);
+    return createExtrudedRoundedBox(safeW, safeD, safeH, corners, q);
   }
 
   if (q === 1) {
-    return createChamferedBox(safeW, safeD, safeH, rc, rtb);
+    return createChamferedBox(safeW, safeD, safeH, corners, rtb);
   }
 
-  return createFullRoundedBox(safeW, safeD, safeH, rc, rtb, q);
+  return createFullRoundedBox(safeW, safeD, safeH, corners, rtb, q);
 }

@@ -3476,6 +3476,7 @@ export const MESSAGES_DA: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Hjørneradius",
   "prop.portDepth": "Dybde",
   "prop.cornerFillet": "Hjørnerunding",
+  "prop.sameCornerFillet": "Samme afrunding for alle hjørner",
   "prop.topBottomFillet": "Top/bund-runding",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "Indre profil",

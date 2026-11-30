@@ -79,6 +79,30 @@ describe("roundedBox geometry", () => {
     expect((geometry.boundingBox?.max.z ?? 0) - (geometry.boundingBox?.min.z ?? 0)).toBeCloseTo(40, 3);
   });
 
+  it.each([[0, 1], [0, 8], [3, 1], [3, 8]])("keeps mixed corner radii watertight with end fillet %s and quality %s", (topBottomFillet, roundedBoxQuality) => {
+    const geometry = createRoundedBoxGeometry({
+      width: 40, depth: 30, height: 20,
+      roundedBoxCornerFillets: [2, 10, 0, 5], topBottomFillet, roundedBoxQuality,
+    });
+    const position = geometry.getAttribute("position");
+    expect(signedVolume(position)).toBeGreaterThan(0);
+    expect([...edgeUseCounts(position).values()].every((uses) => uses === 2)).toBe(true);
+    const touchesCorner = (x: number, z: number) => Array.from({ length: position.count }, (_, index) => index)
+      .some((index) => position.getX(index) === x && position.getZ(index) === z);
+    expect(touchesCorner(-20, 15)).toBe(true);
+    expect(touchesCorner(20, -15)).toBe(false);
+    geometry.dispose();
+  });
+
+  it("keeps the mesh closed when adjacent mixed radii meet at the middle of a side", () => {
+    const geometry = createRoundedBoxGeometry({
+      width: 40, depth: 30, height: 20,
+      roundedBoxCornerFillets: [2, 15, 0, 15], topBottomFillet: 3, roundedBoxQuality: 8,
+    });
+    expect([...edgeUseCounts(geometry.getAttribute("position")).values()].every((uses) => uses === 2)).toBe(true);
+    geometry.dispose();
+  });
+
   it("keeps the corner radius constant when changing dimensions (no stretching)", () => {
     const r = 5;
     const geomSmall = createRoundedBoxGeometry({

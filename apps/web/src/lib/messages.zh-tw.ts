@@ -3506,6 +3506,7 @@ export const MESSAGES_ZH_TW: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "圓角半徑",
   "prop.portDepth": "深度",
   "prop.cornerFillet": "角落圓角",
+  "prop.sameCornerFillet": "所有角落使用相同圓角",
   "prop.topBottomFillet": "上/下圓角",
   "prop.bentTubeProfile": "斷面",
   "prop.bentTubeInnerProfile": "內斷面",

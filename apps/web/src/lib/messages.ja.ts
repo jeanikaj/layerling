@@ -2534,6 +2534,7 @@ export const MESSAGES_JA: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "角の半径",
   "prop.portDepth": "奥行き",
   "prop.cornerFillet": "角のフィレット",
+  "prop.sameCornerFillet": "すべての角を同じ半径にする",
   "prop.topBottomFillet": "上下のフィレット",
   "prop.bentTubeProfile": "プロファイル",
   "prop.bentTubeInnerProfile": "内側のプロファイル",

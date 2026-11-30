@@ -529,6 +529,12 @@ export function normalizeShapeCustomizations(value: unknown, fallback: ShapeCust
     }
     if (kind === "roundedBox") {
       entry.cornerFillet = optionalShapeNumber(source.cornerFillet, fallbackEntry?.cornerFillet, 0, MAX_CUSTOM_SHAPE_DIMENSION / 2);
+      const corners = source.roundedBoxCornerFillets ?? fallbackEntry?.roundedBoxCornerFillets;
+      if (Array.isArray(corners) && corners.length === 4 && corners.every(Number.isFinite)) {
+        const max = MAX_CUSTOM_SHAPE_DIMENSION / 2;
+        const radius = (value: number) => Math.max(0, Math.min(max, value));
+        entry.roundedBoxCornerFillets = [radius(corners[0]), radius(corners[1]), radius(corners[2]), radius(corners[3])];
+      }
       entry.topBottomFillet = optionalShapeNumber(source.topBottomFillet, fallbackEntry?.topBottomFillet, 0, MAX_CUSTOM_SHAPE_DIMENSION / 2);
       entry.roundedBoxQuality = optionalShapeNumber(source.roundedBoxQuality, fallbackEntry?.roundedBoxQuality, 1, 32, true);
     }
