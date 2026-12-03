@@ -4827,6 +4827,7 @@ export const MESSAGES_PL: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Narożnik tylny prawy",
   "prop.corner.frontRight": "Narożnik przedni prawy",
   "prop.corner.frontLeft": "Narożnik przedni lewy",
+  "prop.sameCornerFillet": "Jednakowe zaokrąglenie wszystkich narożników",
   "prop.topBottomFillet": "Zaokrąglenie góry/dołu",
   "prop.endsSeparate": "Góra/dół osobno",
   "prop.topFillet": "Zaokrąglenie góry",

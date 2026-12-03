@@ -1574,6 +1574,7 @@ export function makeShapeFromAsset(
     polygonRoof: asset.kind === "polygon" && customization.polygonRoof ? true : undefined,
     portProfile: asset.kind === "port" ? normalizePortProfile(customization.portProfile) : undefined,
     portClearance: asset.kind === "port" && normalizePortClearance(customization.portClearance) > 0 ? normalizePortClearance(customization.portClearance) : undefined,
+    cornerFillets: asset.kind === "roundedBox" ? customization.cornerFillets : undefined,
     ...(asset.kind === "roundedBox"
       ? (() => {
           // Top and bottom on their own: the two have to fit in the height together.

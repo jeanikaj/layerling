@@ -4985,6 +4985,7 @@ export const MESSAGES_FR: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Coin arrière droit",
   "prop.corner.frontRight": "Coin avant droit",
   "prop.corner.frontLeft": "Coin avant gauche",
+  "prop.sameCornerFillet": "Même congé pour tous les angles",
   "prop.topBottomFillet": "Congé supérieur/inférieur",
   "prop.endsSeparate": "Haut/bas séparément",
   "prop.topFillet": "Congé supérieur",

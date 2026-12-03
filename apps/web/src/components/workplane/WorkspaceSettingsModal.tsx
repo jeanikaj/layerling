@@ -697,14 +697,21 @@ export function WorkspaceSettingsModal({
         : { [key]: nextValue });
   };
   const setShapeSpecialNumber = (field: Extract<ShapeSpecialField, { type: "number" }>, rawValue: string) => {
+    const sharedCorner = selectedShapeKind === "roundedBox" && field.key === "cornerFillet";
     if (!rawValue.trim()) {
-      patchShapeCustomization(selectedShapeKind, { [field.key]: undefined });
+      patchShapeCustomization(selectedShapeKind, { [field.key]: undefined, ...(sharedCorner ? { cornerFillets: undefined } : {}) });
       return;
     }
     const parsed = parseMeasurementInput(rawValue);
     if (!Number.isFinite(parsed)) return;
     const clamped = clamp(parsed, field.min, field.max);
     const nextValue = field.step === 1 ? Math.round(clamped) : clamped;
+    if (sharedCorner) {
+      const current = selectedShapeCustomization.cornerFillet ?? field.defaultValue;
+      if (rawValue.trim() === Number(current).toFixed(workspace.accuracy)) return;
+      patchShapeCustomization(selectedShapeKind, { cornerFillet: nextValue, cornerFillets: undefined });
+      return;
+    }
     patchShapeCustomization(selectedShapeKind, field.key === "baseRadius" && selectedShapeKind === "cone"
       ? { baseRadius: nextValue, width: nextValue * 2 }
       : { [field.key]: nextValue });

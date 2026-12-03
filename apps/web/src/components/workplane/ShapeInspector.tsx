@@ -365,7 +365,7 @@ import {
   GRIDFINITY_OVERHANG_KEYS,
   gridfinityOverhangChamfer,
   gridfinityOverhangChamferMax,
- 
+
   gridfinityOverhangPatch,
   gridfinityOverhangSupportSides,
   gridfinityPlan,
@@ -746,6 +746,8 @@ type RangePropertyConfig = {
   value: number;
   min: number;
   max: number;
+  cornerIndex?: number;
+  formulaId?: string;
   step?: number;
   /** Zusaetzlich zur Sperre des ganzen Objekts, etwa bei automatischen Werten. */
   disabled?: boolean;
@@ -859,6 +861,7 @@ function scrollingAncestor(element: HTMLElement): HTMLElement | null {
 }
 
 export function propertyUsesLengthUnit(key: string) {
+  if (key.startsWith("cornerFillet-")) return true;
   return ["pattiesGap", "pattiesFrame", "pattiesChamfer", "pattiesBase", "pattiesFanTop", "pattiesFanBottom", "pattiesFanSide", "textLineWidth", "textBlockGap", "textEdgeSize", "letterSize", "flushDepth", "iconWidth", "keyringDiameter", "keyringAlong", "positionX", "positionY", "positionZ", "pivotX", "pivotY", "pivotZ", "radius", "length", "width", "height", "bevel", "topRadius", "baseRadius", "curvedConeTop", "thickness", "outerDiameter", "innerDiameter", "textRadius", "extrudeTopOffsetX", "extrudeTopOffsetZ", "toothSize", "toothWidth", "gearBacklash", "centerHole", "slotSmallEnd", "slotCentreDistance", "torusTube", "sketchLineWidth", "sketchCuttingEdge", "topLength", "topWidth", "bottomLength", "bottomWidth", "diameter", "pitch", "clearance", "axialClearance", "boltClearance", "threadDepth", "threadCoreDiameter", "threadLength", "headHeight", "headDiameter", "collarHeight", "collarDiameter", "driveSize", "driveDepth", "chamfer", "chamferBottom", "headChamfer", "wire", "starOuterSize", "starInnerSize", "starOuterFillet", "starInnerFillet", "heartTipFillet", "crescentThickness", "crescentTipFillet", "sectorEndRadius", "honeycombCellSize", "honeycombWallThickness", "honeycombFrameWidth", "cornerFillet", "topBottomFillet", "bentTubeSize", "bentTubeInner", "bentTubeWall", "bentTubeSegmentLength", "bentTubeBendRadius", "dovetailNeckWidth", "dovetailClearance", "screwBossHole", "screwBossHoleDepth", "screwBossDiameter", "screwBossGussetHeight", "screwBossGussetThickness", "screwBossReach", "snapFitThickness", "snapFitUndercut", "snapFitClearance", "snapFitFoot", "ribLength", "ribThickness", "ribFootThickness", "portClearance", "hingePinDiameter", "hingeLeafThickness", "hingeClearance", "hingeCornerRadius", "hingeScrewDiameter", "hingeScrewSpacing", "hingeScrewAcross", "hingeNutWidth", "hingeSnapGrip", "screwHoleShaft", "screwHoleHeadDepth", "screwHoleSlotLength", "screwHoleRecess", "screwHoleChamfer", "screwHoleLengthBelowHead", "knurlDepth", "knurlChamfer", "loftBottomWidth", "loftBottomDepth", "loftTopWidth", "loftTopDepth", "loftBottomCorner", "loftTopCorner", "loftOffsetX", "loftOffsetZ", "loftWall", "loftTopWall", "loftSectionHeight", "loftSectionWidth", "loftSectionDepth", "loftSectionCorner", "loftSectionOffsetX", "loftSectionOffsetZ", "gridfinityLabelBackLength", "gridfinityLabelBackOffset", "gridfinityLabelBackWidth", "gridfinityLabelCornerSize", "gridfinityLabelTextSize", "gridfinityLabelFrontLength", "gridfinityLabelFrontOffset", "gridfinityLabelFrontWidth", "gridfinityLabelLeftLength", "gridfinityLabelLeftOffset", "gridfinityLabelLeftWidth", "gridfinityLabelRightLength", "gridfinityLabelRightOffset", "gridfinityLabelRightWidth", "gridfinityScoopRadius", "gridfinityFloorHeight", "gridfinityLipChamfer", "gridfinityWallThickness", "gridfinityDrawerWidth", "gridfinityDrawerDepth", "gridfinityPaddingBack", "gridfinityPaddingFront", "gridfinityPaddingLeft", "gridfinityPaddingRight", "gridfinityOverhangBack", "gridfinityOverhangFront", "gridfinityOverhangLeft", "gridfinityOverhangRight", "gridfinityOverhangChamfer", "gridfinityCornerRadius", "gridfinityBinCornerRadius", "gridfinitySwallowtailClearance", "gridfinityDividerThickness", "gridfinityDividerHeight", "gridfinityDividerPositionX", "gridfinityDividerPositionZ", "gridfinityCompartmentLabelWidth", "gridfinityOpeningCornerSize", "gridfinityOpeningDepthBack", "gridfinityOpeningDepthFront", "gridfinityOpeningDepthLeft", "gridfinityOpeningDepthRight", "gridfinityOpeningWidthBack", "gridfinityOpeningWidthFront", "gridfinityOpeningWidthLeft", "gridfinityOpeningWidthRight", "gridfinityOpeningDistanceBack", "gridfinityOpeningDistanceFront", "gridfinityOpeningDistanceLeft", "gridfinityOpeningDistanceRight", "surfaceSpacing", "surfaceDepth", "surfaceFade", "surfaceCrackWidth", "surfaceCrackRecess", "surfaceTextSize", "surfaceCarbonCross", "surfaceBrickHeight", "surfaceBrickJoint", "surfaceTimberHeight", "surfaceTimberBeam", "surfaceStoneJoint", "surfaceTileGap", "surfaceRingWidth", "surfaceTileHeight", "vase.wall", "vase.bottom", "vase.rimEdgeSize", "vase.baseEdgeSize", "vase.ribDepth", "vase.stripeDepth", "vase.voronoiCell", "vase.voronoiGap", "vase.voronoiDepth", "vase.waveAmplitude", "vaseFloor.drainDiameter", "vaseFloor.floorSlope", "vaseFloor.footHeight", "vaseFloor.rubberFootDiameter", "vaseFloor.rubberFootDepth", "vaseFloor.cutoutSize", "vaseFloor.cutoutWeb", "vaseFloor.lampHole", "vaseFloor.puckDiameter", "vaseFloor.lampNotch", "vaseFloor.lampNotchHeight", "vaseFloor.reinforceDepth", "vaseFloor.slitWidth", "vaseFloor.lineWidth", "vasePrint.lineWidth", "vaseParts.legHeight", "vaseParts.legDiameter", "vaseParts.saucerHeight", "vaseParts.saucerGap", "vaseParts.saucerWall", "vaseParts.insertWall", "vaseParts.insertStandoff", "vaseParts.reservoirHeight", "vaseParts.frogHole", "vaseParts.tubeDiameter", "vaseParts.lidClearance", "vaseParts.lidThickness", "vaseParts.lidDepth", "vaseParts.lidHeight", "vaseParts.lidJoint", "vaseParts.threadPitch", "vaseParts.fitClearance"].includes(key);
 }
 
@@ -1408,7 +1411,7 @@ function getShapePropertiesWithAppLimits(shape: WorkplaneShape, onUpdate: ShapeI
     const cornerFillet = shape.cornerFillet ?? DEFAULT_ROUNDED_BOX_CORNER_FILLET;
     const topBottomFillet = shape.topBottomFillet ?? DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET;
     const roundedBoxQuality = shape.roundedBoxQuality ?? DEFAULT_ROUNDED_BOX_QUALITY;
-    const maxCornerFillet = Math.max(1, Math.min(width, depth) / 2);
+    const maxCornerFillet = Math.min(width, depth) / 2;
     const maxTopBottomFillet = Math.max(1, shape.height / 2);
     // Top and bottom on their own: each can go as far as the other one leaves room for.
     const endsSeparate = shape.bottomFillet !== undefined;
@@ -1444,40 +1447,41 @@ function getShapePropertiesWithAppLimits(shape: WorkplaneShape, onUpdate: ShapeI
           onChange: (value) => onUpdate({ topBottomFillet: normalizeTopBottomFillet(value, shape.height / 2) }),
         }];
 
-    // Own radii for each corner: with flat ends only (rounded ends round every corner alike).
-    const flatEnds = topBottomFillet <= 1e-4;
-    const ownCorners = flatEnds ? normalizeCornerFillets(shape.cornerFillets, Math.min(width, depth) / 2) : undefined;
-    const sharedRadius = normalizeCornerFillet(cornerFillet, Math.min(width, depth) / 2);
-    const cornerRows: ShapePropertyConfig[] = ownCorners
-      ? (["backLeft", "backRight", "frontRight", "frontLeft"] as const).map((name, index) => ({
-          id: `cornerFillet-${name}`,
-          label: t(`prop.corner.${name}`),
-          value: ownCorners[index],
-          min: 0,
-          max: maxCornerFillet,
-          step: 0.05,
-          onChange: (value: number) => onUpdate({ cornerFillets: ownCorners.map((radius, at) => (at === index ? normalizeCornerFillet(value, Math.min(width, depth) / 2) : radius)) as [number, number, number, number] }),
-        }))
-      : [{
-          id: "cornerFillet",
-          label: t("prop.cornerFillet"),
-          value: cornerFillet,
-          min: 0,
-          max: maxCornerFillet,
-          step: 0.05,
-          onChange: (value: number) => onUpdate({ cornerFillet: normalizeCornerFillet(value, Math.min(width, depth) / 2) }),
-        }];
+    const sharedRadius = normalizeCornerFillet(cornerFillet, maxCornerFillet);
+    const ownCorners = normalizeCornerFillets(shape.cornerFillets, maxCornerFillet);
+    const corners: [number, number, number, number] = ownCorners ?? [sharedRadius, sharedRadius, sharedRadius, sharedRadius];
+    const linked = ownCorners === undefined;
+    const cornerNames = ["backLeft", "backRight", "frontRight", "frontLeft"] as const;
 
     return [
-      ...cornerRows,
+      ...([0, 1, 3, 2] as const).map((at, index): RangePropertyConfig => ({
+        id: `cornerFillet-${cornerNames[at]}`,
+        label: t(`prop.corner.${cornerNames[at]}`),
+        cornerIndex: index,
+        formulaId: linked ? "cornerFillet" : undefined,
+        value: corners[at],
+        min: 0,
+        max: maxCornerFillet,
+        step: 0.05,
+        onChange: (value) => {
+          const fillet = normalizeCornerFillet(value, maxCornerFillet);
+          if (linked) {
+            onUpdate({ cornerFillet: fillet });
+          } else {
+            const next: [number, number, number, number] = [...(shape.cornerFillets ?? corners)];
+            next[at] = fillet;
+            onUpdate({ cornerFillets: next });
+          }
+        },
+      })),
       {
         type: "toggle",
-        id: "cornerSeparate",
-        sub: true,
-        label: t("prop.cornerSeparate"),
-        value: Boolean(ownCorners),
-        disabled: !flatEnds,
-        onChange: (separate) => onUpdate({ cornerFillets: separate ? [sharedRadius, sharedRadius, sharedRadius, sharedRadius] : undefined }),
+        id: "sameCornerFillet",
+        label: t("prop.sameCornerFillet"),
+        value: linked,
+        onChange: (value) => onUpdate(value
+          ? { cornerFillet: Math.min(...corners), cornerFillets: undefined }
+          : { cornerFillets: corners }),
       },
       ...endRows,
       {
@@ -9774,17 +9778,21 @@ function ShapePropertyRows({
     const onReset = differs ? () => property.onChange(fallback as number) : undefined;
     // A double click on the slider goes back to the default, also when the first click of it has just moved the value.
     const onDefault = typeof fallback === "number" ? () => property.onChange(fallback) : undefined;
-    return <RangeProperty {...property} key={property.id} workspace={workspace} disabled={disabled || property.disabled} onReset={onReset} onDefault={onDefault} formula={formulas?.[property.id]} onFormula={onFormula ? (text) => onFormula(property.id, text) : undefined} onInteractionActiveChange={onInteractionActiveChange} />;
+    const formulaId = property.formulaId ?? property.id;
+    return <RangeProperty {...property} key={property.id} workspace={workspace} disabled={disabled || property.disabled} onReset={onReset} onDefault={onDefault} formula={formulas?.[formulaId]} onFormula={onFormula ? (text) => onFormula(formulaId, text) : undefined} onInteractionActiveChange={onInteractionActiveChange} />;
   });
-  // Toggles with a layout are pushed together, back to back, and drawn in one box of it.
-  const layoutOf = (property: ShapePropertyConfig | undefined) => (property?.type === "toggle" ? property.layout : undefined);
+  // Consecutive properties with the same layout are drawn together.
+  const layoutOf = (property: ShapePropertyConfig | undefined) => {
+    if (property?.type === "toggle") return property.layout;
+    if (property && "cornerIndex" in property && property.cornerIndex !== undefined) return "corners";
+  };
   return rows.flatMap((row, index) => {
     const layout = layoutOf(properties[index]);
     if (!layout) return [row];
     if (layoutOf(properties[index - 1]) === layout) return [];
     let end = index;
     while (layoutOf(properties[end + 1]) === layout) end += 1;
-    return [<div className={`property-layout-${layout}`} key={`layout-${properties[index].id}`}>{rows.slice(index, end + 1)}</div>];
+    return [<div className={`property-layout-${layout}`} key={`layout-${properties[index].id}`}>{layout === "corners" ? <span className="range-property-name corner-fillet-title">{t("prop.cornerFillet")}</span> : null}{rows.slice(index, end + 1)}</div>];
   });
 }
 
@@ -10124,6 +10132,7 @@ function GroupHolesCard({
 function RangeProperty({
   id,
   label,
+  cornerIndex,
   value,
   min,
   max,
@@ -10318,7 +10327,7 @@ function RangeProperty({
     setDraft(formatShown(next));
   };
   const row = (
-    <label className="range-property" htmlFor={numberInputId} style={{ "--slider-pos": `${position}%` } as CSSProperties}>
+    <label className={cornerIndex === undefined ? "range-property" : "range-property corner-fillet-property"} htmlFor={numberInputId} style={{ "--slider-pos": `${position}%` } as CSSProperties}>
       <span className="range-property-header">
         <span
           className={`range-property-name${scrubbable ? " scrubbable" : ""}`}
@@ -10349,11 +10358,12 @@ function RangeProperty({
             scrubbedRef.current = false;
             event.preventDefault();
           }}
-        >{label}{onReset ? <PropertyResetButton onClick={onReset} /> : null}</span>
+        >{cornerIndex === undefined ? label : <span className={`corner-fillet-icon corner-fillet-icon-${cornerIndex}`} title={label} aria-hidden="true" />}{onReset ? <PropertyResetButton onClick={onReset} /> : null}</span>
         <span className="range-value-control">
           <input
             id={numberInputId}
             ref={numberInputRef}
+            aria-label={cornerIndex === undefined ? undefined : label}
             type="text"
             value={editing ? draft : formatShown(controlValue)}
             disabled={disabled}
@@ -10395,7 +10405,7 @@ function RangeProperty({
           {unit ? <span className={`range-value-unit${unit === "°" ? " degree" : ""}`}>{unit}</span> : null}
         </span>
       </span>
-      <div className="range-control">
+      {cornerIndex === undefined ? <div className="range-control">
         <input
           type="range"
           // Out of the Tab order: the number field above is the keyboard's way in, and Tab goes on to the next value (#300).
@@ -10424,7 +10434,7 @@ function RangeProperty({
           onChange={(event) => handleSliderChange(Number(event.currentTarget.value))}
           onDoubleClick={() => onDefault?.()}
         />
-      </div>
+      </div> : null}
     </label>
   );
   // Outside the label, so a click on the words does not jump into the field.

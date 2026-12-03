@@ -80,9 +80,18 @@ function mutateProject(bytes: Uint8Array, mutate: (document: LylProjectDocumentV
 describe("layerling .lyl project packages", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("restores corner radii saved by builds before the corner order was unified", async () => {
+    const bytes = await exportLylProject(input([shape("roundedBox", "mixed")]));
+    const legacy = mutateProject(bytes, (document) => {
+      document.states[0].nodes[0].definition.roundedBoxCornerFillets = [2, 10, 0, 5];
+    });
+    const restored = await importLylProject(legacy);
+    expect(restored.shapes[0].cornerFillets).toEqual([2, 10, 5, 0]);
+  });
+
   it("round-trips every supported native shape kind and editable properties", async () => {
     const nativeKinds: ShapeKind[] = [
-      "box", "cylinder", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "roof", "text", "roundRoof",
+      "box", "roundedBox", "cylinder", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "roof", "text", "roundRoof",
       "halfSphere", "torus", "tube", "gear", "thread", "spring", "ring", "wedge", "polygon", "icosahedron", "ruler",
     ];
     const shapes = nativeKinds.map((kind, index) => shape(kind, `${kind}-${index}`, {
@@ -91,6 +100,7 @@ describe("layerling .lyl project packages", () => {
       hidden: index === 4,
       mirrorX: index === 5,
       sides: index + 3,
+      cornerFillets: kind === "roundedBox" ? [2, 10, 5, 0] : undefined,
       teeth: kind === "gear" ? 18 : undefined,
       toothSize: kind === "gear" ? 3.25 : undefined,
       toothWidth: kind === "gear" ? 2.75 : undefined,

@@ -4998,6 +4998,7 @@ export const MESSAGES_DE: Record<MessageKey, string> = {
   "prop.corner.backRight": "Ecke hinten rechts",
   "prop.corner.frontRight": "Ecke vorn rechts",
   "prop.corner.frontLeft": "Ecke vorn links",
+  "prop.sameCornerFillet": "Gleiche Verrundung für alle Ecken",
   "prop.topBottomFillet": "Kantenverrundung oben/unten",
   "prop.endsSeparate": "Oben/unten getrennt",
   "prop.topFillet": "Verrundung oben",

@@ -4999,6 +4999,7 @@ export const MESSAGES_EN = {
   "prop.corner.backRight": "Back right corner",
   "prop.corner.frontRight": "Front right corner",
   "prop.corner.frontLeft": "Front left corner",
+  "prop.sameCornerFillet": "Same fillet for all",
   "prop.topBottomFillet": "Top/bottom fillet",
   "prop.endsSeparate": "Top/Bottom Separately",
   "prop.topFillet": "Top fillet",

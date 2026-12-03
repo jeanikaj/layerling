@@ -15,7 +15,7 @@ import { dimensionMarkNeedsScreenLayout, dimensionMarkScreenPush, isPointInsideT
 import { cuboidCorners, pointAlongAxes } from "@/lib/alignFrame";
 import type { AlignAxis, AlignHandleStatus, AlignTarget, MeasurementAccuracy, WorkplaneShape } from "@/types/layerling";
 import { outwardFaceNormal } from "@/lib/layFlat";
-import { CORNER_SIGNS, DEFAULT_ROUNDED_BOX_CORNER_FILLET, normalizeCornerFillets } from "@/lib/roundedBoxGeometry";
+import { CORNER_SIGNS, DEFAULT_ROUNDED_BOX_CORNER_FILLET, normalizeCornerFillets, normalizeEndFillets } from "@/lib/roundedBoxGeometry";
 import { spreadRotateArrows, withRotateArrowRooms } from "@/lib/rotateArrowSpacing";
 import { narrowEndWidth, normalizeSlopeSide, shapeSupportsNarrow, shapeSupportsSlope, slopeEndHeight } from "@/lib/slopeAlong";
 import { JOINED_FACE_REACH, nearestFaceTriangle, planarFaceTriangles } from "@/lib/rotationPivot";
@@ -472,9 +472,10 @@ export function syncTransformOverlay(
     }
     if (!cornerShape) return [];
     const largest = Math.min(dotFrame.max.x - dotFrame.min.x, dotFrame.max.z - dotFrame.min.z) / 2;
-    // With flat top and bottom a Rounded box may give each corner its own radius: then every corner has a dot.
-    const flat = (cornerShape.topBottomFillet ?? 0) <= 1e-4;
-    const own = flat ? normalizeCornerFillets(cornerShape.cornerFillets, largest) : undefined;
+    const own = normalizeCornerFillets(cornerShape.cornerFillets, largest);
+    const [topFillet] = normalizeEndFillets(cornerShape.topBottomFillet, cornerShape.bottomFillet, cornerShape.height);
+    // Individual dots follow the side profile, below the top fillet when present.
+    const cornerY = dotFrame.max.y - (own ? topFillet : 0);
     const corners = own
       ? own.map((radius, index) => ({ key: `corner-radius-${index}`, radius, sx: CORNER_SIGNS[index].sx, sz: CORNER_SIGNS[index].sz }))
       : [{ key: "corner-radius", radius: plainBox ? 0 : Math.min(Math.max(0, cornerShape.cornerFillet ?? DEFAULT_ROUNDED_BOX_CORNER_FILLET), largest), sx: 1, sz: -1 }];
@@ -482,9 +483,9 @@ export function syncTransformOverlay(
     return corners.map(({ key, radius, sx, sz }) => {
       const edgeX = sx > 0 ? dotFrame.max.x - radius : dotFrame.min.x + radius;
       const edgeZ = sz > 0 ? dotFrame.max.z : dotFrame.min.z;
-      const point = project(framePoint(dotFrame, edgeX, dotFrame.max.y, edgeZ));
+      const point = project(framePoint(dotFrame, edgeX, cornerY, edgeZ));
       // Along the edge, into the body: the way the dot may slide to leave room.
-      const inward = project(framePoint(dotFrame, edgeX - sx * largest, dotFrame.max.y, edgeZ));
+      const inward = project(framePoint(dotFrame, edgeX - sx * largest, cornerY, edgeZ));
       const clear = handleClearOfOthers(point, { x: inward.x - point.x, y: inward.y - point.y }, others);
       // The next corner's dot keeps clear of this one too.
       if (clear.visible) others.push(clear);

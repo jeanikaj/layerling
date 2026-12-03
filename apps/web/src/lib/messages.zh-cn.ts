@@ -4813,6 +4813,7 @@ export const MESSAGES_ZH_CN: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "右后拐角",
   "prop.corner.frontRight": "右前拐角",
   "prop.corner.frontLeft": "左前拐角",
+  "prop.sameCornerFillet": "所有拐角使用相同圆角",
   "prop.topBottomFillet": "上/下圆角",
   "prop.endsSeparate": "上/下分别设置",
   "prop.topFillet": "顶部圆角",

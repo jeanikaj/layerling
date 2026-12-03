@@ -3773,6 +3773,7 @@ export const MESSAGES_SL: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Zadnji desni vogal",
   "prop.corner.frontRight": "Sprednji desni vogal",
   "prop.corner.frontLeft": "Sprednji levi vogal",
+  "prop.sameCornerFillet": "Enaka zaokrožitev vseh vogalov",
   "prop.topBottomFillet": "Zaokrožitev zgoraj/spodaj",
   "prop.endsSeparate": "Zgoraj/spodaj ločeno",
   "prop.topFillet": "Zaokrožitev zgoraj",

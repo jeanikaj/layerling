@@ -1224,10 +1224,9 @@ export function cadProfileForShapeKind(shape: WorkplaneShape, designedRound = fa
       const corner = normalizeCornerFillet(shape.cornerFillet ?? DEFAULT_ROUNDED_BOX_CORNER_FILLET, Math.min(width, depth) / 2);
       const [top, bottom] = normalizeEndFillets(shape.topBottomFillet ?? DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET, shape.bottomFillet, shape.height);
       const anyEnd = top > 1e-4 || bottom > 1e-4;
-      // Own radii for each corner count only with flat ends, as in the display.
-      const own = anyEnd ? undefined : normalizeCornerFillets(shape.cornerFillets, Math.min(width, depth) / 2);
+      const own = normalizeCornerFillets(shape.cornerFillets, Math.min(width, depth) / 2);
       // Quality 1 is drawn as a flat chamfer (#239); the exact round would contradict what the view shows.
-      if (normalizeRoundedBoxQuality(shape.roundedBoxQuality) === 1 && (corner > 1e-4 || anyEnd || own?.some((value) => value > 1e-4))) return null;
+      if (normalizeRoundedBoxQuality(shape.roundedBoxQuality) === 1 && (anyEnd || (own ? own.some((value) => value > 1e-4) : corner > 1e-4))) return null;
       const loops = [roundedRectLoop(width, depth, corner, own)];
       // Top and bottom on their own: the top radius is `capFillet` (0 when flat) and the bottom one `capFilletBottom`.
       if (shape.bottomFillet !== undefined && shape.bottomFillet !== null) return { loops, ...(anyEnd ? { capFillet: top, capFilletBottom: bottom } : {}) };

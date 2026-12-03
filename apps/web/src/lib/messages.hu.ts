@@ -3698,6 +3698,7 @@ export const MESSAGES_HU: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Jobb hátsó sarok",
   "prop.corner.frontRight": "Jobb első sarok",
   "prop.corner.frontLeft": "Bal első sarok",
+  "prop.sameCornerFillet": "Azonos lekerekítés minden saroknál",
   "prop.topBottomFillet": "Felső/alsó lekerekítés",
   "prop.endsSeparate": "Felső/alsó külön",
   "prop.topFillet": "Felső lekerekítés",

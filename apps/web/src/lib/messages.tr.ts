@@ -2702,6 +2702,7 @@ export const MESSAGES_TR: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Köşe yarıçapı",
   "prop.portDepth": "Derinlik",
   "prop.cornerFillet": "Köşe yuvarlatma",
+  "prop.sameCornerFillet": "Tüm köşeler için aynı yuvarlatma",
   "prop.topBottomFillet": "Üst/alt yuvarlatma",
   "prop.bentTubeProfile": "Profil",
   "prop.bentTubeInnerProfile": "İç profil",

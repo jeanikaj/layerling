@@ -1,3 +1,4 @@
+import { normalizeCornerFillets } from "@/lib/roundedBoxGeometry";
 import { createLocalId } from "@/lib/localIds";
 import { repairClampedMeshBase } from "@/lib/importedMeshBase";
 import { fieldFormulasEqual } from "@/lib/fieldFormulas";
@@ -21,6 +22,7 @@ export function patchTouchesBodyParameters(patch: Partial<WorkplaneShape>) {
   return (
     MCP_SHAPE_SETTING_KEYS.some((key) => key in patch) ||
     LEGACY_BODY_PARAMETER_KEYS.some((key) => key in patch) ||
+    "cornerFillets" in patch ||
     "width" in patch ||
     "depth" in patch ||
     "height" in patch ||
@@ -605,6 +607,13 @@ export function canonicalizeShape(unrepaired: WorkplaneShape): WorkplaneShape {
     mirrorY: shape.mirrorY || undefined,
     mirrorZ: shape.mirrorZ || undefined,
   };
+  // Early builds stored the front pair in the opposite order.
+  const legacy = next as WorkplaneShape & { roundedBoxCornerFillets?: unknown };
+  if (legacy.roundedBoxCornerFillets !== undefined) {
+    const radii = normalizeCornerFillets(legacy.roundedBoxCornerFillets, Infinity);
+    if (radii && !next.cornerFillets) next.cornerFillets = [radii[0], radii[1], radii[3], radii[2]];
+    delete legacy.roundedBoxCornerFillets;
+  }
   // The Roof (#1931) keeps its three sides and a corner on top, whatever else asks to change them.
   if (shape.kind === "polygon" && shape.polygonRoof) {
     next.sides = 3;

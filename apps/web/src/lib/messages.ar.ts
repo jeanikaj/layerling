@@ -4600,6 +4600,7 @@ export const MESSAGES_AR: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "الزاوية الخلفية اليمنى",
   "prop.corner.frontRight": "الزاوية الأمامية اليمنى",
   "prop.corner.frontLeft": "الزاوية الأمامية اليسرى",
+  "prop.sameCornerFillet": "نفس نصف القطر لكل الزوايا",
   "prop.topBottomFillet": "تنعيم الأعلى/الأسفل",
   "prop.endsSeparate": "الأعلى والأسفل كلٌّ على حدة",
   "prop.topFillet": "تنعيم الأعلى",

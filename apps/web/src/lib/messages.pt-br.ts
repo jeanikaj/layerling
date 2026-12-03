@@ -1549,6 +1549,7 @@ export const MESSAGES_PT_BR: Partial<Record<MessageKey, string>> = {
   "prop.portCorner": "Raio dos cantos",
   "prop.portDepth": "Profundidade",
   "prop.cornerFillet": "Arredondamento dos cantos",
+  "prop.sameCornerFillet": "Mesmo arredondamento para todos os cantos",
   "prop.topBottomFillet": "Arredondamento superior/inferior",
   "prop.bentTubeProfile": "Perfil",
   "prop.bentTubeInnerProfile": "Perfil interno",

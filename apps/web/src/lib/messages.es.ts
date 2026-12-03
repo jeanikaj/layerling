@@ -4973,6 +4973,7 @@ export const MESSAGES_ES: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Esquina trasera derecha",
   "prop.corner.frontRight": "Esquina delantera derecha",
   "prop.corner.frontLeft": "Esquina delantera izquierda",
+  "prop.sameCornerFillet": "Mismo radio para todas las esquinas",
   "prop.topBottomFillet": "Radio arriba/abajo",
   "prop.endsSeparate": "Arriba/abajo por separado",
   "prop.topFillet": "Radio arriba",

@@ -4992,6 +4992,7 @@ export const MESSAGES_RU: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Задний правый угол",
   "prop.corner.frontRight": "Передний правый угол",
   "prop.corner.frontLeft": "Передний левый угол",
+  "prop.sameCornerFillet": "Одинаковое скругление всех углов",
   "prop.topBottomFillet": "Скругление сверху и снизу",
   "prop.endsSeparate": "Сверху и снизу отдельно",
   "prop.topFillet": "Скругление сверху",

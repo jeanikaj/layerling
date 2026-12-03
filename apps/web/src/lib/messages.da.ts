@@ -4662,6 +4662,7 @@ export const MESSAGES_DA: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Hjørne bagerst til højre",
   "prop.corner.frontRight": "Hjørne forrest til højre",
   "prop.corner.frontLeft": "Hjørne forrest til venstre",
+  "prop.sameCornerFillet": "Samme afrunding for alle hjørner",
   "prop.topBottomFillet": "Top/bund-runding",
   "prop.endsSeparate": "Top og bund hver for sig",
   "prop.topFillet": "Runding foroven",

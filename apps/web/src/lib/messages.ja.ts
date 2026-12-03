@@ -4709,6 +4709,7 @@ export const MESSAGES_JA: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "うしろ右の角",
   "prop.corner.frontRight": "前右の角",
   "prop.corner.frontLeft": "前左の角",
+  "prop.sameCornerFillet": "すべての角を同じ半径にする",
   "prop.topBottomFillet": "上下のフィレット",
   "prop.endsSeparate": "上と下を別々に",
   "prop.topFillet": "上のフィレット",

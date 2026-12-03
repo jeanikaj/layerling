@@ -4999,6 +4999,7 @@ export const MESSAGES_NL: Record<MessageKey, string> = {
   "prop.corner.backRight": "Rechterachterhoek",
   "prop.corner.frontRight": "Rechtervoorhoek",
   "prop.corner.frontLeft": "Linkervoorhoek",
+  "prop.sameCornerFillet": "Dezelfde afronding voor alle hoeken",
   "prop.topBottomFillet": "Afronding boven/onder",
   "prop.endsSeparate": "Boven/onder apart",
   "prop.topFillet": "Afronding boven",

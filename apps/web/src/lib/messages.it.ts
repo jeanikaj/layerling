@@ -4958,6 +4958,7 @@ export const MESSAGES_IT: Partial<Record<MessageKey, string>> = {
   "prop.corner.backRight": "Angolo posteriore destro",
   "prop.corner.frontRight": "Angolo anteriore destro",
   "prop.corner.frontLeft": "Angolo anteriore sinistro",
+  "prop.sameCornerFillet": "Stesso arrotondamento per tutti gli angoli",
   "prop.topBottomFillet": "Arrotondamento superiore/inferiore",
   "prop.endsSeparate": "Sopra/sotto separati",
   "prop.topFillet": "Arrotondamento superiore",

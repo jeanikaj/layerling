@@ -5061,6 +5061,7 @@ export const MESSAGES_CS: Record<MessageKey, string> = {
   "prop.corner.backRight": "Pravý zadní roh",
   "prop.corner.frontRight": "Pravý přední roh",
   "prop.corner.frontLeft": "Levý přední roh",
+  "prop.sameCornerFillet": "Stejné zaoblení všech rohů",
   "prop.topBottomFillet": "Zaoblení horní a spodní hrany",
   "prop.endsSeparate": "Horní a spodní zvlášť",
   "prop.topFillet": "Zaoblení horní hrany",
