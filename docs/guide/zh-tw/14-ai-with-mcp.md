@@ -1,19 +1,19 @@
 ---
 title: 用 AI 建模（MCP）
-summary: Gemini、Claude 或 Codex 等 AI 助手如何在已開啟的編輯器中建立與修改形狀、把形狀群組起來，並為檢視畫面拍照。
+summary: Antigravity、Claude 或 Codex 等 AI 助手如何在已開啟的編輯器中建立與修改形狀、把形狀群組起來，並為檢視畫面拍照。
 ---
 
-layerling 內建 MCP 伺服器。MCP 是一種標準，讓 AI 助手能使用其他程式中的工具。透過它，Gemini、Claude 或 Codex 等 AI 用戶端能看到已開啟的編輯器分頁並在其中工作：建立形狀、修改尺寸、群組、切割、為邊做圓角、讀取場景，以及為檢視畫面拍照。你描述零件，AI 負責建立，你在旁邊觀看，隨時都能接手。
+layerling 內建 MCP 伺服器。MCP 是一種標準，讓 AI 助手能使用其他程式中的工具。透過它，Antigravity、Claude 或 Codex 等 AI 用戶端能看到已開啟的編輯器分頁並在其中工作：建立形狀、修改尺寸、群組、切割、為邊做圓角、讀取場景，以及為檢視畫面拍照。你描述零件，AI 負責建立，你在旁邊觀看，隨時都能接手。
 
 AI 用戶端與編輯器之間的橋接**在你自己的電腦上本機執行**。但請留意：AI 讀取的內容，也就是場景與檢視畫面圖片，會像其他任何輸入一樣，傳送到你的 AI 用戶端供應商。
 
 > **重要：** MCP 橋接只存在於你在自己電腦上啟動的開發伺服器。在 layerling.com 以及採用靜態主機代管的安裝中，它是關閉的。自行架設的副本（例如 NAS 上的 Docker 映像檔）可以用存取權杖開啟；參見下文「NAS 或伺服器上的副本」。
 
+> **最簡單的方法：讓你的 AI 來做。**把這個專案的網址 `https://github.com/henmedia/layerling` 交給你的 AI 助理，然後寫：「我想透過 layerling 的 MCP 伺服器和你一起建立 3D 模型。請在我的電腦上把一切設定好。」它會下載並安裝 layerling，自己連上 MCP 伺服器，準備好後告訴你。這需要一個能在你電腦上工作的 AI，例如 Claude 應用程式的 Code 分頁、Claude Code、Codex、Antigravity 或 Grok Build；瀏覽器裡的聊天無法安裝任何東西。如果不成功，請依照下面的步驟操作。
+
 ## 新手逐步指南
 
 你不需要懂任何程式設計。
-
-**最簡單的方法：**把專案網址 `https://github.com/henmedia/layerling` 交給你喜歡的 AI，並請它：「在我的電腦上設定好 layerling，讓我能透過它的 MCP 伺服器和你一起建立 3D 模型。」它會自己下載並安裝所有東西，完成後告訴你。這需要一個能在你電腦上工作的 AI，例如 Claude 應用程式的 Code 分頁、Codex、Antigravity 或 Gemini CLI。瀏覽器裡的聊天做不到，因為它無法在你的電腦上安裝任何東西。
 
 **或者自己動手，在 Windows 上使用 Claude 應用程式，分五步：**
 
@@ -47,6 +47,8 @@ curl -fsSL https://raw.githubusercontent.com/henmedia/layerling/main/scripts/mac
 
 ## 設定
 
+請先試試本章開頭最簡單的方法：把專案網址交給你的 AI，讓它把一切設定好。下面的步驟用於手動設定，或在那樣不成功時使用。
+
 1. 從 [GitHub](https://github.com/henmedia/layerling) 取得 layerling，並在專案資料夾中以 `npm run dev` 啟動。必須安裝 Node.js。在 Windows 上，README 中的快速開始指令會幫你處理。
 2. 開啟一個編輯器分頁，例如 `http://127.0.0.1:3000/?editor=1`。也可以交給 AI：沒有編輯器開啟時，第一個需要編輯器的工具會啟動瀏覽器並開啟編輯器，然後等待它連線。這對你自己電腦上的 layerling 有效；NAS 或伺服器上的副本則需要你自行開啟編輯器。若要關閉這個行為，請為 MCP 伺服器設定 `LAYERLING_MCP_OPEN_EDITOR=0`。
 3. 把你的 AI 用戶端連線到 MCP 伺服器。用戶端會自行以 `node scripts/layerling-mcp-server.mjs` 啟動它。
@@ -63,9 +65,13 @@ Claude Desktop 不會讀取專案檔案。要在它自己的設定中加入伺�
 
 把 `docs/skills/layerling-mcp-skill` 的技能複製到 Codex 的技能資料夾，參考 `docs/mcp/codex-config.example.toml` 把伺服器寫進 Codex 設定，然後重新啟動 Codex。
 
-### Gemini & Antigravity
+### Antigravity
 
-Antigravity 會自動找到 `.agents/skills/layerling-mcp-skill` 中的工作區技能。使用 Gemini CLI 時，把 `docs/skills/layerling-mcp-skill` 的技能複製到全域技能資料夾（`~/.gemini/skills/`），參考 `docs/mcp/gemini-config.example.json` 把伺服器加入設定，然後重新啟動用戶端。
+Google Antigravity（應用程式，以及命令列工具 `agy`）會自動在專案資料夾的 `.agents/skills/layerling-mcp-skill` 中找到技能。伺服器要寫入 Antigravity 的全域設定 `~/.gemini/config/mcp_config.json`（在應用程式中位於 Customizations › Installed › MCP Servers），以 `docs/mcp/antigravity-config.example.json` 為範本，並填入指令碼在你電腦上的絕對路徑；Antigravity 不會讀取專案資料夾裡的伺服器檔案。接著開始新的對話；如果工具沒有出現，請重新啟動 Antigravity。自 2026 年 6 月起，Gemini CLI 已無法再用於個人 Google 帳號，由 Antigravity 取代。
+
+### Grok Build
+
+Grok Build 是 xAI 的命令列工具（`grok`），它也會讀取專案裡的 `.mcp.json`：在 layerling 資料夾中啟動它，伺服器就已接好。在其他位置，用 `grok mcp add layerling -- node /path/to/layerling/scripts/layerling-mcp-server.mjs` 加入，並換成你電腦上的完整路徑。網頁上、其應用程式裡或 X 上的 Grok 聊天做不到這一點，因為它無法在你的電腦上啟動任何程式。我們自己還沒有試過 Grok Build。
 
 各用戶端的詳細說明見 [GitHub 上的 README](https://github.com/henmedia/layerling/blob/main/README.md#layerling-mcp-skill)。
 
@@ -90,9 +96,10 @@ AI 使用的是與你相同的功能，走的也是你在編輯器中操作時�
 | `layerling_hide_others` | 隱藏選取或指定物件以外的所有內容，只佔一步復原 |
 | `layerling_delete_objects` | 刪除物件 |
 | `layerling_move_object` | 把物件移到物件清單中的另一個位置 |
+| `layerling_shape_settings` | 提供一種或多種形狀的設定項目及其單位和限制；AI 在設定之前先查詢 |
 | `layerling_create_shape` | 建立形狀：方塊、圓柱、文字（也能彎曲）、螺紋、齒輪、草圖實體，以及其他所有形狀 |
 | `layerling_import_file` | 像匯入視窗一樣匯入檔案：彩色 OBJ 或 3MF 會依顏色各成一個實體，含多個物件的 3MF 則依物件各成一個實體 |
-| `layerling_add_font` | 為文字新增自訂字型，支援 TrueType、OpenType 或 WOFF 檔案；字型會留在瀏覽器中，設計只保留用到的字母 |
+| `layerling_add_font` | 為文字新增自訂字型，支援 TrueType、OpenType 或 WOFF 檔案；字型會留在瀏覽器中，設計只保留 A 到 Z、a 到 z 以及其他用到的字母 |
 | `layerling_list_fonts` | 列出內建字型與自訂字型，含 id 與名稱 |
 | `layerling_import_mesh` | 把三角網格帶入設計 |
 | `layerling_update_object` | 修改尺寸、位置、顏色、名稱、實體或孔，以及構成該形狀的其他所有設定，包括文字的字母邊緣 |
@@ -104,7 +111,7 @@ AI 使用的是與你相同的功能，走的也是你在編輯器中操作時�
 | `layerling_thread_insert` | 在平面上或圓柱、圓管的外側壁上做出熱熔螺紋嵌件的孔（M2 至 M8、1/4-20 或自訂尺寸），事先檢查孔旁的壁厚與孔後的深度是否足夠；孔仍會以孔的形式與實體群組在一起 |
 | `layerling_magnet_pocket` | 在平面或圓柱、圓管外壁上為圓形磁鐵（2 × 1 到 12 × 3 公釐或自訂尺寸）挖槽，下方帶較窄的膠槽，檢查方式相同，並在此處貼合的零件上正對著挖同樣的槽；每個槽都是與零件編組的孔 |
 | `layerling_sweep_sketch` | 沿著由點構成的路徑，把矩形或圓形斷面掃掠成一個精確實體；封閉路徑會形成圓環 |
-| `layerling_push_face` | 把平面推出，或在其中挖出凹槽，可設定距邊緣的內縮與轉角半徑；新零件是與實體群組在一起的草圖實體 |
+| `layerling_push_face` | 把平面推出，或在其中挖出凹槽，也可同時處理同一實體的多個面（`targetFaces`），可設定距邊緣的內縮與轉角半徑；新零件是與實體群組在一起的草圖實體 |
 | `layerling_paint` | 為多色列印給實體的部分表面上自己的顏色（上色）：把面填色到銳利邊緣、圓斑，或在平面檢視中畫的套索；橡皮擦、全部清除；隨實體儲存，並在 3MF 中寫成已上色的面 |
 | `layerling_support_rib` | 在以一條稜邊傾斜列印的零件下表面下方立一條薄支撐肋，帶一層高的連接橋（支撐肋） |
 | `layerling_stencil_bridges` | 用與板組合在一起、寬度和高度可設的連接橋固定文字穿透的板中會掉出的部分（模板連接橋） |
@@ -129,8 +136,9 @@ AI 使用的是與你相同的功能，走的也是你在編輯器中操作時�
 | `layerling_split_objects` | 用平面把實體或孔切成兩半 |
 | `layerling_list_edges` | 列出一個物件真實的 CAD 邊 |
 | `layerling_apply_edge_treatment` | 對選定的邊倒角或圓角 |
+| `layerling_change_edge_treatment` | 給已有的倒角或圓角換一個尺寸；較新的會重新套用 |
 | `layerling_hollow_object` | 以均勻壁厚抽殼實體 |
-| `layerling_cut_out` | 從一個實體中挖出另一個實體使兩者配合：零件保留，依間隙放大的副本從另一個實體中減去 |
+| `layerling_cut_out` | 從一個實體中挖出另一個實體使兩者配合：零件保留，依間隙放大的副本從另一個實體中減去；使用 `keepBoth` 時零件作為切割形狀，實體在原位切成兩部分 |
 | `layerling_punch` | 沿 x、y 或 z 把一個實體的輪廓筆直沖穿另一個實體；沖頭保留，且不必接觸它 |
 | `layerling_offset_object` | 移動實體的所有面以得到配合間隙：放大或縮小實體，或把放大的副本作為孔加入，或只移動側面 |
 | `layerling_list_faces` | 列出精確實體的面 |
@@ -143,6 +151,7 @@ AI 使用的是與你相同的功能，走的也是你在編輯器中操作時�
 | `layerling_create_qr_code` | 從文字或網址產生 QR Code，就像形狀庫中的 {{ui:shape.qrCode}}——可只留 QR Code 本身、在平台上凸起或雕刻，並設定糾錯等級、寬度、高度與靜區，也能指定做成孔；模組小於 0.8 mm 時會提出警告 |
 | `layerling_create_sbc_board` | 放置按實際尺寸的 SBC 主機板，就像形狀庫中的 {{ui:shape.sbcBoard}}——Raspberry Pi 5、4、3 B+、Zero 2 W 或 BIGTREETECH Pi，帶孔和接頭，可設定邊緣接頭的間隙與位置，也可作為孔來切割外殼 |
 | `layerling_create_fan` | 放置按實際尺寸的風扇，就像形狀庫中的 {{ui:shape.fan}}——5015 鼓風機或 30 x 10 軸流風扇；進風口、出風口和螺絲孔可以向外延伸以切穿牆壁 |
+| `layerling_create_folding_handle` | 放置一個折疊提把，就像形狀庫中的 {{ui:shape.foldingHandle}}：連同支座和銷軸一次列印組裝完成，可放在面上或嵌入自帶的托槽 |
 | `layerling_reference_image` | 像 {{ui:import.referenceImage}} 一樣從圖片新增參考圖片，或移動、旋轉、校準（圖片上的兩個點及其實際距離）、淡化或鎖定參考圖片——這是一種永遠不會被匯出或列印的輔助參考；`trace` 將其暗部或亮部變為立在其上的草圖實體 |
 | `layerling_measure_section` | 在兩點之間的剖切平面上量測，兩點會吸附到輪廓——壁厚、間隙、配合 |
 | `layerling_show_overhangs` | 開啟或關閉懸垂剖面線、設定角度，並回報每個實體需要支撐的面積 |
@@ -162,7 +171,7 @@ AI 使用的是與你相同的功能，走的也是你在編輯器中操作時�
 | `layerling_remove_notes` | 依 id 刪除備註 |
 | `layerling_inspect_errors` | 顯示最後一則訊息與最後一個錯誤，以及本次工作階段的訊息與錯誤 |
 | `layerling_wrap_around_cylinder` | 把平放的實體（例如 SVG 或文字）包覆到圓柱上，可向外，或向內作為雕刻 |
-| `layerling_take_rotation_as_zero` | 把旋轉後的網格的目前姿態設為零：實體保持原位，角度為 0 |
+| `layerling_take_rotation_as_zero` | 把旋轉後的網格的目前姿態設為零：實體保持原位，角度為 0；普通的群組會在原位重新組合，各部件保留尺寸 |
 | `layerling_texture_surface` | 為實體加上表面紋理：凹槽、滾花、蜂巢或凸點，用於止滑或美觀，之後仍可修改或移除 |
 | `layerling_simplify_mesh` | 減少匯入網格的三角面數量，可縮減到某個百分比，或指定三角面數 |
 | `layerling_make_exact` | 將匯入網格轉為精確的 CAD 實體：平面、圓柱面、圓錐面、球面和圓環面成為真正的面，邊能乾淨地倒圓角，STEP 也會帶上它們 |
@@ -186,8 +195,10 @@ AI 使用的是與你相同的功能，走的也是你在編輯器中操作時�
 | `layerling_restore_from_history` | 把物件（也包括群組內的部件）從較早的狀態以副本帶回設計，就像歷史記錄檢視的「帶入設計」——復原時一步就能撤回 |
 | `layerling_export_section_svg` | 以 1:1 的 SVG 回傳剖切平面上的輪廓，所用實體與匯出時相同 |
 | `layerling_sketch_from_section` | 用剖切平面上的輪廓建立一個位於切口上的草圖：在編輯器中開啟以便修改，或立即建構為指定高度的實體 |
+| `layerling_sketch_from_face` | 用物件某個平整側面的輪廓（包括其中的孔）建立一個位於該側面上的草圖：在編輯器中開啟以便修改，或立即建構為指定高度的實體 |
+| `layerling_sketch_from_outline` | 用整個物件垂直投影到目前工作平面上的輪廓建立位於該平面上的草圖：在編輯器中開啟以便修改，或直接依給定高度產生實體 |
 | `layerling_export_drawing` | 製作「2D」匯出的工程圖：在 ISO 圖紙上以 1:1 繪出三個視圖，標註整體尺寸並附圓孔表格，可輸出 SVG 文字或 PDF |
-| `layerling_export_mesh` | 寫出匯出視窗的檔案，可為 STL、3MF、OBJ、SVG（俯視、底面輪廓或可見邊）或用於雷射切割的 DXF，所用實體相同；可寫到這台電腦上的路徑，或以 base64 回傳 |
+| `layerling_export_mesh` | 寫出匯出視窗的檔案，可為 STL、3MF、OBJ、SVG（俯視、底面輪廓、可見邊或目前視圖的線條）或用於雷射切割的 DXF，所用實體相同；可寫到這台電腦上的路徑，或以 base64 回傳 |
 | `layerling_save_project` | 把整個可編輯設計儲存成 .lyl 檔，寫到執行 MCP 伺服器的那台電腦上的路徑，不會跳出對話方塊；既有檔案只有在指定 `overwrite` 時才會被取代，寫入時會先經過暫存檔，而編輯器中 Ctrl+S 的目標維持不變 |
 | `layerling_open_project` | 從執行 MCP 伺服器的那台電腦上的路徑開啟已儲存的 .lyl 檔，成為一個新設計，就像你自己開啟該檔案一樣；新設計與檔案沒有關聯，要把修改寫回去，請用 `layerling_save_project` 寫到同一路徑並指定 `overwrite` |
 | `layerling_list_attachments` | 列出附加到設計的檔案（名稱、類型、大小），與「Attachments」面板顯示的一致 |

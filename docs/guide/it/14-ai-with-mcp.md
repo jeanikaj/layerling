@@ -1,19 +1,19 @@
 ---
 title: Progettare con un’IA (MCP)
-summary: Come un assistente IA, per esempio Gemini, Claude o Codex, crea e modifica forme, le raggruppa e acquisisce immagini della vista nell’editor aperto.
+summary: Come un assistente IA, per esempio Antigravity, Claude o Codex, crea e modifica forme, le raggruppa e acquisisce immagini della vista nell’editor aperto.
 ---
 
-layerling include un server MCP. MCP è uno standard che permette a un assistente IA di usare strumenti in altri programmi. Grazie a questo server, un client IA come Gemini, Claude o Codex può vedere una scheda dell’editor aperta e lavorarci: crea forme, ne modifica le dimensioni, le raggruppa, le taglia, arrotonda gli spigoli, legge la scena e acquisisce immagini della vista. Tu descrivi il pezzo, l’IA lo costruisce e tu puoi seguirla e intervenire in qualsiasi momento.
+layerling include un server MCP. MCP è uno standard che permette a un assistente IA di usare strumenti in altri programmi. Grazie a questo server, un client IA come Antigravity, Claude o Codex può vedere una scheda dell’editor aperta e lavorarci: crea forme, ne modifica le dimensioni, le raggruppa, le taglia, arrotonda gli spigoli, legge la scena e acquisisce immagini della vista. Tu descrivi il pezzo, l’IA lo costruisce e tu puoi seguirla e intervenire in qualsiasi momento.
 
 Il collegamento tra il client IA e l’editor funziona **in locale sul tuo computer**. Tieni però presente che ciò che l’IA legge — la scena e le immagini della vista — viene inviato al fornitore del client IA, come qualsiasi altro dato inserito in quel servizio.
 
 > **Importante:** il collegamento MCP è disponibile nel server di sviluppo che avvii tu sul computer. È disattivato su layerling.com e nelle installazioni con hosting statico. Una copia ospitata da te, per esempio l’immagine Docker su un NAS, può attivarlo con un token di accesso; vedi «Una copia su NAS o server» più avanti.
 
+> **La via più semplice: chiedilo alla tua IA.** Dai al tuo assistente IA l'indirizzo di questo progetto, `https://github.com/henmedia/layerling`, e scrivi: «Voglio costruire modelli 3D con te in layerling tramite il suo server MCP. Per favore, configura tutto sul mio computer». Scarica e installa layerling, si collega da sola al server MCP e ti avvisa quando tutto è pronto. Serve un'IA che possa lavorare sul tuo computer, come la scheda Code dell'app Claude, Claude Code, Codex, Antigravity o Grok Build; una chat nel browser non può installare nulla. Se non funziona, segui i passaggi qui sotto.
+
 ## Passo dopo passo per principianti
 
 Per questo non serve sapere nulla di programmazione.
-
-**La via più breve:** dai alla tua IA preferita l'indirizzo del progetto, `https://github.com/henmedia/layerling`, e chiedile: «Configura layerling sul mio computer, così posso costruire modelli 3D con te tramite il suo server MCP». Scarica e installa tutto da sola e ti avvisa quando ha finito. Funziona con un'IA che può lavorare sul tuo computer, come la scheda Code dell'app Claude, Codex, Antigravity o Gemini CLI. Una chat nel browser non può farlo, perché non può installare nulla sul tuo computer.
 
 **Oppure fallo da te, su Windows con l'app Claude, in cinque passi:**
 
@@ -47,6 +47,8 @@ Se mancano Git o Node.js, ti dice cosa installare (macOS offre Git in una finest
 
 ## Configurazione
 
+Prova prima la via più semplice, all'inizio di questo capitolo: dai alla tua IA l'indirizzo del progetto e lascia che configuri tutto. I passaggi qui sotto servono per farlo a mano, o se quella via non funziona.
+
 1. Scarica layerling da [GitHub](https://github.com/henmedia/layerling) e avvialo nella cartella del progetto con `npm run dev`. Devi avere installato Node.js. Su Windows, la riga di avvio rapido nel README si occupa di installare ciò che serve.
 2. Apri una scheda dell’editor, per esempio `http://127.0.0.1:3000/?editor=1`. Puoi lasciare che se ne occupi l’IA: se non c’è un editor aperto, il primo strumento che ne ha bisogno avvia il browser con l’editor e attende che si colleghi. Funziona con layerling sul tuo computer; per una copia su NAS o server devi aprire tu l’editor. Per disattivare questa funzione nel server MCP, imposta `LAYERLING_MCP_OPEN_EDITOR=0`.
 3. Collega il client IA al server MCP. Il client avvia il server con `node scripts/layerling-mcp-server.mjs`.
@@ -63,9 +65,13 @@ Claude Desktop non legge i file del progetto. Inserisci il server nella sua conf
 
 Copia la skill da `docs/skills/layerling-mcp-skill` nella cartella delle skill di Codex, aggiungi il server alla configurazione di Codex usando `docs/mcp/codex-config.example.toml` e riavvia Codex.
 
-### Gemini e Antigravity
+### Antigravity
 
-Antigravity rileva automaticamente la skill dell’area di lavoro in `.agents/skills/layerling-mcp-skill`. Per Gemini CLI, copia la skill da `docs/skills/layerling-mcp-skill` nella cartella globale delle skill (`~/.gemini/skills/`), aggiungi il server alle impostazioni usando `docs/mcp/gemini-config.example.json` e riavvia il client.
+Google Antigravity (l’app, e `agy` dalla riga di comando) trova da solo la skill nella cartella del progetto, in `.agents/skills/layerling-mcp-skill`. Il server va inserito nella configurazione globale di Antigravity, `~/.gemini/config/mcp_config.json` (nell’app in Customizations › Installed › MCP Servers), usando come modello `docs/mcp/antigravity-config.example.json` con il percorso assoluto dello script sul tuo computer; Antigravity non legge un file del server nella cartella del progetto. Poi apri una nuova conversazione e, se gli strumenti non compaiono, riavvia Antigravity. Da giugno 2026 Gemini CLI non funziona più con gli account Google personali; Antigravity lo sostituisce.
+
+### Grok Build
+
+Grok Build, lo strumento a riga di comando di xAI (`grok`), legge anche il `.mcp.json` del progetto: avvialo nella cartella di layerling e il server è già lì. Altrove aggiungilo con `grok mcp add layerling -- node /path/to/layerling/scripts/layerling-mcp-server.mjs`, con il percorso completo sul tuo computer. La chat di Grok sul sito, nella sua app o su X non può farlo, perché non può avviare nulla sul tuo computer. Non abbiamo ancora provato Grok Build di persona.
 
 Le istruzioni dettagliate per ciascun client sono nel [README su GitHub](https://github.com/henmedia/layerling/blob/main/README.md#layerling-mcp-skill).
 
@@ -90,9 +96,10 @@ L’IA usa le stesse funzioni che hai a disposizione, attraverso lo stesso perco
 | `layerling_hide_others` | Nasconde tutto tranne la selezione o gli oggetti indicati, in un solo passo di annullamento. |
 | `layerling_delete_objects` | Elimina gli oggetti. |
 | `layerling_move_object` | sposta un oggetto in un altro punto dell'elenco degli oggetti |
+| `layerling_shape_settings` | Fornisce le impostazioni di uno o più tipi di forma, con unità e limiti; l’IA le consulta prima di impostarle |
 | `layerling_create_shape` | Crea una forma: cubo, cilindro, testo (anche curvo), filettatura, ingranaggio, corpo da schizzo e tutte le altre forme. |
 | `layerling_import_file` | Importa un file come fa la finestra di importazione: un OBJ o 3MF a colori diventa un corpo per colore; un 3MF con più oggetti diventa un corpo per oggetto. |
-| `layerling_add_font` | Aggiunge un font personalizzato per il testo da un file TrueType, OpenType o WOFF. Il font resta nel browser e il progetto conserva solo le lettere che usa. |
+| `layerling_add_font` | Aggiunge un font personalizzato per il testo da un file TrueType, OpenType o WOFF. Il font resta nel browser e il progetto conserva solo le lettere dalla A alla Z, dalla a alla z e le altre che usa. |
 | `layerling_list_fonts` | Elenca i font integrati e quelli personalizzati, con ID e nome. |
 | `layerling_import_mesh` | Importa nel progetto una mesh di triangoli. |
 | `layerling_update_object` | Modifica dimensioni, posizione, colore, nome, tipo pieno o foro e tutte le altre proprietà della forma, compreso il bordo delle lettere di un testo. |
@@ -104,7 +111,7 @@ L’IA usa le stesse funzioni che hai a disposizione, attraverso lo stesso perco
 | `layerling_thread_insert` | Crea il foro per un inserto filettato a caldo (da M2 a M8, 1/4-20 o una misura personalizzata) su una faccia piana o sulla parete esterna di un cilindro o di un tubo, dopo aver verificato che la parete accanto al foro e la profondità dietro siano sufficienti; il foro resta tale e viene raggruppato con il corpo. |
 | `layerling_magnet_pocket` | scava una sede per un magnete tondo (da 2 × 1 a 12 × 3 mm o misura propria) con un pozzetto per la colla più stretto sotto, in una faccia piana o nella parete esterna di un cilindro o tubo, dopo lo stesso controllo, e la stessa sede di fronte nel pezzo che tocca; ognuna resta un foro raggruppato con il suo pezzo |
 | `layerling_sweep_sketch` | Estende una sezione rettangolare o circolare lungo un percorso di punti, creando un corpo esatto; se il percorso è chiuso, crea un anello. |
-| `layerling_push_face` | Estende una faccia piana o crea una tasca al suo interno, impostando un margine dal bordo e il raggio degli angoli; la nuova parte è un corpo da schizzo raggruppato con il corpo originale. |
+| `layerling_push_face` | Estende una faccia piana o crea una tasca al suo interno, anche su più facce di uno stesso corpo insieme (`targetFaces`), impostando un margine dal bordo e il raggio degli angoli; la nuova parte è un corpo da schizzo raggruppato con il corpo originale. |
 | `layerling_paint` | dipinge parti di un corpo in colori propri per stampare in più colori (Dipingi): riempire una faccia fino agli spigoli vivi, una macchia rotonda o un lazo tracciato in una vista piana; cancellare, togliere tutto; salvato con il corpo e scritto in un 3MF come facce dipinte |
 | `layerling_support_rib` | mette una nervatura di supporto sottile sotto la faccia inferiore di un pezzo stampato inclinato su uno spigolo, con ponti alti un layer (Nervatura di supporto) |
 | `layerling_stencil_bridges` | trattiene le parti di una piastra attraversata da un testo che cadrebbero, con ponticelli raggruppati con la piastra, larghi e alti come indicato (Ponticelli per stencil) |
@@ -129,8 +136,9 @@ L’IA usa le stesse funzioni che hai a disposizione, attraverso lo stesso perco
 | `layerling_split_objects` | Taglia a metà solidi o fori con un piano. |
 | `layerling_list_edges` | Elenca gli spigoli CAD reali di un oggetto. |
 | `layerling_apply_edge_treatment` | Applica smussi o raccordi agli spigoli selezionati. |
+| `layerling_change_edge_treatment` | Dà un'altra misura a uno smusso o raccordo esistente; quelli più recenti vengono riapplicati. |
 | `layerling_hollow_object` | Svuota un corpo mantenendo pareti di spessore uniforme. |
-| `layerling_cut_out` | ritaglia un solido da un altro perché combacino: la parte resta, una copia ingrandita del gioco viene sottratta all'altro corpo |
+| `layerling_cut_out` | ritaglia un solido da un altro perché combacino: la parte resta, una copia ingrandita del gioco viene sottratta all'altro corpo; con `keepBoth` la parte è una forma di taglio e il corpo viene tagliato in due pezzi sul posto |
 | `layerling_punch` | punzona il contorno di un solido, visto lungo x, y o z, dritto attraverso un altro; il punzone resta e non deve toccarlo |
 | `layerling_offset_object` | sposta tutte le facce di un corpo per il gioco di un accoppiamento: lo ingrandisce o riduce, o aggiunge la copia ingrandita come vuoto, o sposta solo i lati |
 | `layerling_list_faces` | Elenca le facce di un corpo CAD esatto. |
@@ -143,6 +151,7 @@ L’IA usa le stesse funzioni che hai a disposizione, attraverso lo stesso perco
 | `layerling_create_qr_code` | Crea un codice QR da un testo o da un indirizzo web, come {{ui:shape.qrCode}} nella raccolta di forme: il solo codice, in rilievo su una piastra oppure inciso, con correzione degli errori, larghezza, altezza e zona libera; può anche creare un foro. Avvisa se un modulo è più piccolo di 0,8 mm. |
 | `layerling_create_sbc_board` | Posiziona una scheda SBC in grandezza reale, come {{ui:shape.sbcBoard}} nella raccolta di forme: Raspberry Pi 5, 4, 3 B+, Zero 2 W o BIGTREETECH Pi, con fori e connettori, il gioco attorno ai connettori sul bordo, la posizione e come foro per ritagliare un case |
 | `layerling_create_fan` | Posiziona una ventola in grandezza reale, come {{ui:shape.fan}} nella raccolta di forme: la radiale 5015 o l'assiale 30 x 10; ingresso, uscita e fori delle viti possono sporgere per attraversare una parete |
+| `layerling_create_folding_handle` | posiziona una maniglia ribaltabile, come {{ui:shape.foldingHandle}} nella raccolta di forme: stampata già montata con supporti e perni, su una faccia o incassata in una vaschetta sua |
 | `layerling_reference_image` | aggiunge un'immagine di riferimento da un'immagine, come {{ui:import.referenceImage}}, oppure ne sposta, ruota, calibra (due punti dell'immagine e la loro distanza reale), rende trasparente o blocca una: una guida che non viene mai esportata né stampata; `trace` trasforma la parte scura o chiara in un corpo di schizzo appoggiato sopra |
 | `layerling_measure_section` | Misura su un piano di sezione tra due punti agganciati al contorno: spessore delle pareti, spazi e accoppiamenti. |
 | `layerling_show_overhangs` | Attiva o disattiva la visualizzazione dei sovrasbalzi, ne imposta l’angolo e indica per ogni corpo l’area che richiederebbe supporti. |
@@ -162,7 +171,7 @@ L’IA usa le stesse funzioni che hai a disposizione, attraverso lo stesso perco
 | `layerling_remove_notes` | elimina note per id |
 | `layerling_inspect_errors` | Mostra l’ultimo messaggio e l’ultimo errore, oltre a tutti i messaggi e gli errori della sessione. |
 | `layerling_wrap_around_cylinder` | Avvolge attorno a un cilindro un corpo appoggiato in piano, per esempio un SVG o un testo, verso l’esterno oppure verso l’interno come incisione. |
-| `layerling_take_rotation_as_zero` | usa come zero la posizione attuale di una mesh ruotata: il corpo non si muove, i suoi angoli sono 0 |
+| `layerling_take_rotation_as_zero` | usa come zero la posizione attuale di una mesh ruotata: il corpo non si muove, i suoi angoli sono 0; un gruppo semplice viene raggruppato di nuovo dove si trova, i suoi pezzi mantengono le misure |
 | `layerling_texture_surface` | Applica una texture di superficie a un corpo: scanalature, zigrinatura, nido d’ape o bugnature, per una presa migliore o per l’aspetto, e in seguito la modifica o la rimuove. |
 | `layerling_simplify_mesh` | Riduce il numero di triangoli di una mesh importata, mantenendo una percentuale o un numero preciso di triangoli. |
 | `layerling_make_exact` | Trasforma una mesh importata in un corpo CAD esatto: piani, cilindri, coni, sfere e tori diventano facce vere, così gli spigoli si arrotondano in modo pulito e STEP li porta. |
@@ -186,8 +195,10 @@ L’IA usa le stesse funzioni che hai a disposizione, attraverso lo stesso perco
 | `layerling_restore_from_history` | Ripristina nel progetto come copie gli oggetti di uno stato precedente, comprese le parti all’interno dei gruppi, come «Inserisci nel progetto» nella vista Cronologia; l’operazione è un singolo passaggio annullabile. |
 | `layerling_export_section_svg` | Restituisce in formato SVG, in scala 1:1, i contorni sul piano di sezione, usando gli stessi corpi dell’esportazione. |
 | `layerling_sketch_from_section` | Crea uno schizzo dai contorni su un piano di sezione, appoggiato sulla sezione: aperto nell'editor per modificarlo, oppure costruito subito come corpo di un'altezza data. |
+| `layerling_sketch_from_face` | crea uno schizzo dal contorno di un lato piano di un oggetto, fori compresi, appoggiato su quel lato: aperto nell'editor per modificarlo, oppure costruito subito come corpo di un'altezza data. |
+| `layerling_sketch_from_outline` | crea uno schizzo dal contorno di oggetti interi visti perpendicolarmente al piano di lavoro attuale, appoggiato su di esso: aperto nell'editor da modificare, o costruito subito come corpo di un'altezza data |
 | `layerling_export_drawing` | Crea il disegno tecnico dell’esportazione «2D»: tre viste in scala 1:1 su un foglio ISO, con dimensioni complessive e tabella dei fori circolari, in formato SVG testuale o PDF. |
-| `layerling_export_mesh` | Esporta i corpi della finestra di esportazione in formato STL, 3MF, OBJ, SVG (vista dall’alto, impronta o spigoli visibili) o DXF per il taglio laser, in un percorso del computer o come base64. |
+| `layerling_export_mesh` | Esporta i corpi della finestra di esportazione in formato STL, 3MF, OBJ, SVG (vista dall’alto, impronta, spigoli visibili o la vista attuale come linee) o DXF per il taglio laser, in un percorso del computer o come base64. |
 | `layerling_save_project` | Salva l’intero progetto modificabile come file `.lyl` in un percorso del computer su cui è in esecuzione il server MCP, senza finestra di dialogo. Un file esistente viene sostituito solo con `overwrite`; il salvataggio avviene tramite un file temporaneo e non modifica la destinazione di [[Ctrl]]+[[S]] nell’editor. |
 | `layerling_open_project` | Apre come nuovo progetto un file `.lyl` salvato, da un percorso del computer su cui è in esecuzione il server MCP, come quando apri tu il file. Il nuovo progetto non è collegato al file: per riscrivere le modifiche si usa `layerling_save_project` con lo stesso percorso e `overwrite`. |
 | `layerling_list_attachments` | elenca i file allegati al progetto (nome, tipo, dimensione), come li mostra il pannello Attachments |

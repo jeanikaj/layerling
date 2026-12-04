@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { SelectionInspector, ShapeInspector } from "@/components/workplane/ShapeInspector";
+import { gridfinityPlan } from "@/lib/gridfinityGeometry";
 import { makeShapeFromAsset, toolbarShapeAssets } from "@/lib/shapeCatalog";
 import { DEFAULT_SNAP_GRID, DEFAULT_WORKPLANE_WORKSPACE } from "@/lib/workplaneSettings";
 import type { WorkplaneShape } from "@/types/layerling";
@@ -15,12 +16,14 @@ import type { WorkplaneShape } from "@/types/layerling";
  * drawer rows show the drawer a baseplate fills and fit it to one typed in. The corner radius
  * row (#856) rounds the plate's outer corners less, down to square. The large plate switch
  * (#1061) lets a baseplate take up to 12 units, and the Swallowtail switch (#1061) puts it on a floor
- * with pockets for keys, which Add keys lays out beside it with the clearance set under the switch.
+ * with pockets for keys, which Add keys lays out beside it with the clearance set under the switch. The Magnet holes
+ * switch above it (Discussion #2236) puts the plate on a floor with a hole in each corner of every socket.
  * A plate larger than the chosen printer's bed is offered a split into plates that fit it (#1388), joined by
  * clips when it has clip notches, or by GridFlock's puzzle when that is switched on, its fit set under the switch.
  * A plate fitted into an outline (#1061) has its size in mm and a switch to take the outline away; a
  * baseplate and another shape selected together offer the fit. A padded plate's buttons put all the padding
- * of one direction on one side in one change, the plate keeping its size and its place (Discussion #2078).
+ * of one direction on one side in one change, the plate keeping its size and its place, and a switch puts half cells
+ * into any padding of 21 mm or more (Discussion #2078).
  */
 beforeAll(() => {
   // jsdom lays nothing out; the panel only scrolls itself back to the top.
@@ -52,6 +55,7 @@ function mount(fields: Partial<WorkplaneShape>, onUpdate: (patch: Partial<Workpl
 
 const rowNamed = (panel: HTMLElement, name: string) => [...panel.querySelectorAll<HTMLLabelElement>("label.range-property")].find((row) => row.querySelector(".range-property-name")?.textContent === name);
 const toggleNamed = (panel: HTMLElement, name: string) => [...panel.querySelectorAll<HTMLLabelElement>("label.check-property")].find((row) => row.textContent === name);
+const buttonNamed = (panel: HTMLElement, name: string) => [...panel.querySelectorAll<HTMLButtonElement>("button.property-subheading-action")].find((button) => button.textContent === name);
 const hintOf = (panel: HTMLElement, name: string) => rowNamed(panel, name)!.nextElementSibling!.textContent;
 
 function type(input: HTMLInputElement, value: string) {
@@ -124,7 +128,6 @@ describe("a Gridfinity baseplate's padding in its settings", () => {
 });
 
 describe("a Gridfinity baseplate's padding moved to one side (Discussion #2078)", () => {
-  const buttonNamed = (panel: HTMLElement, name: string) => [...panel.querySelectorAll<HTMLButtonElement>("button.property-subheading-action")].find((button) => button.textContent === name);
   const moves = ["All at the back", "All at the front", "All on the left", "All on the right"];
   // A drawer 230 mm deep: 5 units and 9.75 mm at the back and the front.
   const even = { ...plate, depth: 229.5, gridfinityPaddingBack: 9.75, gridfinityPaddingFront: 9.75 };
@@ -251,6 +254,23 @@ describe("a Gridfinity baseplate's Swallowtail switch (#1061)", () => {
     expect(rowNamed(mount(plate), "Key clearance")).toBeUndefined();
   });
 
+  it("shows Corner pockets only right under the Swallowtail switch while that is on, and a click on it changes that setting alone", () => {
+    const corners = "Corner pockets only";
+    const updates: Partial<WorkplaneShape>[] = [];
+    expect(toggleNamed(mount(plate), corners)).toBeUndefined();
+    act(() => root?.unmount());
+    const on = mount({ ...plate, height: 7.4, gridfinitySwallowtail: true }, (patch) => updates.push(patch));
+    const row = toggleNamed(on, corners)!;
+    expect(toggleNamed(on, swallowtail)!.nextElementSibling).toBe(row);
+    expect(row.querySelector("input")!.checked).toBe(false);
+    act(() => row.querySelector("input")!.click());
+    act(() => root?.unmount());
+    const set = mount({ ...plate, height: 7.4, gridfinitySwallowtail: true, gridfinitySwallowtailCorners: true }, (patch) => updates.push(patch));
+    expect(toggleNamed(set, corners)!.querySelector("input")!.checked).toBe(true);
+    act(() => toggleNamed(set, corners)!.querySelector("input")!.click());
+    expect(updates).toEqual([{ gridfinitySwallowtailCorners: true }, { gridfinitySwallowtailCorners: false }]);
+  });
+
   it("says what the plate becomes, and offers Add keys when the editor hands it in and hands the click on", () => {
     let made = 0;
     const on = { ...plate, height: 7.4, gridfinitySwallowtail: true };
@@ -266,6 +286,48 @@ describe("a Gridfinity baseplate's Swallowtail switch (#1061)", () => {
     expect(addKeys(bare)).toBeUndefined();
     act(() => root?.unmount());
     expect(mount(plate).textContent).not.toContain("7.4 mm tall");
+  });
+});
+
+describe("a Gridfinity baseplate's Magnet holes switch (Discussion #2236)", () => {
+  const magnets = "Magnet holes";
+  const hint = "Magnet holes: the plate stands on a 3.6 mm floor";
+
+  it("shows the switch on a baseplate, off and right above Swallowtail, and none on a plate fitted to an outline", () => {
+    const panel = mount(plate);
+    const toggle = toggleNamed(panel, magnets)!;
+    expect(toggle.querySelector("input")!.checked).toBe(false);
+    expect(toggle.nextElementSibling).toBe(toggleNamed(panel, "Swallowtail"));
+    act(() => root?.unmount());
+    const l = [{ x: -84, z: -84 }, { x: 84, z: -84 }, { x: 84, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 84 }, { x: -84, z: 84 }];
+    expect(toggleNamed(mount({ ...plate, width: 168, depth: 168, gridfinityOutline: l }), magnets)).toBeUndefined();
+  });
+
+  it("switching it on or off is one change with the plate's height, 8.6 or 5 mm, and 7.4 with Swallowtail", () => {
+    const updates: Partial<WorkplaneShape>[] = [];
+    const off = mount(plate, (patch) => updates.push(patch));
+    act(() => toggleNamed(off, magnets)!.querySelector("input")!.click());
+    act(() => root?.unmount());
+    const on = mount({ ...plate, height: 8.6, gridfinityMagnets: true, gridfinitySwallowtail: true }, (patch) => updates.push(patch));
+    act(() => toggleNamed(on, magnets)!.querySelector("input")!.click());
+    act(() => root?.unmount());
+    const alone = mount({ ...plate, height: 8.6, gridfinityMagnets: true }, (patch) => updates.push(patch));
+    act(() => toggleNamed(alone, magnets)!.querySelector("input")!.click());
+    expect(updates).toHaveLength(3);
+    expect(updates[0]).toMatchObject({ gridfinityMagnets: true, width: 252, depth: 42, height: 8.6 });
+    expect(updates[1]).toMatchObject({ gridfinityMagnets: false, width: 252, depth: 42, height: 7.4 });
+    expect(updates[2]).toMatchObject({ gridfinityMagnets: false, width: 252, depth: 42, height: 5 });
+  });
+
+  it("says under the settings what the switch does while it is on, and not on a bin with magnet holes or a plate fitted to an outline", () => {
+    expect(mount({ ...plate, height: 8.6, gridfinityMagnets: true }).textContent).toContain(hint);
+    act(() => root?.unmount());
+    expect(mount(plate).textContent).not.toContain(hint);
+    act(() => root?.unmount());
+    expect(mount({ gridfinityType: "bin", gridfinityMagnets: true }).textContent).not.toContain(hint);
+    act(() => root?.unmount());
+    const l = [{ x: -84, z: -84 }, { x: 84, z: -84 }, { x: 84, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 84 }, { x: -84, z: 84 }];
+    expect(mount({ ...plate, width: 168, depth: 168, gridfinityOutline: l, gridfinityMagnets: true }).textContent).not.toContain(hint);
   });
 });
 
@@ -469,5 +531,87 @@ describe("a Gridfinity baseplate's clip notches in its settings", () => {
     expect(counts).toEqual([1, 5]);
     act(() => toggleNamed(five, addClips)!.querySelector("input")!.click());
     expect(counts).toEqual([1, 5, 0]);
+  });
+
+  // The plate of issue #2294: 7 x 12 units filling a drawer of 295 x 520 mm, so every side has padding.
+  const filled = { ...plate, gridfinityLargePlate: true, width: 294.5, depth: 519.5, gridfinityPaddingLeft: 0.25, gridfinityPaddingRight: 0.25, gridfinityPaddingBack: 7.75, gridfinityPaddingFront: 7.75, gridfinityClipNotches: true };
+  const none = "No clip notches yet: every side of this plate has padding";
+
+  it("says under the switch why a plate with padding on every side has no notches, whatever its size, and what to do", () => {
+    const panel = mount(filled);
+    const hint = toggleNamed(panel, notches)!.nextElementSibling!;
+    expect(hint.className).toBe("property-hint");
+    expect(hint.textContent).toContain(none);
+    expect(hint.textContent).toContain("Split to fit the printer");
+    expect(hint.textContent).toContain('for example with "All on the left" further down.');
+    act(() => root?.unmount());
+    expect(mount({ ...filled, gridfinityClipNotches: false }).textContent).not.toContain(none);
+    act(() => root?.unmount());
+    // One side without padding has its notches, a plate of 12 units without any padding has them all round.
+    expect(mount({ ...filled, gridfinityPaddingBack: 0, gridfinityPaddingFront: 0, depth: 504 }).textContent).not.toContain(none);
+    act(() => root?.unmount());
+    expect(mount({ ...plate, gridfinityLargePlate: true, width: 504, depth: 504, gridfinityClipNotches: true }).textContent).not.toContain(none);
+    act(() => root?.unmount());
+    // A row of half cells reaches the side, which then has notches.
+    expect(mount({ ...plate, width: 294, depth: 84, gridfinityPaddingLeft: 21, gridfinityPaddingRight: 21, gridfinityPaddingBack: 21, gridfinityPaddingFront: 21, gridfinityHalfCells: true, gridfinityClipNotches: true }).textContent).not.toContain(none);
+  });
+
+  it("has its notches, at the same size, once the buttons the message names put the padding on one side", () => {
+    let shape: Partial<WorkplaneShape> = filled;
+    const press = (name: string) => {
+      const updates: Partial<WorkplaneShape>[] = [];
+      const panel = mount(shape, (patch) => updates.push(patch));
+      act(() => buttonNamed(panel, name)!.click());
+      act(() => root?.unmount());
+      expect(updates).toHaveLength(1);
+      shape = { ...shape, ...updates[0] };
+      const plan = gridfinityPlan({ ...shape, kind: "gridfinity" } as WorkplaneShape);
+      return { size: [shape.width, shape.depth], right: plan.clips.filter((clip) => clip.side === "right").length, front: plan.clips.filter((clip) => clip.side === "front").length, all: plan.clips.length };
+    };
+    expect(press("All on the left")).toEqual({ size: [294.5, 519.5], right: 12, front: 0, all: 12 });
+    expect(press("All at the back")).toEqual({ size: [294.5, 519.5], right: 12, front: 7, all: 19 });
+    expect(mount(shape).textContent).not.toContain(none);
+  });
+
+  it("does not offer clips for a plate without notches, but still takes away the ones it has", () => {
+    const counts: number[] = [];
+    const actions = { onGridfinityClips: (count: number) => { counts.push(count); } };
+    expect(toggleNamed(mount(filled, undefined, undefined, actions), addClips)!.querySelector("input")!.disabled).toBe(true);
+    act(() => root?.unmount());
+    const had = toggleNamed(mount({ ...filled, gridfinityClipCount: 3 }, undefined, undefined, actions), addClips)!.querySelector("input")!;
+    expect([had.checked, had.disabled]).toEqual([true, false]);
+    act(() => had.click());
+    expect(counts).toEqual([0]);
+  });
+});
+
+describe("a Gridfinity baseplate's half cells in its settings (Discussion #2078)", () => {
+  const halfCells = "Half cells in the padding (21 mm)";
+
+  it("offers the switch on a baseplate of whole units, after the padding rows, and switches it in one change of no size", () => {
+    const updates: Array<Partial<WorkplaneShape>> = [];
+    const panel = mount({ ...plate, depth: 67, gridfinityPaddingBack: 25 }, (patch) => updates.push(patch));
+    const toggle = toggleNamed(panel, halfCells)!;
+    expect(toggle.querySelector("input")!.checked).toBe(false);
+    // Below the padding rows, before the corner radius.
+    const rows = [...panel.querySelectorAll("label")];
+    expect(rows.indexOf(toggle)).toBeGreaterThan(rows.indexOf(rowNamed(panel, sides[3])!));
+    expect(rows.indexOf(toggle)).toBeLessThan(rows.indexOf(rowNamed(panel, "Corner radius")!));
+    act(() => toggle.querySelector("input")!.click());
+    expect(updates).toEqual([{ gridfinityHalfCells: true }]);
+    expect(toggleNamed(mount({ gridfinityType: "bin" }), halfCells)).toBeUndefined();
+    const outline = [{ x: -60, z: -40 }, { x: 60, z: -40 }, { x: 60, z: 40 }, { x: -60, z: 40 }];
+    expect(toggleNamed(mount({ ...plate, width: 120, depth: 80, gridfinityOutline: outline }), halfCells)).toBeUndefined();
+  });
+
+  it("says how many half cells the padding holds, or that no side has 21 mm", () => {
+    const hint = (fields: Partial<WorkplaneShape>) => toggleNamed(mount({ ...plate, gridfinityHalfCells: true, ...fields }), halfCells)!.nextElementSibling!.textContent;
+    expect(hint({ depth: 67, gridfinityPaddingBack: 25 })).toContain("Half cells: 12");
+    act(() => root?.unmount());
+    // No side with 21 mm, with some padding or none: only that sentence, which names what to do.
+    for (const fields of [{ depth: 61.5, gridfinityPaddingBack: 19.5 }, {}]) {
+      expect(hint(fields)).toBe("No side has 21 mm of padding: set a side to 21 mm or more, or move the padding of one direction to one side.");
+      act(() => root?.unmount());
+    }
   });
 });

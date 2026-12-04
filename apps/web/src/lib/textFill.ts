@@ -3,13 +3,14 @@ import type { CrossSection, ManifoldToplevel } from "manifold-3d";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { toCreasedNormals } from "@/lib/creasedNormals";
 import { flushLayerSolid } from "@/lib/flushLayers";
-import { backInsideOutline, cachedBackInside, tagBackRegion, tagLayerSolid } from "@/lib/tagBack";
+import { cachedBackInside, fittedBackInside, tagLayerSolid } from "@/lib/tagBack";
 import { extrudeOutline, type OutlinePoint } from "@/lib/gearGeometry";
 import { maxTextEdgeSize, normalizeTextEdge, textEdgeProfile, textEdgeSide, textHasEdge } from "@/lib/textEdge";
 import { loftedTextEdge } from "@/lib/textEdgeLoft";
 import { loadedManifoldRuntime, requestManifoldRuntime } from "@/lib/manifoldHandle";
 import { normalizeSketchStroke, strokeRegion, type Keep } from "@/lib/sketchStroke";
 import { createTextGeometry, freeKeyringStrip, keyringBandCenter, keyringEarRadius, textFillExtent, textGlyphShapes, textKeyringCenter, textKeyringOf, textLetterBox, textLetterOffset } from "@/lib/textGeometry";
+import { customFontRevision } from "@/lib/textFonts";
 import type { TextEdge, TextKeyringSide, WorkplaneShape } from "@/types/layerling";
 
 /**
@@ -283,12 +284,12 @@ export function textFillClosedGeometry(runtime: ManifoldToplevel, shape: Workpla
       const key = textBackSolidKey(shape);
       const known = backSolidCache.get(key);
       const solid = known !== undefined ? known : (() => {
-        if (shape.textBackFill) return tagLayerSolid(runtime, null, null, 0, 0, textBackInside(runtime, keep as Keep, shape).region, shape.height);
+        if (shape.textBackFill) return tagLayerSolid(null, null, 0, 0, textBackInside(runtime, keep as Keep, shape).region, shape.height);
         const own = textBodyRegion(runtime, keep as Keep, shape);
         if (!own) return null;
         const back = textBackInside(runtime, keep as Keep, shape, own).region;
         const pocket = flushPocketRegion(runtime, keep as Keep, shape);
-        return tagLayerSolid(runtime, own, pocket, shape.height, pocket && shape.textFlush ? shape.textFlush.depth : 0, back, shape.textBack!.depth);
+        return tagLayerSolid(own, pocket, shape.height, pocket && shape.textFlush ? shape.textFlush.depth : 0, back, shape.textBack!.depth);
       })();
       if (known === undefined) {
         backSolidCache.set(key, solid);
@@ -329,12 +330,15 @@ function textPlateRegion(runtime: ManifoldToplevel, keep: Keep, shape: Workplane
   return shape.textSilhouette ? withoutHoles(runtime, keep, placed) : placed;
 }
 
-/** A bottom layer with back text, or its fill, as built: by what it is made of, not where it stands or its colour. */
+/**
+ * A bottom layer with back text, or its fill, as built: by what it is made of, not where it stands or its colour, and by
+ * which letters its fonts had (customFontRevision), so a tag opened before its font arrived is built again once it has.
+ */
 const backSolidCache = new Map<string, { positions: Float32Array; indices: Uint32Array } | null>();
 
 function textBackSolidKey(shape: WorkplaneShape) {
   const { id: _id, name: _name, color: _color, x: _x, z: _z, elevation: _elevation, rotation: _rotation, rotationX: _rx, rotationZ: _rz, locked: _locked, hidden: _hidden, ...made } = shape;
-  return JSON.stringify(made);
+  return JSON.stringify([made, customFontRevision(shape.font), customFontRevision(shape.textBack?.font)]);
 }
 
 /**
@@ -344,26 +348,31 @@ function textBackSolidKey(shape: WorkplaneShape) {
 function textBackInside(runtime: ManifoldToplevel, keep: Keep, shape: WorkplaneShape, own?: CrossSection | null) {
   const back = shape.textBack!;
   const { id: _id, name: _name, color: _color, x: _x, z: _z, elevation: _elevation, height: _height, rotation: _rotation, rotationX: _rx, rotationZ: _rz, textFlush: _flush, textBackFill: _fill, textEdge: _edge, locked: _locked, hidden: _hidden, ...outline } = shape;
-  const key = JSON.stringify({ ...outline, textBack: { text: back.text, size: back.size, font: back.font } });
+  // The outline's letters and the back text's, as their fonts have them now (customFontRevision).
+  const key = JSON.stringify({ ...outline, textBack: { text: back.text, size: back.size, font: back.font }, fonts: [customFontRevision(shape.font), customFontRevision(back.font)] });
   return cachedBackInside(runtime, keep, key, () => {
     // Without an ear the layer's own outline is the plate; with one, the plate is worked out without it.
     const plate = shape.textKeyring ? textPlateRegion(runtime, keep, shape) : own ?? textPlateRegion(runtime, keep, shape);
-    return plate ? backInsideOutline(keep, tagBackRegion(runtime, keep, back, textLetterOffset(shape)), plate) : { region: null, clipped: false };
+    return plate ? fittedBackInside(runtime, keep, back, textLetterOffset(shape), plate) : { region: null, clipped: false };
   });
 }
 
-/** Whether a name tag's bottom layer cuts some of its back text off at its outline (tagBack.ts); false without the 2D kernel. */
-export function textBackClipped(runtime: ManifoldToplevel, shape: WorkplaneShape): boolean {
-  if (!shape.textBack) return false;
+/**
+ * How a name tag's bottom layer fits its back text (tagBack.ts): `size` when it was made smaller to fit, `clipped` when
+ * some of it is cut off at the outline all the same. Nothing of either without the 2D kernel.
+ */
+export function textBackFit(runtime: ManifoldToplevel, shape: WorkplaneShape): { clipped: boolean; size?: number } {
+  if (!shape.textBack) return { clipped: false };
   const made: { delete: () => void }[] = [];
   const keep = <T extends { delete: () => void }>(item: T): T => {
     made.push(item);
     return item;
   };
   try {
-    return textBackInside(runtime, keep as Keep, shape).clipped;
+    const { clipped, size } = textBackInside(runtime, keep as Keep, shape);
+    return { clipped, ...(size !== undefined ? { size } : {}) };
   } catch {
-    return false;
+    return { clipped: false };
   } finally {
     new Set(made).forEach((item) => item.delete());
   }
@@ -462,6 +471,34 @@ function geometryIsSolid(runtime: ManifoldToplevel, geometry: THREE.BufferGeomet
   }
 }
 
+/** Whether no two of these outlines have boxes that meet: then none of them can overlap another. False for a box that is no number. */
+function outlinesStandApart(outlines: [number, number][][][]): boolean {
+  let numbers = true;
+  const boxes = outlines.map((rings) => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const ring of rings) {
+      for (const [x, z] of ring) {
+        if (!Number.isFinite(x + z)) numbers = false;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    return { minX, maxX, minZ, maxZ };
+  });
+  if (!numbers) return false;
+  boxes.sort((a, b) => a.minX - b.minX);
+  const gap = 1e-6;
+  for (let index = 0; index < boxes.length; index += 1) {
+    const box = boxes[index];
+    for (let next = index + 1; next < boxes.length && boxes[next].minX <= box.maxX + gap; next += 1) {
+      if (boxes[next].minZ <= box.maxZ + gap && box.minZ <= boxes[next].maxZ + gap) return false;
+    }
+  }
+  return true;
+}
+
 /**
  * The text as the union of its letters, extruded by the 2D kernel: one closed body whatever the font's outlines do. Some letters
  * are drawn by outlines that touch or cross themselves - the "#" of most fonts, the "f" of Rounded - and the plain mesh built
@@ -479,15 +516,17 @@ export function textJoinedGeometry(runtime: ManifoldToplevel, shape: WorkplaneSh
   try {
     const glyphs = textGlyphShapes(shape);
     if (!glyphs) return null;
-    const letters = glyphs.glyphs.map(({ glyph, map }) => {
+    const outlines = glyphs.glyphs.map(({ glyph, map }) => {
       const sampled = glyph.extractPoints(glyphs.curveSegments);
-      const rings = [sampled.shape, ...sampled.holes]
+      return [sampled.shape, ...sampled.holes]
         .map((ring) => ring.map((point) => map(point)))
         .map((ring) => ring.map((point) => [point.x, point.z] as [number, number]))
         .filter((ring) => ring.length >= 3);
-      return rings.length ? keep(new runtime.CrossSection(rings, "EvenOdd")) : null;
-    }).filter((letter): letter is CrossSection => Boolean(letter));
-    if (!letters.length) return null;
+    }).filter((rings) => rings.length > 0);
+    if (!outlines.length) return null;
+    // Outlines whose boxes stand apart share no area, which is all the union below would find out: most plain text, at every key.
+    if (onlyIfOverlapping && outlinesStandApart(outlines)) return null;
+    const letters = outlines.map((rings) => keep(new runtime.CrossSection(rings, "EvenOdd")));
     const joined = keep(runtime.CrossSection.union(letters));
     if (onlyIfOverlapping) {
       // Letters that only touch share an edge and no area; strokes that cross make the parts add up to more than the whole.

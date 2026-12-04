@@ -9,11 +9,11 @@ De brug tussen AI-client en editor draait **lokaal op je computer**. Houd er wel
 
 > **Belangrijk:** De MCP-brug zit in de ontwikkelserver die je zelf op je computer start. Op layerling.com en in installaties met statische hosting staat hij uit. Een kopie die je zelf host, zoals de Docker-image op een NAS, kan hem aanzetten met een toegangstoken; zie "Een kopie op een NAS of server" hieronder.
 
+> **Het makkelijkst: vraag het je AI.** Geef je AI-assistent het adres van dit project, `https://github.com/henmedia/layerling`, en schrijf: "Ik wil met jou 3D-modellen bouwen in layerling via de MCP-server. Zet alsjeblieft alles op mijn computer klaar." De AI downloadt en installeert layerling, verbindt zichzelf met de MCP-server en zegt het als alles klaar is. Daarvoor heb je een AI nodig die op je computer kan werken, zoals het tabblad Code van de Claude-app, Claude Code, Codex, Antigravity of Grok Build; een chat in de browser kan niets installeren. Lukt het niet, volg dan de stappen hieronder.
+
 ## Stap voor stap voor beginners
 
 Je hoeft hiervoor niets van programmeren te weten.
-
-**De kortste weg:** geef je favoriete AI het adres van het project, `https://github.com/henmedia/layerling`, en vraag: "Zet layerling op mijn computer op, zodat ik met jou via de MCP-server 3D-modellen kan bouwen." De AI downloadt en installeert alles zelf en zegt het als hij klaar is. Dat werkt met een AI die op je computer kan werken, zoals het tabblad Code van de Claude-app, Codex, Antigravity of Gemini CLI. Een chat in de browser kan het niet, want die kan niets op je computer installeren.
 
 **Of doe het zelf, op Windows met de Claude-app, in vijf stappen:**
 
@@ -47,6 +47,8 @@ Ontbreekt Git of Node.js, dan zegt het script wat je moet installeren (macOS bie
 
 ## Instellen
 
+Probeer eerst de makkelijkste weg bovenaan dit hoofdstuk: geef je AI het adres van het project en laat hem alles klaarzetten. De stappen hieronder zijn om het met de hand te doen, of voor als dat niet lukt.
+
 1. Haal layerling op van [GitHub](https://github.com/henmedia/layerling) en start het in de projectmap met `npm run dev`. Node.js moet geïnstalleerd zijn. Op Windows regelt de snelstartregel in de README dat.
 2. Open een editortabblad, bijvoorbeeld `http://127.0.0.1:3000/?editor=1`. Dat kun je aan de AI overlaten: als er geen editor open is, start het eerste gereedschap dat er een nodig heeft je browser met een editor en wacht tot die verbonden is. Dat werkt voor een layerling op je eigen computer; bij een kopie op een NAS of server moet je de editor zelf openen. Zet `LAYERLING_MCP_OPEN_EDITOR=0` voor de MCP-server om dit uit te schakelen.
 3. Verbind je AI-client met de MCP-server. De client start die zelf met `node scripts/layerling-mcp-server.mjs`.
@@ -62,6 +64,14 @@ Claude Desktop leest geen projectbestanden. Voer de server in zijn eigen configu
 ### Codex
 
 Kopieer de skill uit `docs/skills/layerling-mcp-skill` naar je map met Codex-skills, voer de server in je Codex-configuratie in met behulp van `docs/mcp/codex-config.example.toml`, en start Codex opnieuw.
+
+### Antigravity
+
+Google Antigravity (de app, en `agy` op de opdrachtregel) vindt de skill in de projectmap onder `.agents/skills/layerling-mcp-skill` vanzelf. De server zet je in de globale configuratie van Antigravity, `~/.gemini/config/mcp_config.json` (in de app onder Customizations › Installed › MCP Servers), met `docs/mcp/antigravity-config.example.json` als sjabloon en het absolute pad naar het script op je computer; een serverbestand in de projectmap leest Antigravity niet. Begin daarna een nieuw gesprek en herstart Antigravity als de gereedschappen niet verschijnen. Gemini CLI werkt sinds juni 2026 niet meer met persoonlijke Google-accounts; Antigravity vervangt het.
+
+### Grok Build
+
+Grok Build, het opdrachtregelprogramma van xAI (`grok`), leest ook de `.mcp.json` van het project: start het in de layerling-map en de server is er. Ergens anders voeg je hem toe met `grok mcp add layerling -- node /path/to/layerling/scripts/layerling-mcp-server.mjs`, met het volledige pad op je computer. De Grok-chat op de website, in de app of op X kan dat niet, omdat die niets op je computer kan starten. Zelf hebben we Grok Build nog niet geprobeerd.
 
 De uitgebreide instructies voor alle drie staan in de [README op GitHub](https://github.com/henmedia/layerling/blob/main/README.nl.md#layerling-mcp-skill).
 
@@ -86,9 +96,10 @@ De AI werkt met dezelfde functies als jij, via dezelfde weg als jouw bediening i
 | `layerling_hide_others` | verbergt alles behalve de selectie of de opgegeven objecten, in één ongedaan-stap |
 | `layerling_delete_objects` | verwijdert objecten |
 | `layerling_move_object` | verplaatst een object naar een andere plek in de objectenlijst |
+| `layerling_shape_settings` | geeft de instellingen van een of meer soorten vormen, met eenheden en grenzen; de AI zoekt ze op voordat hij ze instelt |
 | `layerling_create_shape` | maakt een vorm: blok, cilinder, tekst (ook gebogen), schroefdraad, tandwiel, schetslichaam en alle andere |
 | `layerling_import_file` | importeert een bestand zoals het importvenster dat doet, een gekleurde OBJ of 3MF als één lichaam per kleur, een 3MF met meerdere objecten als één lichaam per object |
-| `layerling_add_font` | voegt een eigen lettertype voor tekst toe uit een TrueType-, OpenType- of WOFF-bestand; het blijft in de browser, een ontwerp bewaart alleen de letters die het gebruikt |
+| `layerling_add_font` | voegt een eigen lettertype voor tekst toe uit een TrueType-, OpenType- of WOFF-bestand; het blijft in de browser, een ontwerp bewaart alleen A tot Z, a tot z en de andere letters die het gebruikt |
 | `layerling_list_fonts` | somt de ingebouwde en de eigen lettertypen op, met id en naam |
 | `layerling_import_mesh` | brengt een driehoeksmesh in het ontwerp |
 | `layerling_update_object` | wijzigt maten, positie, kleur, naam, lichaam of gat en al het andere wat de vorm bepaalt, de letterrand van een tekst inbegrepen |
@@ -100,7 +111,7 @@ De AI werkt met dezelfde functies als jij, via dezelfde weg als jouw bediening i
 | `layerling_thread_insert` | maakt het gat voor een inzetbare schroefdraadbus die met warmte wordt ingedrukt (M2 tot M8, 1/4-20 of een eigen maat) in een plat vlak of de buitenwand van een cilinder of buis, nadat is gecontroleerd of de wand naast het gat en de diepte erachter genoeg zijn; het gat blijft een gat, gegroepeerd met het lichaam |
 | `layerling_magnet_pocket` | maakt een kamer voor een ronde magneet (2 × 1 tot 12 × 3 mm of eigen maat) met een smaller lijmputje eronder in een plat vlak of de buitenwand van een cilinder of buis, na dezelfde controle, en dezelfde kamer ertegenover in het deel dat daar aanligt; elk blijft een gat, gegroepeerd met zijn deel |
 | `layerling_sweep_sketch` | trekt een rechthoekige of ronde dwarsdoorsnede langs een pad van punten als één exact lichaam; een gesloten pad geeft een ring |
-| `layerling_push_face` | trekt een plat vlak naar buiten of snijdt er een kamer in, met inspringing vanaf de rand en hoekradius; het nieuwe deel is een schetslichaam, gegroepeerd met het lichaam |
+| `layerling_push_face` | trekt een plat vlak naar buiten of snijdt er een kamer in, of meerdere vlakken van één lichaam tegelijk (`targetFaces`), met inspringing vanaf de rand en hoekradius; het nieuwe deel is een schetslichaam, gegroepeerd met het lichaam |
 | `layerling_paint` | beschildert delen van een lichaam in eigen kleuren om in meerdere kleuren te printen (Beschilderen): een vlak vullen tot aan de scherpe randen, een ronde vlek of een lasso in een vlakke weergave; gummen, alles verwijderen; met het lichaam opgeslagen en in een 3MF als beschilderde vlakken geschreven |
 | `layerling_support_rib` | zet een dunne steunrib onder het onderste vlak van een onderdeel dat schuin op een rand wordt geprint, met bruggen van één laag hoog (Steunrib) |
 | `layerling_stencil_bridges` | houdt de delen van een plaat met tekst erdoor die eruit zouden vallen vast met bruggen, gegroepeerd met de plaat, zo breed en hoog als opgegeven (Stencilbruggen) |
@@ -125,8 +136,9 @@ De AI werkt met dezelfde functies als jij, via dezelfde weg als jouw bediening i
 | `layerling_split_objects` | snijdt lichamen of gaten met een vlak in tweeën |
 | `layerling_list_edges` | somt de echte CAD-randen van een object op |
 | `layerling_apply_edge_treatment` | schuint gekozen randen af of rondt ze af |
+| `layerling_change_edge_treatment` | geeft een bestaande afschuining of afronding een andere maat; de nieuwere worden opnieuw aangebracht |
 | `layerling_hollow_object` | holt een lichaam uit met een gelijkmatige wand |
-| `layerling_cut_out` | snijdt het ene lichaam uit het andere zodat ze passen: het onderdeel blijft, een met de speling vergrote kopie wordt van het andere lichaam afgetrokken |
+| `layerling_cut_out` | snijdt het ene lichaam uit het andere zodat ze passen: het onderdeel blijft, een met de speling vergrote kopie wordt van het andere lichaam afgetrokken; met `keepBoth` is het onderdeel een snijvorm en wordt het lichaam op zijn plek in twee stukken gesneden |
 | `layerling_punch` | ponst de omtrek van een lichaam, gezien langs x, y of z, recht door een ander; de stempel blijft en hoeft het niet te raken |
 | `layerling_offset_object` | verschuift alle vlakken van een lichaam voor de speling van een pasvorm: vergroot of verkleint het, of voegt de vergrote kopie als gat toe, of verschuift alleen de zijkanten |
 | `layerling_list_faces` | somt de vlakken van een exact lichaam op |
@@ -139,6 +151,7 @@ De AI werkt met dezelfde functies als jij, via dezelfde weg als jouw bediening i
 | `layerling_create_qr_code` | maakt van een tekst of webadres een QR-code, zoals {{ui:shape.qrCode}} in de vormenbibliotheek - alleen de code, verhoogd op een plaat of gegraveerd, met foutcorrectie, breedte, hoogte, stille zone en desgewenst als gat; waarschuwt als een module kleiner wordt dan 0,8 mm |
 | `layerling_create_sbc_board` | plaatst een SBC-bord op ware grootte, zoals {{ui:shape.sbcBoard}} in de vormenbibliotheek - Raspberry Pi 5, 4, 3 B+, Zero 2 W of BIGTREETECH Pi, met gaten en aansluitingen, de speling rond de randaansluitingen, de positie en als gat voor een behuizing |
 | `layerling_create_fan` | plaatst een ventilator op ware grootte, zoals {{ui:shape.fan}} in de vormenbibliotheek - de 5015-radiaalventilator of de 30 x 10 axiaalventilator; inlaat, uitlaat en schroefgaten kunnen naar buiten reiken om door een wand te snijden |
+| `layerling_create_folding_handle` | plaatst een klapgreep, zoals {{ui:shape.foldingHandle}} in de vormenbibliotheek: kant-en-klaar geprint met lagers en pennen, op een vlak of verzonken in een eigen bak |
 | `layerling_reference_image` | voegt een referentieafbeelding toe uit een afbeelding, zoals {{ui:import.referenceImage}}, of verplaatst, draait, kalibreert (twee punten van de afbeelding en hun werkelijke afstand), vervaagt of vergrendelt er een - een hulpmiddel dat nooit wordt geëxporteerd of geprint; `trace` maakt van het donkere of lichte deel een schetslichaam dat erop staat |
 | `layerling_measure_section` | meet op een doorsnedevlak tussen twee punten die op de contour snappen - wanddikte, spleten, passingen |
 | `layerling_show_overhangs` | zet de overhangarcering aan of uit, stelt de hoek in en meldt per lichaam het oppervlak dat support nodig zou hebben |
@@ -158,7 +171,7 @@ De AI werkt met dezelfde functies als jij, via dezelfde weg als jouw bediening i
 | `layerling_remove_notes` | verwijdert notities op id |
 | `layerling_inspect_errors` | toont de laatste melding en de laatste fout, plus de meldingen en fouten van de sessie |
 | `layerling_wrap_around_cylinder` | wikkelt een plat liggend lichaam, bijvoorbeeld een SVG of tekst, om een cilinder, naar buiten of naar binnen als gravure |
-| `layerling_take_rotation_as_zero` | neemt de huidige stand van een gedraaid net als 0: het lichaam blijft staan, zijn hoeken zijn 0 |
+| `layerling_take_rotation_as_zero` | neemt de huidige stand van een gedraaid net als 0: het lichaam blijft staan, zijn hoeken zijn 0; een gewone groep wordt opnieuw gegroepeerd waar hij staat, de delen houden hun maten |
 | `layerling_texture_surface` | brengt een oppervlaktestructuur aan op een lichaam: groeven, kartel, honingraat of noppen, voor grip of voor het oog, en wijzigt of verwijdert die later |
 | `layerling_simplify_mesh` | verlaagt het aantal driehoeken van een geïmporteerde mesh, tot een deel in procenten of tot een aantal driehoeken |
 | `layerling_make_exact` | maakt van een geïmporteerde mesh een exact CAD-lichaam: vlakken, cilinders, kegels, bollen en tori worden echte vlakken, zodat randen netjes afronden en STEP ze draagt |
@@ -182,8 +195,10 @@ De AI werkt met dezelfde functies als jij, via dezelfde weg als jouw bediening i
 | `layerling_restore_from_history` | haalt objecten (ook onderdelen in groepen) uit een eerdere toestand als kopieën terug in het ontwerp, zoals „In het ontwerp halen” in de geschiedenisweergave - één stap die ongedaan maken terugneemt |
 | `layerling_export_section_svg` | geeft de contouren op een doorsnedevlak terug als SVG op 1:1, van dezelfde lichamen als de export |
 | `layerling_sketch_from_section` | maakt van de omtrekken op een doorsnedevlak een schets die op de doorsnede ligt: geopend in de editor om aan te passen, of meteen gebouwd als lichaam met een opgegeven hoogte |
+| `layerling_sketch_from_face` | maakt van de omtrek van een platte zijde van een object, met de gaten erin, een schets die op die zijde ligt: geopend in de editor om aan te passen, of meteen gebouwd als lichaam met een opgegeven hoogte |
+| `layerling_sketch_from_outline` | maakt van de omtrek van hele objecten, recht op het huidige werkvlak gezien, een schets erop: geopend in de editor om aan te passen, of meteen gebouwd tot een lichaam van een opgegeven hoogte |
 | `layerling_export_drawing` | maakt de werkplaatstekening van de "2D"-export: drie aanzichten op 1:1 op een ISO-blad met buitenmaten en een tabel van de ronde boringen, als SVG-tekst of PDF |
-| `layerling_export_mesh` | schrijft het bestand van het exportvenster als STL, 3MF, OBJ, SVG (bovenaanzicht, voetafdruk of zichtbare randen) of DXF voor lasersnijden, uit dezelfde lichamen; naar een pad op deze computer of als base64 |
+| `layerling_export_mesh` | schrijft het bestand van het exportvenster als STL, 3MF, OBJ, SVG (bovenaanzicht, voetafdruk, zichtbare randen of de huidige weergave als lijnen) of DXF voor lasersnijden, uit dezelfde lichamen; naar een pad op deze computer of als base64 |
 | `layerling_save_project` | slaat het hele bewerkbare ontwerp op als .lyl-bestand op een pad op de computer waarop de MCP-server draait, zonder dialoog; een bestaand bestand wordt alleen met `overwrite` vervangen, het wordt via een tijdelijk bestand geschreven, en het doel van Ctrl+S in de editor blijft zoals het was |
 | `layerling_open_project` | opent een opgeslagen .lyl-bestand vanaf een pad op de computer waarop de MCP-server draait als nieuw ontwerp, zoals wanneer je het bestand zelf opent; het nieuwe ontwerp is niet aan het bestand gekoppeld, wijzigingen schrijf je terug met `layerling_save_project` op hetzelfde pad met `overwrite` |
 | `layerling_list_attachments` | toont de bestanden die aan het ontwerp hangen (naam, soort, grootte), zoals het paneel Bijlagen ze toont |

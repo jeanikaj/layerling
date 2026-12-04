@@ -46,7 +46,7 @@ Néhány ökölszabály az irányhoz:
 
 A szem melletti menüben ({{ui:editor.group.visibility}}) a **Túlnyúlások mutatása** bekapcsolja a túlnyúlások jelölését. Minden olyan lap, amely 45°-nál meredekebben néz lefelé, ilyenkor piros-fehér sraffozást kap – ott kellene a nyomtatónak támasz. Ami a tárgyasztalon nyugszik, az jelöletlen marad. Így már tervezés közben látod, hogy egy gömb, egy boltív vagy egy vízszintes lyuk kinyomtatható-e támasz nélkül; a [csepp alakú lyuk](chapter:threads-and-mechanics) pont erre való. Fordítsd el az alkatrészt, vagy fektesd egy másik lapjára a {{ui:editor.tool.layFlat}} paranccsal, és a sraffozás azonnal követi.
 
-Hogy a nyomtatód milyen meredeket bír, azt a beállításokban a {{ui:workspace.appearance}} alatt adod meg: 30°-tól (óvatos) 70°-ig (jó alkatrészhűtésű nyomtatókhoz). Egy másik testen nyugvó lap is jelölést kap – a layerling csak magát a lapot nézi.
+Hogy a nyomtatód milyen meredeket bír, azt a beállításokban a {{ui:workspace.appearance}} alatt adod meg: 30°-tól (óvatos) 70°-ig (jó alkatrészhűtésű nyomtatókhoz). Egy másik test belsejében fekvő vagy rajta nyugvó lap még lehet sraffozott, de nem számít bele a nézet alatti számokba és a nyomtatási ellenőrzésbe: az a másik test belsejeként nyomtatódik.
 
 ## Támasztóbordák megdöntött alkatrészhez
 
@@ -102,7 +102,7 @@ A {{ui:editor.tool.printCheck}} a {{ui:editor.group.combine}} csoportban, a {{ui
 
 ![Egy tálca, amelynek jobb fala csak 0,6 mm vastag: a nyomtatás ellenőrzése pirosra festi, és megnevezi az ablakban.](shot:print-check)
 
-Egy sor {{ui:printCheck.show}} gombja odaviszi a kamerát; kijelöli a lebegő alkatrészeket, a kevés felületen állókat és a nyitott hálókat, a túlnyúlásoknál pedig bekapcsolja a **Túlnyúlások mutatása** nézetet. Az egymásba érő testeket egyesítve ellenőrzi, ahogy a szeletelő is egyesíti őket. Ha az ablak nyitva van, miközben a tervet módosítod, megjelenik a {{ui:printCheck.stale}} felirat; kattints rá vagy a {{ui:printCheck.checkAgain}} gombra. Az [[Esc]] bezárja az ablakot. A tervben semmi sem változik. Egy MI ugyanezt az ellenőrzést a `layerling_check_print` eszközzel végzi. Az ablak csak ellenőriz, nem nyomtat és nem ment semmit: nyomtatáshoz exportáld a modellt a szeletelőnek a(z) {{ui:editor.group.file}} csoport {{ui:editor.export}} gombjával. Az ablakban a(z) {{ui:printCheck.openExport}} bezárja az ellenőrzést és megnyitja az exportot.
+Egy sor {{ui:printCheck.show}} gombja odaviszi a kamerát; kijelöli a lebegő alkatrészeket, a kevés felületen állókat és a nyitott hálókat, a túlnyúlásoknál pedig bekapcsolja a **Túlnyúlások mutatása** nézetet, az ablak bezárásakor pedig ki is kapcsolja (ha kézzel kapcsoltad be, bekapcsolva marad). Az egymásba érő testeket egyesítve ellenőrzi, ahogy a szeletelő is egyesíti őket. Ha az ablak nyitva van, miközben a tervet módosítod, megjelenik a {{ui:printCheck.stale}} felirat; kattints rá vagy a {{ui:printCheck.checkAgain}} gombra. Az [[Esc]] bezárja az ablakot. A tervben semmi sem változik. Egy MI ugyanezt az ellenőrzést a `layerling_check_print` eszközzel végzi. Az ablak csak ellenőriz, nem nyomtat és nem ment semmit: nyomtatáshoz exportáld a modellt a szeletelőnek a(z) {{ui:editor.group.file}} csoport {{ui:editor.export}} gombjával. Az ablakban a(z) {{ui:printCheck.openExport}} bezárja az ellenőrzést és megnyitja az exportot.
 
 ### Nyomtatáselemzés és rétegnézet
 

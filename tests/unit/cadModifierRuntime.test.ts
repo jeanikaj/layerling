@@ -108,6 +108,14 @@ describe("CAD modifier runtime state", () => {
     expect(isCadModifierWasmMemoryFault("toBREP: memory access out of bounds")).toBe(true);
     expect(isCadModifierWasmMemoryFault("toBREP: Out of bounds memory access (evaluating 'func(...args)')")).toBe(true);
     expect(isCadModifierWasmMemoryFault("Unreachable code reached", "RuntimeError")).toBe(true);
+    // occt-wasm rethrows every trap as an OcctError, so the name is gone and the text alone has to tell.
+    expect(isCadModifierWasmMemoryFault("fuse: unreachable", "OcctError")).toBe(true);
+    expect(isCadModifierWasmMemoryFault("shell: unreachable executed", "OcctError")).toBe(true);
+    expect(isCadModifierWasmMemoryFault("fillet: index out of bounds", "OcctError")).toBe(true);
+    expect(isCadModifierWasmMemoryFault("fuse: null function or function signature mismatch", "OcctError")).toBe(true);
+    expect(isCadModifierWasmMemoryFault("fuse: table index is out of bounds", "OcctError")).toBe(true);
+    expect(isCadModifierWasmMemoryFault("sewAndSolidify: std::bad_alloc", "OcctError")).toBe(true);
+    expect(isCadModifierWasmMemoryFault("tessellate: Maximum call stack size exceeded", "OcctError")).toBe(true);
     expect(isCadModifierWasmMemoryFault("The selected edges cannot be filleted together", "Error")).toBe(false);
     expect(isCadModifierWasmMemoryFault("fillet: [object WebAssembly.Exception]", "OcctError")).toBe(false);
     expect(isCadModifierWasmMemoryFault("fillet: wasm exception", "OcctError")).toBe(false);
@@ -206,6 +214,21 @@ describe("cadModifierUserErrorMessage", () => {
     expect(cadModifierUserErrorMessage(`Error: ${VARIABLE_FILLET_ONE_EDGE_MESSAGE}`)).toContain("eine Kante");
     setLanguage("en", false);
     expect(cadModifierUserErrorMessage(VARIABLE_FILLET_ONE_EDGE_MESSAGE)).toContain("one edge at a time");
+  });
+
+  it("says a scoop the kernel could not make in the reader's language, whatever the kernel's words for it", () => {
+    setLanguage("de", false);
+    // The words of occt-wasm 5.23.1 that had no translation and were shown as they are.
+    for (const raw of ["filletConcave: operation failed", "filletConcave: could not sweep a circle along the edges", "filletConcave: could not cut a scoop to its end face", "filletConcave: the scoop removed nothing"]) {
+      expect(cadModifierUserErrorMessage(`Error: ${raw}`)).toContain("nicht zusammen verrundet");
+    }
+    // The ones with a text of their own keep it.
+    expect(cadModifierUserErrorMessage("filletConcave: the radius is too large")).toContain("Mulde passt");
+    expect(cadModifierUserErrorMessage("filletConcave: edge 2 is a seam")).toContain("keine Mulde");
+    // Too small a scoop is not helped by a smaller size.
+    expect(cadModifierUserErrorMessage("filletConcave: the radius is too small")).toContain("zu klein");
+    expect(cadModifierUserErrorMessage("filletConcave: the radius must be a positive number")).toContain("zu klein");
+    setLanguage("en", false);
   });
 
   it("translates overlapping geometry error into helpful German message", () => {

@@ -46,7 +46,7 @@ Et par tommelfingerregler for retning:
 
 I menuen ved siden af øjet ({{ui:editor.group.visibility}}) slår **Vis overhæng** overhængene til. Hver flade der peger nedad stejlere end 45° skraveres så rød og hvid - det er der printeren ville have brug for støtte. Hvad der hviler på pladen forbliver klart. Så ser du mens du designer om en kugle, en bue eller et vandret hul printer uden støtte; [dråbehullet](chapter:threads-and-mechanics) er lavet netop til det. Vend delen eller læg den på en anden flade med {{ui:editor.tool.layFlat}}, og skraveringen følger med det samme.
 
-Hvor stejlt din printer klarer sættes i indstillingerne under {{ui:workspace.appearance}}: fra 30° (forsigtig) til 70° (for printere med god delkøling). En flade der hviler på en anden form markeres stadig - layerling kigger kun på selve fladen.
+Hvor stejlt din printer klarer sættes i indstillingerne under {{ui:workspace.appearance}}: fra 30° (forsigtig) til 70° (for printere med god delkøling). En flade, der ligger inde i en anden form eller hviler på den, kan stadig være skraveret, men den tæller ikke med i tallene under visningen eller i printtjekket: den printes som det indre af den anden form.
 
 ## Støtteribber til en skrå del
 
@@ -102,7 +102,7 @@ Papiret viser ikke, hvordan din 3D-printer afviger: plasten krymper lidt, og hul
 
 ![En bakke, hvis højre væg kun er 0,6 mm tyk: Tjek print maler den rød og nævner den i vinduet.](shot:print-check)
 
-{{ui:printCheck.show}} ved en linje fører kameraet derhen; den vælger de svævende dele, dem med lille kontakt og de åbne mesh, og ved overhængene slår den **Vis overhæng** til. Legemer, der overlapper, tjekkes samlet, som sliceren samler dem. Ændrer du modellen, mens vinduet er åbent, står der {{ui:printCheck.stale}}; klik på det eller på {{ui:printCheck.checkAgain}}. [[Esc]] lukker vinduet. Intet i modellen ændres. En AI laver samme tjek med `layerling_check_print`. Vinduet tjekker kun, det printer og gemmer ikke noget: For at printe eksporterer du modellen til din slicer med {{ui:editor.export}} i gruppen {{ui:editor.group.file}}. {{ui:printCheck.openExport}} i vinduet lukker tjekket og åbner eksporten.
+{{ui:printCheck.show}} ved en linje fører kameraet derhen; den vælger de svævende dele, dem med lille kontakt og de åbne mesh, og ved overhængene slår den **Vis overhæng** til og fra igen, når vinduet lukkes (slået til i hånden bliver det ved). Legemer, der overlapper, tjekkes samlet, som sliceren samler dem. Ændrer du modellen, mens vinduet er åbent, står der {{ui:printCheck.stale}}; klik på det eller på {{ui:printCheck.checkAgain}}. [[Esc]] lukker vinduet. Intet i modellen ændres. En AI laver samme tjek med `layerling_check_print`. Vinduet tjekker kun, det printer og gemmer ikke noget: For at printe eksporterer du modellen til din slicer med {{ui:editor.export}} i gruppen {{ui:editor.group.file}}. {{ui:printCheck.openExport}} i vinduet lukker tjekket og åbner eksporten.
 
 ### Printanalyse og lagvisning
 

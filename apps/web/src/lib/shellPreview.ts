@@ -25,6 +25,10 @@ export type ShellPreviewSettings = {
   shelf?: number;
   shelfHeight?: number;
   shelfSlope?: boolean;
+  shelfCount?: number;
+  shelfSpacing?: number;
+  /** Voronoi cells cut through the wall (Discussion #1880); null or left out for a closed wall. */
+  openWall?: unknown;
 };
 
 /**
@@ -48,6 +52,9 @@ export function shellPreviewKey(fingerprint: string, settings: ShellPreviewSetti
     settings.shelf ?? 0,
     settings.shelfHeight ?? null,
     settings.shelfSlope === true,
+    settings.shelfCount ?? 1,
+    settings.shelfSpacing ?? null,
+    settings.openWall ?? null,
   ]);
 }
 

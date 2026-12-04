@@ -22,6 +22,21 @@ function svgNumber(value: number) {
   return String(rounded);
 }
 
+/** The box round a list of points, in one pass: Math.min(...points) runs out of stack at some hundred thousand points. */
+function pointBounds(points: ReadonlyArray<readonly [number, number]>) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 function safeFillColor(value: string) {
   return /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\([^<>]+\))$/i.test(value.trim()) ? value.trim() : "#0098c7";
 }
@@ -83,14 +98,17 @@ type SvgPolyline = { points: DrawingPoint[]; closed: boolean };
  * Points closer than `tolerance` become one, every segment is split where another one ends on it,
  * and each piece is kept once, so the pieces meet end to end.
  */
-function overlapFreeSegments(segments: ReadonlyArray<readonly [DrawingPoint, DrawingPoint]>, tolerance = 5e-3) {
+export function overlapFreeSegments(segments: ReadonlyArray<readonly [DrawingPoint, DrawingPoint]>, tolerance = 5e-3) {
   const cellSize = 1;
   const cells = new Map<string, DrawingPoint[]>();
+  // Every point kept, with the cell it lies in and the order it came in: the order points were gone through before.
+  const kept: { point: DrawingPoint; cx: number; cy: number; order: number }[] = [];
   const cellsAround = (x: number, y: number, reach: number) => {
     const found: DrawingPoint[] = [];
     for (let cx = Math.floor((x - reach) / cellSize); cx <= Math.floor((x + reach) / cellSize); cx += 1) {
       for (let cy = Math.floor((y - reach) / cellSize); cy <= Math.floor((y + reach) / cellSize); cy += 1) {
-        found.push(...(cells.get(`${cx},${cy}`) ?? []));
+        const cell = cells.get(`${cx},${cy}`);
+        if (cell) for (const point of cell) found.push(point);
       }
     }
     return found;
@@ -98,11 +116,31 @@ function overlapFreeSegments(segments: ReadonlyArray<readonly [DrawingPoint, Dra
   const canonical = (point: DrawingPoint): DrawingPoint => {
     const near = cellsAround(point[0], point[1], tolerance).find((other) => Math.hypot(other[0] - point[0], other[1] - point[1]) <= tolerance);
     if (near) return near;
-    const at = `${Math.floor(point[0] / cellSize)},${Math.floor(point[1] / cellSize)}`;
-    cells.set(at, [...(cells.get(at) ?? []), point]);
+    const cx = Math.floor(point[0] / cellSize);
+    const cy = Math.floor(point[1] / cellSize);
+    const at = `${cx},${cy}`;
+    const cell = cells.get(at);
+    if (cell) cell.push(point);
+    else cells.set(at, [point]);
+    kept.push({ point, cx, cy, order: kept.length });
     return point;
   };
   const snapped = segments.map(([a, b]) => [canonical(a), canonical(b)] as const).filter(([a, b]) => a !== b);
+  // The points another segment may end on are looked up by x. Going through every cell of the square round a
+  // segment asked 40,000 cells for an edge of 200 mm, and a plate with a few long edges took a sixth of a second.
+  const byX = [...kept].sort((first, second) => first.point[0] - second.point[0]);
+  const firstFrom = (x: number) => {
+    let low = 0;
+    let high = byX.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (byX[middle]!.point[0] < x) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  // A point within the tolerance of a segment lies within it of the segment's box; twice that leaves room for rounding.
+  const reach = tolerance * 2;
   const ids = new Map<DrawingPoint, number>();
   const id = (point: DrawingPoint) => ids.get(point) ?? ids.set(point, ids.size).get(point)!;
   const pieces = new Map<string, readonly [DrawingPoint, DrawingPoint]>();
@@ -110,16 +148,23 @@ function overlapFreeSegments(segments: ReadonlyArray<readonly [DrawingPoint, Dra
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
     const lengthSq = dx * dx + dy * dy;
-    const between = cellsAround((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.sqrt(lengthSq) / 2 + tolerance)
-      .filter((point) => point !== a && point !== b)
-      .map((point) => ({
-        point,
-        t: ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSq,
-        off: Math.abs((point[0] - a[0]) * dy - (point[1] - a[1]) * dx) / Math.sqrt(lengthSq),
-      }))
-      .filter(({ t, off }) => t > 0 && t < 1 && off <= tolerance)
-      .sort((first, second) => first.t - second.t);
-    const chain = [a, ...between.map(({ point }) => point), b];
+    const length = Math.sqrt(lengthSq);
+    const maxX = Math.max(a[0], b[0]) + reach;
+    const minY = Math.min(a[1], b[1]) - reach;
+    const maxY = Math.max(a[1], b[1]) + reach;
+    const between: { entry: (typeof kept)[number]; t: number }[] = [];
+    for (let index = firstFrom(Math.min(a[0], b[0]) - reach); index < byX.length; index += 1) {
+      const entry = byX[index]!;
+      const point = entry.point;
+      if (point[0] > maxX) break;
+      if (point[1] < minY || point[1] > maxY || point === a || point === b) continue;
+      const t = ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSq;
+      const off = Math.abs((point[0] - a[0]) * dy - (point[1] - a[1]) * dx) / length;
+      if (t > 0 && t < 1 && off <= tolerance) between.push({ entry, t });
+    }
+    // Along the segment; two points at the same place along it in the order the cells gave them: by cell, then as they came.
+    between.sort((first, second) => first.t - second.t || first.entry.cx - second.entry.cx || first.entry.cy - second.entry.cy || first.entry.order - second.entry.order);
+    const chain = [a, ...between.map(({ entry }) => entry.point), b];
     for (let index = 0; index + 1 < chain.length; index += 1) {
       const from = chain[index]!;
       const to = chain[index + 1]!;
@@ -143,9 +188,18 @@ function joinedLooseEnds(segments: ReadonlyArray<readonly [DrawingPoint, Drawing
   const degree = new Map<DrawingPoint, number>();
   segments.forEach(([a, b]) => [a, b].forEach((point) => degree.set(point, (degree.get(point) ?? 0) + 1)));
   const ends = [...degree].filter(([, count]) => count === 1).map(([point]) => point);
-  const pairs = ends.flatMap((a, index) => ends.slice(index + 1).map((b) => ({ a, b, gap: Math.hypot(b[0] - a[0], b[1] - a[1]) })))
-    .filter(({ gap }) => gap <= reach)
-    .sort((first, second) => first.gap - second.gap);
+  // Only the pairs within reach are kept: a drawing of many loose ends made a list of every pair of them first.
+  const pairs: Array<{ a: DrawingPoint; b: DrawingPoint; gap: number }> = [];
+  for (let first = 0; first < ends.length; first += 1) {
+    const a = ends[first];
+    for (let second = first + 1; second < ends.length; second += 1) {
+      const b = ends[second];
+      if (Math.abs(b[0] - a[0]) > reach || Math.abs(b[1] - a[1]) > reach) continue;
+      const gap = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (gap <= reach) pairs.push({ a, b, gap });
+    }
+  }
+  pairs.sort((first, second) => first.gap - second.gap);
   const joined = new Set<DrawingPoint>();
   const bridges: Array<readonly [DrawingPoint, DrawingPoint]> = [];
   for (const { a, b } of pairs) {
@@ -358,10 +412,11 @@ export function toSvgTopEdges(bodies: ReadonlyArray<SvgEdgeBody>, title = "Layer
     .filter(({ lines }) => lines.length > 0);
   const points = drawn.flatMap(({ lines }) => lines.flatMap((line) => line.points));
   if (!points.length) throw new Error("SVG top view contains no visible edges");
-  const minX = Math.min(...points.map(([x]) => x));
-  const minY = Math.min(...points.map(([, y]) => y));
-  const width = Math.max(...points.map(([x]) => x)) - minX;
-  const height = Math.max(...points.map(([, y]) => y)) - minY;
+  const bounds = pointBounds(points);
+  const minX = bounds.minX;
+  const minY = bounds.minY;
+  const width = bounds.maxX - minX;
+  const height = bounds.maxY - minY;
   if (width <= 0 || height <= 0) throw new Error("SVG projection does not enclose a visible area");
 
   const body = drawn.map(({ body: { name, color }, lines }) => {
@@ -379,6 +434,65 @@ export function toSvgTopEdges(bodies: ReadonlyArray<SvgEdgeBody>, title = "Layer
     `  <title>${xmlEscape(title)}</title>`,
     "  <desc>Top view of the visible edges exported by Layerling</desc>",
     ...body,
+    "</svg>",
+  ].join("\n");
+}
+
+/**
+ * What a picture of the current view shows: the edges one sees, those and the hidden ones dashed, only the outline,
+ * or every triangle edge one sees, the mesh the bodies are printed from (Discussion #2103).
+ */
+export type SvgViewLines = "edges" | "hidden" | "outline" | "mesh";
+
+/**
+ * The design as the view looks at it, as lines (Discussion #2103): a picture for an illustration, a manual or a pen
+ * plotter rather than something to cut. Seen square from the camera's direction, without perspective, at 1:1 in
+ * millimetres, each body's lines in its colour. `camera` is the view's quaternion (x, y, z, w). "edges" draws the
+ * edges one can see, "hidden" adds the ones behind as thin dashed lines, "outline" only the lines with nothing of the
+ * design on one side of them: the outer contour and what one sees through openings, "mesh" every triangle edge one
+ * can see, thinner. Throws where the drawing projection does (too many triangles or edges).
+ */
+export function toSvgViewEdges(bodies: ReadonlyArray<SvgEdgeBody>, camera: [number, number, number, number], lines: SvgViewLines = "edges", title = "Layerling design") {
+  const projection = projectDrawingMeshes(bodies.map((body) => body.mesh), { camera }, lines === "outline", lines === "mesh");
+  const seen = bodies.map(() => [] as Array<readonly [DrawingPoint, DrawingPoint]>);
+  const behind = bodies.map(() => [] as Array<readonly [DrawingPoint, DrawingPoint]>);
+  projection.lines.forEach((line) => {
+    if (line.source === undefined) return;
+    if (line.hidden) {
+      if (lines === "hidden") behind[line.source]?.push([line.a, line.b]);
+      return;
+    }
+    if (lines === "outline" && !(line.sides ?? [0, 0]).some((side) => side === null)) return;
+    seen[line.source]?.push([line.a, line.b]);
+  });
+  const chained = (segments: ReadonlyArray<readonly [DrawingPoint, DrawingPoint]>) => chainSegments(segments).map(withoutStraightPoints);
+  const drawn = bodies
+    .map((body, index) => ({ body, seen: chained(seen[index]!), behind: chained(behind[index]!) }))
+    .filter((entry) => entry.seen.length > 0 || entry.behind.length > 0);
+  const points = drawn.flatMap((entry) => [...entry.seen, ...entry.behind].flatMap((line) => line.points));
+  if (!points.length) throw new Error("SVG view contains no visible edges");
+  const margin = 2;
+  const bounds = pointBounds(points);
+  const minX = bounds.minX - margin;
+  const minY = bounds.minY - margin;
+  const width = bounds.maxX - minX + margin;
+  const height = bounds.maxY - minY + margin;
+  const pathData = (polylines: SvgPolyline[]) => polylines
+    .map((line) => line.points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${svgNumber(x)} ${svgNumber(y)}`).join(" ") + (line.closed ? " Z" : ""))
+    .join(" ");
+  // Hidden lines first, so the ones in sight lie over them.
+  const paths = [
+    ...drawn.filter((entry) => entry.behind.length).map(({ body, behind: polylines }) =>
+      `  <path data-name="${xmlEscape(body.name)}" data-hidden="true" d="${pathData(polylines)}" fill="none" stroke="${safeFillColor(body.color)}" stroke-width="0.13" stroke-dasharray="1.5 0.8" stroke-linejoin="round" stroke-linecap="round"/>`),
+    ...drawn.filter((entry) => entry.seen.length).map(({ body, seen: polylines }) =>
+      `  <path data-name="${xmlEscape(body.name)}" d="${pathData(polylines)}" fill="none" stroke="${safeFillColor(body.color)}" stroke-width="${lines === "mesh" ? "0.1" : "0.25"}" stroke-linejoin="round" stroke-linecap="round"/>`),
+  ];
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${svgNumber(width)}mm" height="${svgNumber(height)}mm" viewBox="${svgNumber(minX)} ${svgNumber(minY)} ${svgNumber(width)} ${svgNumber(height)}">`,
+    `  <title>${xmlEscape(title)}</title>`,
+    `  <desc>The current view as lines (${lines}), exported by Layerling</desc>`,
+    ...paths,
     "</svg>",
   ].join("\n");
 }

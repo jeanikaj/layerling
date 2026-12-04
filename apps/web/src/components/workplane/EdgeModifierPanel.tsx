@@ -1,6 +1,7 @@
 "use client";
 
 import { getEditorProfile } from "@/lib/editorProfile";
+import { NoticeHelpLink } from "@/components/NoticeHelpLink";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -49,10 +50,15 @@ export type EdgeHistoryOption = {
   removesNewerCount: number;
   /** Opens the tool again with the value and edges it had. */
   editable: boolean;
+  /** "Edit" keeps the newer fillets and chamfers: they are laid again once the changed one is applied. */
+  editKeepsNewer?: boolean;
 };
 
-/** Der gespeicherte Text ist englisch - fuer die Tafel wird er neu gesetzt. */
-function edgeHistoryLabel(option: EdgeHistoryOption) {
+/**
+ * Der gespeicherte Text ist englisch - fuer die Tafel wird er neu gesetzt. Also names the feature in the inspector's
+ * note on a body made from a shape (Discussion #2253).
+ */
+export function edgeHistoryLabel(option: Pick<EdgeHistoryOption, "kind" | "amount" | "endAmount" | "concave" | "edgeCount" | "faceCount">) {
   const size = option.endAmount !== undefined
     ? `${Number(option.amount.toFixed(2))}–${Number(option.endAmount.toFixed(2))}`
     : String(Number(option.amount.toFixed(2)));
@@ -129,6 +135,9 @@ export function EdgeFeatureHistory({
                   <small>{option.targetName}</small>
                   {option.removesNewerCount > 0 ? (
                     <small className="edge-modifier-history-warning">{t("edge.alsoRemovesNewer", { count: option.removesNewerCount })}</small>
+                  ) : null}
+                  {option.removesNewerCount > 0 && option.editKeepsNewer && onEditFeature ? (
+                    <small className="edge-modifier-history-keeps">{t("edge.editKeepsNewer")}</small>
                   ) : null}
                 </span>
               </button>
@@ -601,7 +610,7 @@ export function EdgeModifierPanel({
         </select>
       </label>
 
-      {error ? <div ref={errorRef} className="edge-modifier-error" role="alert">{cadModifierUserErrorMessage(error)}</div> : null}
+      {error ? <div ref={errorRef} className="edge-modifier-error" role="alert">{cadModifierUserErrorMessage(error)} <NoticeHelpLink message={cadModifierUserErrorMessage(error)} /></div> : null}
       {(error && sizeRefused || searchingLargest) && onFindLargest ? (
         <div className="edge-modifier-quick-actions">
           <button type="button" disabled={!prepared || searchingLargest} title={t("edge.findLargestHint")} onClick={onFindLargest}>

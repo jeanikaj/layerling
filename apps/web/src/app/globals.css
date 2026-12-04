@@ -821,6 +821,9 @@ button {
 .dashboard-shell {
   width: 100vw;
   height: 100vh;
+  /* The visible height (darkwingbreydin, forum 628399): 100vh on an iPad counts Safari's bars as page, so the end of the
+     scrolling page lay under them and the bin of the lowest design could not be reached in landscape. */
+  height: 100dvh;
   min-width: 320px;
   overflow: auto;
   background: #faf7f3;
@@ -832,9 +835,9 @@ button {
   top: 0;
   z-index: 8;
   display: grid;
-  /* The brand track is never squeezed below its content: the search field
-     gives up width first, so the lockup cannot be clipped. */
-  grid-template-columns: minmax(max-content, 1fr) minmax(280px, 620px) minmax(0, 1fr);
+  /* Neither the brand nor the switches are squeezed below their content: the search field
+     gives up width first, so the lockup cannot be clipped and the switches never lie over the field. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(280px, 620px) minmax(max-content, 1fr);
   gap: 28px;
   align-items: center;
   width: 100%;
@@ -945,6 +948,27 @@ button {
   font-size: 14px;
 }
 
+/* The X that empties the search, at the end of the field. */
+.dashboard-search-clear {
+  display: grid;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin-inline-end: -6px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dashboard-search-clear:hover,
+.dashboard-search-clear:focus-visible {
+  background: rgba(138, 116, 96, 0.18);
+}
+
 .dashboard-action-tile,
 .project-card,
 .dashboard-segmented button,
@@ -960,6 +984,7 @@ button {
    the page six pixels too tall and put a scrollbar on content that fits. */
 .dashboard-layout {
   min-height: calc(100vh - var(--dashboard-topbar-height));
+  min-height: calc(100dvh - var(--dashboard-topbar-height));
 }
 
 .dashboard-main {
@@ -2585,7 +2610,10 @@ html[data-theme="dark"] .announcement-body li::marker {
   right: 12px;
   z-index: 4;
   display: grid;
-  width: 148px;
+  /* Wide enough for "Open without history" on one line on a card of the usual width, but never
+     wider than the card: at 148px the longer entries wrapped and stood out of line (Discussion #2278). */
+  width: min(216px, calc(100% - 20px));
+  min-width: 148px;
   gap: 3px;
   padding: 5px;
   color: #614931;
@@ -2595,17 +2623,37 @@ html[data-theme="dark"] .announcement-body li::marker {
   box-shadow: 0 10px 28px rgba(60, 43, 24, 0.18);
 }
 
+/* At the foot of the window the menu opens upwards and ends just above the button (Discussion #2318). */
+.project-card-menu.opens-up {
+  top: auto;
+  bottom: calc(100% - 8px);
+}
+
 .project-card-menu button {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 8px;
   color: inherit;
   background: transparent;
   border-radius: 5px;
   font-weight: 700;
   text-align: left;
+}
+
+/* A wrapping label squeezed the icon, so the texts no longer started in one line. */
+.project-card-menu button > svg {
+  flex-shrink: 0;
+}
+
+/* The toolbar's history icon takes the toolbar size (34px) instead of 16px and pushed its label
+   to the right (Discussion #2278). Its drawing fills less of its box than the other icons do,
+   so it is drawn larger and takes up the same 16px. */
+.project-card-menu button > .toolbar-vector-art-icon {
+  width: 22px;
+  height: 22px;
+  margin: -3px;
 }
 
 .project-card-menu button:hover,
@@ -2748,6 +2796,37 @@ html[data-theme="dark"] .announcement-body li::marker {
   opacity: 0.45;
 }
 
+/* A 3MF's colours by height (Discussion #2108), bottom first, under the question whether to cut it into them. */
+.height-colours-swatches {
+  display: flex;
+  gap: 6px;
+  padding: 0 18px 16px;
+}
+
+.height-colours-swatch {
+  width: 28px;
+  height: 18px;
+  border: 1px solid rgba(72, 51, 29, 0.35);
+  border-radius: 4px;
+}
+
+html[data-theme="dark"] .height-colours-swatch {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* The answers are longer in some languages ("In Farben zerschneiden"): the dialog is a little wider, so they fit on one
+   line, and on a narrow screen a button grows to two lines instead of the text running out of it. */
+.height-colours-dialog.dashboard-confirm-dialog {
+  width: min(460px, 100%);
+}
+
+.height-colours-dialog .dashboard-confirm-actions button {
+  height: auto;
+  min-height: 38px;
+  padding: 7px 16px;
+  line-height: 1.25;
+}
+
 /* "Keep empty design?" (Discussion #1669): the question larger and centred,
    Keep in green beside the red Delete, so the answers tell themselves apart. */
 .empty-project-dialog header {
@@ -2797,6 +2876,101 @@ html[data-theme="dark"] .announcement-body li::marker {
 .dashboard-rename-dialog input:focus {
   border-color: #b56614;
   box-shadow: 0 0 0 3px rgba(126, 72, 14, 0.14);
+}
+
+/* The description of a design (Discussion #2278): a few lines, so a box that grows downwards. */
+.dashboard-description-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.dashboard-description-dialog textarea {
+  width: 100%;
+  min-height: 160px;
+  padding: 10px 12px;
+  color: #48331d;
+  background: #ffffff;
+  border: 1px solid #c1aa92;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+
+.dashboard-description-dialog textarea:focus {
+  border-color: #b56614;
+  box-shadow: 0 0 0 3px rgba(126, 72, 14, 0.14);
+}
+
+/* The mark in front of the date on a card that has a description; hovering shows the text. */
+.project-card-description-mark {
+  display: inline-flex;
+  margin-right: 4px;
+  vertical-align: -1px;
+  color: #b56614;
+}
+
+.dashboard-description-hint {
+  margin: 6px 0 0;
+  color: #96816a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* The description beside its card, formatted. It sets its place and its greatest height itself. */
+.design-description-popover {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #dccdbe;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(71, 52, 31, 0.22);
+  text-align: start;
+}
+
+/* One view for each block the empty lines cut the text into; inside one, a line typed is a line. */
+.design-description-popover .markdown-view {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.design-description-popover .markdown-view + .markdown-view {
+  margin-top: 9px;
+}
+
+.design-description-popover .markdown-view :is(p, ul, ol, blockquote, pre, .markdown-table) {
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+
+.design-description-popover .markdown-view :is(h1, h2, h3, h4, h5, h6) {
+  margin: 4px 0 2px;
+  font-size: 14px;
+}
+
+.design-description-popover .markdown-view h1 {
+  font-size: 15px;
+}
+
+.design-description-popover .markdown-view :is(h1, h2, h3, h4, h5, h6, strong) {
+  font-weight: 700;
+}
+
+.design-description-popover .markdown-view a {
+  text-decoration: underline;
+}
+
+html[data-theme="dark"] .design-description-popover .markdown-view a {
+  color: #f3a452;
+}
+
+html[data-theme="dark"] .dashboard-description-hint {
+  color: #bfae96;
 }
 
 .project-empty {
@@ -3162,10 +3336,11 @@ html[data-theme="dark"] .announcement-body li::marker {
   background: #b9620c;
 }
 
-.edge-modifier-quick-actions button.active {
-  color: #9f5508;
-  background: #fff1e0;
-  border-color: #e08a2c;
+.edge-modifier-quick-actions button.active,
+.edge-modifier-quick-actions button.active:hover:not(:disabled) {
+  color: #5f3000;
+  background: #f6d9ae;
+  border-color: #d97813;
 }
 
 .edge-modifier-quick-actions button:disabled {
@@ -3183,7 +3358,8 @@ html[data-theme="dark"] .edge-modifier-footer .primary:hover:not(:disabled) {
   background: #d98021;
 }
 
-html[data-theme="dark"] .edge-modifier-quick-actions button.active {
+html[data-theme="dark"] .edge-modifier-quick-actions button.active,
+html[data-theme="dark"] .edge-modifier-quick-actions button.active:hover:not(:disabled) {
   color: #f3a452;
   background: #3a2c16;
   border-color: #b9741f;
@@ -3251,6 +3427,18 @@ html[data-theme="dark"] .edge-modifier-quick-actions button.active {
   margin: 4px 0 8px;
   font-size: 11px;
   opacity: 0.8;
+}
+
+/* A random arrangement's seed with the dice beside it. */
+.hole-pattern-panel .hole-pattern-seed {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  margin-top: 0;
+}
+
+.hole-pattern-seed button {
+  display: inline-flex;
+  align-items: center;
 }
 
 /* The top layer's colour: the label and a swatch on one line. */
@@ -3331,9 +3519,9 @@ html[data-theme="dark"] .model-scale-result {
 }
 
 .paint-eraser.active {
-  color: #9f5508;
-  background: #fff1e0;
-  border-color: #e08a2c;
+  color: #5f3000;
+  background: #f6d9ae;
+  border-color: #d97813;
 }
 
 .paint-panel .paint-count {
@@ -3403,9 +3591,9 @@ html[data-theme="dark"] .model-scale-result {
 }
 
 .shell-opening-options button.active {
-  color: #9f5508;
-  background: #fff1e0;
-  border-color: #e08a2c;
+  color: #5f3000;
+  background: #f6d9ae;
+  border-color: #d97813;
 }
 
 .shell-opening-options button:disabled {
@@ -3498,7 +3686,7 @@ html[data-theme="dark"] .shell-openings-summary {
 .edge-modifier-history-list {
   display: grid;
   gap: 5px;
-  max-height: 170px;
+  max-height: 210px;
   overflow: auto;
 }
 
@@ -3558,11 +3746,12 @@ html[data-theme="dark"] .shell-openings-summary {
   gap: 2px;
 }
 
+/* The lines break instead of ending in dots: what was cut off was the size of the feature and how many newer ones go
+   with it, the two things the list is read for. */
 .edge-modifier-history-item strong,
 .edge-modifier-history-item small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
 }
 
 .edge-modifier-history-item strong {
@@ -3692,6 +3881,60 @@ html[data-theme="dark"] .shell-openings-summary {
   .lid-change-rooms {
     min-height: 44px;
   }
+}
+
+/* The lid's live preview (Discussion #2130): its switch and one quiet status line, set off by a thin rule, nothing more. */
+.lid-preview {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #eadfd2;
+}
+
+.lid-preview .edge-modifier-field.offset-copy {
+  margin-top: 0;
+}
+
+.lid-preview-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+  margin-top: 2px;
+}
+
+.lid-preview-status:empty {
+  display: none;
+}
+
+/* "Look at it": a quiet text button, the panel's accent colour, no frame. */
+.lid-preview-show {
+  margin-top: 4px;
+  padding: 2px 0;
+  color: #b45f13;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.lid-preview-show:hover {
+  text-decoration: underline;
+}
+
+.lid-preview-show:focus-visible {
+  outline: 2px solid #d1995e;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+html[data-theme="dark"] .lid-preview-show {
+  color: #e0a061;
+}
+
+html[data-theme="dark"] .lid-preview {
+  border-top-color: #3a332b;
 }
 
 /* The lid's labels: the box from above with its compartments numbered, and a line of text for each. */
@@ -3876,6 +4119,20 @@ html[data-theme="dark"] .cable-channel-picking {
 
 html[data-theme="dark"] .cable-channel-status.warning {
   color: #ff8a80;
+}
+
+/* "Read more" behind a message the guide's FAQ answers: in the message's own colour, so it sits in an error box, the
+   status line and the start page alike. */
+.notice-help-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.editor-status-help {
+  flex: none;
+  margin: 0 2px 0 6px;
 }
 
 .edge-modifier-error {
@@ -6485,6 +6742,20 @@ html[data-simple-mode="on"]:not([data-toolbar-size], [data-simple-mode-enlarge="
   font-weight: 600;
 }
 
+/* Under it: the number as the height, and kept for the imports that follow (Discussion #2121). Two ticks side by side. */
+.import-option.import-size-switches {
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: -4px;
+}
+
+.import-option.import-size-switches label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 html[data-theme="dark"] .import-option.import-width-option input {
   border-color: #5a4a36;
   background: #2a241c;
@@ -6663,6 +6934,18 @@ html[data-theme="dark"] .visibility-hidden-badge {
   border-color: #2a2118;
 }
 
+/* The same number on the notes' eye in the camera bar while the notes are hidden (#2134). It is part of the button:
+   a click on it shows the notes again. */
+.note-visibility-button {
+  position: relative;
+}
+
+.visibility-hidden-badge.note-hidden-badge {
+  top: -4px;
+  right: -4px;
+  pointer-events: none;
+}
+
 .editor-status-close {
   display: grid;
   flex: none;
@@ -6767,9 +7050,10 @@ html[data-theme="dark"] .visibility-hidden-badge {
   background: var(--sketch-bg, #fcfbf8);
 }
 
+/* Below the title row in its usual spot (10 px gap, the row's 38 px and 8 px), which would cover its menus. */
 .sketch-mode-badge {
   position: absolute;
-  top: 8px;
+  top: 56px;
   left: 50%;
   z-index: 9;
   padding: 4px 10px;
@@ -6785,6 +7069,11 @@ html[data-theme="dark"] .visibility-hidden-badge {
 
 /* The badge picks what the sketch becomes (#655). */
 .sketch-mode-badge.switchable {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 16px);
   padding: 0;
   pointer-events: auto;
 }
@@ -6800,9 +7089,32 @@ html[data-theme="dark"] .visibility-hidden-badge {
   appearance: none;
 }
 
-.sketch-mode-badge.switchable select:focus-visible {
+.sketch-mode-badge.switchable :is(select, input):focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 1px;
+}
+
+.sketch-sweep-end-size {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.sketch-sweep-end-size input {
+  width: 4.5em;
+  padding: 1px 4px;
+  color: #1f2a24;
+  background: #ffffff;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: right;
+}
+
+.sketch-sweep-end-size input[aria-invalid="true"] {
+  color: #b3261e;
 }
 
 .sketch-mode-badge.switchable option {
@@ -7224,6 +7536,13 @@ html[data-theme="dark"] .sketch-shape-options .unit {
   vector-effect: non-scaling-stroke;
 }
 
+/* The stretch to a Bezier point being dragged out (#2286): solid like a finished line, a little stronger. */
+.sketch-preview-curve {
+  stroke: #603c17;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
 .sketch-preview-line {
   stroke: #ce7416;
   stroke-width: 2;
@@ -7236,6 +7555,22 @@ html[data-theme="dark"] .sketch-shape-options .unit {
   fill: none;
   stroke: #079bc6;
   stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Where an outline is open, after Finish refused it. */
+.sketch-open-end {
+  fill: rgba(214, 48, 49, 0.18);
+  stroke: #d63031;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The point drawn or dragged is level with another one, or straight above or below it. */
+.sketch-align-guide {
+  stroke: #079bc6;
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
   vector-effect: non-scaling-stroke;
 }
 
@@ -7482,9 +7817,9 @@ html[data-theme="dark"] .sketch-shape-options .unit {
 }
 
 .sketch-point-actions button.active {
-  color: #8e5112;
-  background: #f7f2ea;
-  border-color: #e4c7a9;
+  color: #5f3000;
+  background: #f6d9ae;
+  border-color: #d97813;
 }
 
 .sketch-point-divider {
@@ -8019,8 +8354,8 @@ html[data-theme="dark"] .panel-grip:hover {
 }
 
 .camera-controls .section-tool-popover .section-axis-btn.active {
-  background: #ffffff;
-  color: #d27009;
+  background: #f6d9ae;
+  color: #5f3000;
   box-shadow: 0 1px 3px rgba(84, 59, 32, 0.15);
 }
 
@@ -8045,9 +8380,9 @@ html[data-theme="dark"] .panel-grip:hover {
 }
 
 .camera-controls .section-tool-popover .section-flip-btn.active {
-  background: #fff3e6;
-  border-color: #f0a256;
-  color: #d27009;
+  background: #f6d9ae;
+  border-color: #d97813;
+  color: #5f3000;
 }
 
 .section-popover-slider-row {
@@ -8192,6 +8527,20 @@ html[data-theme="dark"] .panel-grip:hover {
 .camera-controls .section-tool-popover .section-action-btn:hover {
   background: #f2ede6;
   color: #2b1f14;
+}
+
+/* Top and Bottom next to the position (#2123). */
+.section-end-buttons {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.camera-controls .section-tool-popover .section-end-btn {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
 }
 
 .inspector-bundle-note {
@@ -8611,6 +8960,20 @@ html[data-theme="dark"] .inspector-bundle-note {
   stroke-width: 1.5;
 }
 
+.section-measure-across-line {
+  stroke: #c86a12;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.6;
+}
+
+.section-measure-across {
+  fill: rgba(255, 255, 255, 0.75);
+  stroke: #c86a12;
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+
 .section-measure-hover.center,
 .section-measure-hover.opposite {
   fill: rgba(200, 106, 18, 0.22);
@@ -8884,6 +9247,14 @@ html[data-theme="dark"] .touch-multi-select {
   background: rgba(34, 139, 84, 0.12);
   border-color: rgba(26, 118, 70, 0.86);
   border-style: dashed;
+}
+
+/* How far the split plane's arrow has been dragged, beside the pointer (Discussion #2282). */
+.dimension-label.split-drag-readout {
+  transform: translate(16px, calc(-100% - 12px));
+  pointer-events: none;
+  cursor: default;
+  white-space: nowrap;
 }
 
 .move-dimension-overlay {
@@ -9224,47 +9595,47 @@ html[data-theme="dark"] .corner-ruler-tick-label {
   background: #ffffff;
 }
 
-[data-theme="dark"] .corner-ruler-mode-toggle {
+html[data-theme="dark"] .corner-ruler-mode-toggle {
   color: #81c784;
   background: rgba(30, 40, 30, 0.95);
   border-color: rgba(76, 175, 80, 0.5);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
-[data-theme="dark"] .corner-ruler-mode-toggle:hover {
+html[data-theme="dark"] .corner-ruler-mode-toggle:hover {
   background: rgba(46, 125, 50, 0.35);
   border-color: #81c784;
 }
 
-[data-theme="dark"] .corner-ruler-arm-toggle.axis-x { --corner-ruler-arm-axis: #ff6b70; }
-[data-theme="dark"] .corner-ruler-arm-toggle.axis-y { --corner-ruler-arm-axis: #5fd47c; }
-[data-theme="dark"] .corner-ruler-arm-toggle.axis-z { --corner-ruler-arm-axis: #6aa0ff; }
+html[data-theme="dark"] .corner-ruler-arm-toggle.axis-x { --corner-ruler-arm-axis: #ff6b70; }
+html[data-theme="dark"] .corner-ruler-arm-toggle.axis-y { --corner-ruler-arm-axis: #5fd47c; }
+html[data-theme="dark"] .corner-ruler-arm-toggle.axis-z { --corner-ruler-arm-axis: #6aa0ff; }
 
-[data-theme="dark"] .corner-ruler-arm-toggle {
+html[data-theme="dark"] .corner-ruler-arm-toggle {
   color: var(--corner-ruler-arm-axis);
   border-color: var(--corner-ruler-arm-axis);
 }
 
-[data-theme="dark"] .corner-ruler-arm-toggle.active,
-[data-theme="dark"] .corner-ruler-arm-toggle.active:hover {
+html[data-theme="dark"] .corner-ruler-arm-toggle.active,
+html[data-theme="dark"] .corner-ruler-arm-toggle.active:hover {
   color: #14110e;
   background: var(--corner-ruler-arm-axis);
   border-color: var(--corner-ruler-arm-axis);
 }
 
-[data-theme="dark"] .ruler-coordinate-badge {
+html[data-theme="dark"] .ruler-coordinate-badge {
   color: #a5d6a7;
   background: rgba(24, 32, 24, 0.95);
   border-color: #66bb6a;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
-[data-theme="dark"] .ruler-coordinate-badge:hover {
+html[data-theme="dark"] .ruler-coordinate-badge:hover {
   background: rgba(46, 125, 50, 0.4);
   border-color: #a5d6a7;
 }
 
-[data-theme="dark"] .dimension-input.ruler-coordinate-input {
+html[data-theme="dark"] .dimension-input.ruler-coordinate-input {
   color: #a5d6a7;
   border-color: #66bb6a;
   background: #1e281e;
@@ -9964,6 +10335,20 @@ html[data-theme="dark"] .align-dot.axis-z, html[data-theme="dark"] .align-spread
   .transform-overlay.small-body .transform-handle.height-lift.lower::before {
     inset: 0 -10px -12px;
   }
+}
+
+/* A pen is as exact as a mouse: it takes a handle only where the handle is, not from a finger's distance (Discussion #2019). */
+html[data-pointer="pen"] :is(.transform-handle, .rotate-handle)::before {
+  content: none;
+}
+
+/* A finger or pen moves a slider only from its knob; a swipe that starts on the bar scrolls the panel (lib/rangeTouch.ts, Discussion #2019). */
+html:is([data-pointer="touch"], [data-pointer="pen"]) input[type="range"] {
+  pointer-events: none;
+}
+
+html:is([data-pointer="touch"], [data-pointer="pen"]) :has(> input[type="range"]) {
+  touch-action: pan-y;
 }
 
 /* A locked selection: the handles turn grey and stay put, but hovering one still shows its dimensions. */
@@ -10772,6 +11157,11 @@ html[data-theme="dark"] .rotation-angle-badge {
   pointer-events: none;
 }
 
+/* A Gridfinity bin's divider grips (GridfinityDividersOverlay) show beside the move handles, so they lie under them. */
+.shell-walls-overlay.gridfinity-dividers-overlay {
+  z-index: 3;
+}
+
 .shell-walls-overlay .shell-walls-overlay-line {
   stroke: rgba(255, 255, 255, 0.55);
   stroke-width: 2;
@@ -11283,10 +11673,11 @@ html[data-theme="dark"] .shell-walls-plan .shell-walls-plan-grip {
   border-color: #cd9860;
 }
 
-.gear-type-options button.selected {
-  color: #9f560b;
-  background: #f8f4ee;
-  border-color: #a96b2a;
+.gear-type-options button.selected,
+.gear-type-options button.selected:hover:not(:disabled) {
+  color: #5f3000;
+  background: #f6d9ae;
+  border-color: #d97813;
   box-shadow: 0 0 0 2px rgba(150, 77, 0, 0.12);
 }
 
@@ -11322,6 +11713,12 @@ html[data-theme="dark"] .shell-walls-plan .shell-walls-plan-grip {
 
 .gear-type-options.icon-options button.selected svg {
   opacity: 1;
+}
+
+/* The lid's latch kinds (Lid tool): each tile a side section, the latch's own part in the accent colour, the box and the
+   lid's edge faint in the tile's, so the eye goes to how it grips. */
+.gear-type-options.icon-options .latch-kind-accent {
+  color: #c2660c;
 }
 
 /* Ein Schalter im Merkmalsfeld, etwa fuer Werte, die sich selbst einstellen. */
@@ -12020,8 +12417,8 @@ html[data-theme="dark"] .mesh-compare-actions .secondary {
 }
 
 .surface-layers button.active {
-  color: #8a4504;
-  background: #ffe7cc;
+  color: #5f3000;
+  background: #f6d9ae;
   border-color: #d97813;
   box-shadow: inset 0 0 0 1px #d97813;
 }
@@ -12590,6 +12987,33 @@ html[data-theme="dark"] .shape-inspector .tag-side-switch {
   cursor: pointer;
 }
 
+/* The swatch of a tag layer is a button now: it opens the basic colours under its row (Discussion #2210). */
+button.name-tag-swatch {
+  padding: 0;
+  appearance: none;
+}
+
+button.name-tag-swatch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.name-tag-color-pick {
+  padding: 10px 10px 12px;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #ebe1d0;
+  border-radius: 8px;
+}
+
+.name-tag-color-pick .custom-color {
+  grid-column: 1 / -1;
+}
+
+html[data-theme="dark"] .name-tag-color-pick {
+  background: rgba(48, 37, 25, 0.98);
+  border-color: #564534;
+}
+
 .name-tag-measure {
   width: 100%;
   height: 30px;
@@ -13100,8 +13524,8 @@ html[data-theme="dark"] .font-picker-option.action {
 }
 
 .pattern-picker-grid button.selected {
-  color: #8a4504;
-  background: #ffe7cc;
+  color: #5f3000;
+  background: #f6d9ae;
   border-color: #d97813;
   box-shadow: inset 0 0 0 1px #d97813;
 }
@@ -13391,13 +13815,27 @@ html[data-theme="dark"] .pattern-picker-empty {
   z-index: 8;
   min-width: 92px;
   width: max-content;
+  display: flex;
+  flex-direction: column;
   padding: 4px 0;
-  /* On a low window the menu scrolls instead of running off the top (#616). */
-  max-height: calc(100vh - 190px);
-  overflow-y: auto;
+  /* On a low window the menu scrolls instead of running off the top (#616), and it never takes more than 70% of the
+     window; only the steps scroll, the title and the switch below them stay (Discussion #2122). */
+  max-height: min(70vh, calc(100vh - 190px));
+  overflow: hidden;
   background: white;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
+}
+
+.snap-menu-steps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.snap-menu-title,
+.snap-object-toggle {
+  flex: none;
 }
 
 .snap-menu button {
@@ -13413,6 +13851,12 @@ html[data-theme="dark"] .pattern-picker-empty {
 .snap-menu button:hover,
 .snap-menu .selected {
   background: #f8f4ed;
+}
+
+/* Between the fixed steps and the user's own (Discussion #2122). */
+.snap-menu-separator {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
 }
 
 .snap-object-toggle {
@@ -13437,7 +13881,7 @@ html[data-theme="dark"] .pattern-picker-empty {
   right: auto;
   bottom: auto;
   z-index: 90;
-  max-height: calc(100vh - 16px);
+  max-height: min(70vh, calc(100vh - 16px));
 }
 
 /* The mm / in switch in the title of the snap menu at the pointer (Discussion #1933): the menu's own buttons are wide
@@ -13813,9 +14257,9 @@ html[data-theme="dark"] .pattern-picker-empty {
 }
 
 .workspace-printer-play-values button.active {
-  color: #9a520a;
-  background: #fbefe1;
-  border-color: #cf710f;
+  color: #5f3000;
+  background: #f6d9ae;
+  border-color: #d97813;
 }
 
 .workspace-printer-play-make,
@@ -14325,10 +14769,86 @@ html[data-theme="dark"] .pattern-picker-empty {
   font-weight: 650;
 }
 
+/* Two lines a measure: order, name, size and remove; then its switch and the steps it gives. */
 .workspace-custom-snap-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, auto) 26px;
+  grid-template-columns: auto minmax(0, 1fr) auto 26px;
+  grid-template-areas:
+    "order name size remove"
+    "order parts steps steps";
   align-items: center;
+  gap: 4px 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0eae0;
+}
+
+.workspace-custom-snap-row > input {
+  grid-area: name;
+}
+
+.workspace-custom-snap-row > label:not(.workspace-custom-snap-parts) {
+  grid-area: size;
+}
+
+.workspace-custom-snap-row > .workspace-custom-snap-steps {
+  grid-area: steps;
+  justify-self: end;
+}
+
+.workspace-custom-snap-row > .workspace-custom-snap-parts {
+  grid-area: parts;
+  justify-self: start;
+  font-weight: 650;
+}
+
+.workspace-custom-snap-row > button {
+  grid-area: remove;
+}
+
+.workspace-custom-snap-row input[type="checkbox"] {
+  width: auto;
+  height: auto;
+}
+
+/* The order: a grip to drag (the arrow keys move it too) and a step up or down (Discussion #2122). */
+.workspace-custom-snap-order {
+  grid-area: order;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.workspace-custom-snap-row .workspace-custom-snap-order button {
+  width: 20px;
+  height: 26px;
+  padding: 0;
+}
+
+.workspace-custom-snap-row .workspace-custom-snap-order .workspace-custom-snap-grip {
+  color: #9c8a78;
+  background: transparent;
+  border-color: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.workspace-custom-snap-row.dragging {
+  opacity: 0.6;
+}
+
+.workspace-custom-snap-row.dragging .workspace-custom-snap-grip {
+  cursor: grabbing;
+}
+
+.workspace-custom-snap-row button:disabled,
+.workspace-custom-snap-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.workspace-custom-snap-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -14386,14 +14906,21 @@ html[data-theme="dark"] .pattern-picker-empty {
   padding: 0 10px;
 }
 
-.workspace-custom-snap-row button:hover,
-.workspace-custom-snap-add:hover {
+.workspace-custom-snap-row button:not(:disabled):hover,
+.workspace-custom-snap-add:not(:disabled):hover {
   background: #f8f4ed;
   border-color: #d1995e;
 }
 
-html[data-theme="dark"] .workspace-custom-snap {
+html[data-theme="dark"] .workspace-custom-snap,
+html[data-theme="dark"] .workspace-custom-snap-row {
   border-color: #4a3a2a;
+}
+
+html[data-theme="dark"] .workspace-custom-snap-row .workspace-custom-snap-order .workspace-custom-snap-grip {
+  color: #b9a58f;
+  background: transparent;
+  border-color: transparent;
 }
 
 html[data-theme="dark"] .workspace-custom-snap-heading span,
@@ -14409,8 +14936,8 @@ html[data-theme="dark"] .workspace-custom-snap-add {
   border-color: #5e4c3a;
 }
 
-html[data-theme="dark"] .workspace-custom-snap-row button:hover,
-html[data-theme="dark"] .workspace-custom-snap-add:hover {
+html[data-theme="dark"] .workspace-custom-snap-row button:not(:disabled):hover,
+html[data-theme="dark"] .workspace-custom-snap-add:not(:disabled):hover {
   background: #403021;
 }
 
@@ -14904,6 +15431,13 @@ html[data-theme="dark"] .workspace-reset-row button {
 }
 
 @media (max-width: 640px) {
+  /* The longer name of the default button breaks inside a narrow window instead of being cut off (Discussion #2382). */
+  .make-default-button {
+    white-space: normal;
+    max-width: 100%;
+    text-align: center;
+  }
+
   .workspace-modal {
     padding-top: 12px;
   }
@@ -14961,6 +15495,12 @@ html[data-theme="dark"] .workspace-reset-row button {
 
   .workspace-modal-footer {
     padding-inline: 16px;
+  }
+
+  /* Only the settings window: a tall footer scrolls inside itself instead of being cut off at the bottom (Discussion #2382). */
+  .workspace-modal-layout .workspace-modal-footer {
+    max-height: max(120px, 22vh);
+    overflow-y: auto;
   }
 
   .action-buttons button {
@@ -15152,6 +15692,7 @@ html[data-theme="dark"] .dashboard-select,
 html[data-theme="dark"] .dashboard-segmented,
 html[data-theme="dark"] .project-empty,
 html[data-theme="dark"] .project-card-menu,
+html[data-theme="dark"] .design-description-popover,
 html[data-theme="dark"] .dashboard-confirm-dialog {
   color: #eee4d4;
   background: #2d2217;
@@ -15401,6 +15942,7 @@ html[data-theme="dark"] .project-preview-loading {
 }
 
 html[data-theme="dark"] .dashboard-rename-dialog input,
+html[data-theme="dark"] .dashboard-description-dialog textarea,
 html[data-theme="dark"] .dashboard-confirm-cancel,
 html[data-theme="dark"] .dashboard-confirm-dialog header button {
   color: #f0e7d9;
@@ -16080,11 +16622,16 @@ html[data-theme="dark"] .gear-type-options button:hover:not(:disabled) {
   border-color: #81684f;
 }
 
-html[data-theme="dark"] .gear-type-options button.selected {
+html[data-theme="dark"] .gear-type-options button.selected,
+html[data-theme="dark"] .gear-type-options button.selected:hover:not(:disabled) {
   color: #ee9538;
   background: #322313;
   border-color: #cc8031;
   box-shadow: 0 0 0 2px rgba(155, 98, 37, 0.14);
+}
+
+html[data-theme="dark"] .gear-type-options.icon-options .latch-kind-accent {
+  color: #f0a04c;
 }
 
 html[data-theme="dark"] .transform-guides line {
@@ -16205,6 +16752,9 @@ html[data-theme="dark"] .workspace-range small,
 html[data-theme="dark"] .workspace-select > small,
 html[data-theme="dark"] .workspace-history-labels,
 html[data-theme="dark"] .workspace-history-note,
+html[data-theme="dark"] .workspace-space-mouse-invert-title,
+html[data-theme="dark"] .workspace-space-mouse-invert-way,
+html[data-theme="dark"] .workspace-range.workspace-space-mouse-speed > span,
 html[data-theme="dark"] .workspace-toggle-copy small,
 html[data-theme="dark"] .workspace-section-heading span {
   color: #9f866c;
@@ -16908,48 +17458,275 @@ html[data-theme="dark"] .theme-check {
    nur gut 500 Pixel hoch, und die einspaltige Leiste (120 + 460 Pixel) lief
    unten aus dem Bild - samt dem Knopf, der eine eingeschaltete
    Schnittansicht anzeigt. */
-/* Verkleinert braucht die einspaltige Leiste seit dem Detailgrad 789 Pixel der Flaeche; bis 800 steht sie zweispaltig. */
-@container workplane (max-height: 800px) {
-  .camera-controls {
+/* Wann sie zweispaltig wird, haengt davon ab, wie lang die einspaltige Leiste ist (gemessen 29.11.2026, #2220, Flaeche
+   ab ihrer Oberkante, Leiste ab 120 px): mit den Messwerkzeugen bei Klein 760, Mittel 960, Gross 1160 px; stehen sie in
+   ihrer eigenen Leiste (Klasse without-measure-tools), fehlen drei Knoepfe und ein Rahmen: 665, 835, 1005 px. Bis 1035 px
+   Fensterhoehe (Mittel mit Messwerkzeugen bis 1125) ist sie auf 88 % verkleinert und braucht weniger (Mittel 859, Gross 1035; ohne Messwerkzeuge Klein 600,
+   Mittel 749, Gross 899; Klein mit ihnen 683). Jede Schwelle liegt rund zehn Pixel darueber. Vorher galten feste 800 und 1065 px, auch ohne Messwerkzeuge, und Mittel lief ab 1036 px Fensterhoehe
+   gut zehn Pixel unten heraus. Bei jedem neuen Knopf neu messen.
+   Die Regeln "mit Messwerkzeugen" nehmen die eigene Messleiste aus (:not(.measure-bar)): Sie ist selbst eine
+   .camera-controls ohne without-measure-tools und wog sonst schwerer als ihre einspaltige Regel (#2220, 1.182.0). */
+/* Jede Gruppe nimmt ganze Zeilen, zwei Knoepfe breit: Plus und Minus, Maßband und Winkellineal, Notiz und ihr Auge
+   bleiben so nebeneinander, und der Rahmen faellt mit der Gruppe zusammen. */
+/* Klein mit Messwerkzeugen, verkleinert */
+@media (max-height: 1035px) {
+@container workplane (max-height: 695px) {
+  html[data-toolbar-size="small"] .camera-controls:not(.without-measure-tools):not(.measure-bar) {
     display: grid;
     grid-template-columns: repeat(2, auto);
     transform: none;
   }
 
-  /* Jede Gruppe nimmt ganze Zeilen, zwei Knoepfe breit: Plus und Minus, Maßband und Winkellineal, Notiz und ihr Auge
-     bleiben so nebeneinander, und der Rahmen faellt mit der Gruppe zusammen. */
-  .camera-controls > .camera-group {
+  html[data-toolbar-size="small"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-group {
     display: grid;
     grid-template-columns: repeat(2, auto);
     grid-column: 1 / -1;
     justify-content: start;
   }
 
-  .camera-controls > .camera-controls-handle {
+  html[data-toolbar-size="small"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-controls-handle {
     grid-column: 1 / -1;
   }
 }
-
-/* At Large the column is a quarter taller, so it needs two columns from a taller
-   workplane on - 600 px was measured for Medium (#241). With the protractor (#1228)
-   and the detail level it needs 1045 px of the workplane at full size. */
-@container workplane (max-height: 1065px) {
-  html[data-toolbar-size="large"] .camera-controls {
+}
+/* Klein mit Messwerkzeugen, volle Groesse */
+@media (min-height: 1036px) {
+@container workplane (max-height: 770px) {
+  html[data-toolbar-size="small"] .camera-controls:not(.without-measure-tools):not(.measure-bar) {
     display: grid;
     grid-template-columns: repeat(2, auto);
     transform: none;
   }
 
-  html[data-toolbar-size="large"] .camera-controls > .camera-group {
+  html[data-toolbar-size="small"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-group {
     display: grid;
     grid-template-columns: repeat(2, auto);
     grid-column: 1 / -1;
     justify-content: start;
   }
 
-  html[data-toolbar-size="large"] .camera-controls > .camera-controls-handle {
+  html[data-toolbar-size="small"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-controls-handle {
     grid-column: 1 / -1;
   }
+}
+}
+/* Mittel mit Messwerkzeugen braucht ungeschrumpft 960 px Flaeche, die ein Fenster erst ab rund 1120 px hat: bis 1125 px
+   bleibt sie darum verkleinert, sonst sprang sie beim Hochziehen des Fensters von einer Spalte auf zwei und zurueck. */
+@media (min-height: 1036px) and (max-height: 1125px) {
+  html:not([data-toolbar-size]) .camera-controls:not(.without-measure-tools):not(.measure-bar) {
+    transform: scale(0.88);
+    transform-origin: top left;
+  }
+}
+/* Mittel mit Messwerkzeugen, verkleinert */
+@media (max-height: 1125px) {
+@container workplane (max-height: 870px) {
+  html:not([data-toolbar-size]) .camera-controls:not(.without-measure-tools):not(.measure-bar) {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Mittel mit Messwerkzeugen, volle Groesse */
+@media (min-height: 1126px) {
+@container workplane (max-height: 970px) {
+  html:not([data-toolbar-size]) .camera-controls:not(.without-measure-tools):not(.measure-bar) {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Gross mit Messwerkzeugen, verkleinert */
+@media (max-height: 1035px) {
+@container workplane (max-height: 1045px) {
+  html[data-toolbar-size="large"] .camera-controls:not(.without-measure-tools):not(.measure-bar) {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Gross mit Messwerkzeugen, volle Groesse */
+@media (min-height: 1036px) {
+@container workplane (max-height: 1170px) {
+  html[data-toolbar-size="large"] .camera-controls:not(.without-measure-tools):not(.measure-bar) {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls:not(.without-measure-tools):not(.measure-bar) > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Klein ohne Messwerkzeuge, verkleinert */
+@media (max-height: 1035px) {
+@container workplane (max-height: 610px) {
+  html[data-toolbar-size="small"] .camera-controls.without-measure-tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html[data-toolbar-size="small"] .camera-controls.without-measure-tools > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html[data-toolbar-size="small"] .camera-controls.without-measure-tools > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Klein ohne Messwerkzeuge, volle Groesse */
+@media (min-height: 1036px) {
+@container workplane (max-height: 675px) {
+  html[data-toolbar-size="small"] .camera-controls.without-measure-tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html[data-toolbar-size="small"] .camera-controls.without-measure-tools > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html[data-toolbar-size="small"] .camera-controls.without-measure-tools > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Mittel ohne Messwerkzeuge, verkleinert */
+@media (max-height: 1035px) {
+@container workplane (max-height: 760px) {
+  html:not([data-toolbar-size]) .camera-controls.without-measure-tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls.without-measure-tools > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls.without-measure-tools > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Mittel ohne Messwerkzeuge, volle Groesse */
+@media (min-height: 1036px) {
+@container workplane (max-height: 845px) {
+  html:not([data-toolbar-size]) .camera-controls.without-measure-tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls.without-measure-tools > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html:not([data-toolbar-size]) .camera-controls.without-measure-tools > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Gross ohne Messwerkzeuge, verkleinert */
+@media (max-height: 1035px) {
+@container workplane (max-height: 910px) {
+  html[data-toolbar-size="large"] .camera-controls.without-measure-tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls.without-measure-tools > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls.without-measure-tools > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
+}
+/* Gross ohne Messwerkzeuge, volle Groesse */
+@media (min-height: 1036px) {
+@container workplane (max-height: 1015px) {
+  html[data-toolbar-size="large"] .camera-controls.without-measure-tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    transform: none;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls.without-measure-tools > .camera-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  html[data-toolbar-size="large"] .camera-controls.without-measure-tools > .camera-controls-handle {
+    grid-column: 1 / -1;
+  }
+}
 }
 
 /* ==========================================================================
@@ -17058,8 +17835,8 @@ html[data-theme="dark"] .theme-check {
 
 /* Sorted A to Z: the button stays lit, so the list's order does not come as a surprise (#1046). */
 .outliner-sort-button.active {
-  color: #ad6206;
-  background: #f6e7d2;
+  color: #5f3000;
+  background: #f6d9ae;
 }
 
 .outliner-search-wrap {
@@ -17912,6 +18689,46 @@ html[data-theme="dark"] .export-holes-only-warning svg {
   user-select: text;
 }
 
+/* Delete the history from the note itself, and the question before it does. */
+.unsaved-design-banner .unsaved-design-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.unsaved-design-banner .unsaved-design-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.unsaved-design-banner .unsaved-design-buttons button {
+  min-height: 30px;
+  padding: 4px 12px;
+  color: #8f1522;
+  font: inherit;
+  font-weight: 600;
+  background: #fff;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.unsaved-design-banner .unsaved-design-buttons button.danger {
+  color: #fff;
+  background: #7d101c;
+  border-color: #fff;
+}
+
+.unsaved-design-banner .unsaved-design-buttons button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .open-group-banner {
   position: fixed;
   bottom: calc(88px + var(--plate-bar-room, 0px));
@@ -18326,6 +19143,20 @@ html[data-theme="dark"] .color-keep-button[aria-pressed="true"] {
   border-radius: 50%;
 }
 
+/* A hole in "Select other" is striped and dashed, as in the object list, not in its body's colour (#2184). */
+.shape-context-menu-swatch.swatch-hole {
+  background: repeating-linear-gradient(-45deg, #cfd7df, #cfd7df 2px, #9aa5b1 2px, #9aa5b1 4px);
+  border: 1px dashed #7a889b;
+}
+
+/* "Solid" or "Hole" on the right of a row of "Select other" (#2184). */
+.shape-context-menu-note {
+  color: #84715d;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 html[data-theme="dark"] .shape-context-menu {
   color: #ede4d4;
   background: rgba(40, 30, 20, 0.97);
@@ -18354,6 +19185,7 @@ html[data-theme="dark"] .shape-context-menu button.danger:focus-visible {
 }
 
 html[data-theme="dark"] .shape-context-menu kbd,
+html[data-theme="dark"] .shape-context-menu-note,
 html[data-theme="dark"] .color-recent-label {
   color: #a79079;
 }
@@ -18522,6 +19354,13 @@ html[data-theme="dark"] .color-recent {
   line-height: 1.45;
 }
 
+/* The sizes of several parts (#2293): where they differ, the field says so in a word that must fit. */
+.selection-sizes .range-value-control input:placeholder-shown {
+  width: 84px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
 /* A tool panel never runs off the bottom of the window (forum post 617808: the pattern panel in
    circle mode on a 1080p screen at 125 %): it scrolls inside, and its buttons stay in view. */
 .edge-modifier-panel {
@@ -18660,6 +19499,16 @@ html[data-theme="dark"] .color-recent {
 }
 
 .edge-modifier-panel > .edge-modifier-footer {
+  position: sticky;
+  bottom: -14px;
+  z-index: 1;
+  margin-bottom: -14px;
+  padding-bottom: 14px;
+  background: inherit;
+}
+
+/* The Split panel's buttons stay at its foot in the same way: a panel dragged low keeps them in view (Discussion #2158). */
+.split-panel > .split-panel-footer {
   position: sticky;
   bottom: -14px;
   z-index: 1;
@@ -19429,6 +20278,63 @@ html[data-theme="dark"] .plate-bar-per-row {
   margin: 6px 0 0;
   opacity: 0.75;
   font-size: 12px;
+}
+
+/* The colours of a 3MF as the slicer's filaments (export window). */
+.export-color-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.export-color-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.export-color-number {
+  min-width: 1.2em;
+  font-weight: 700;
+  text-align: right;
+}
+
+.export-color-swatch {
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 4px;
+}
+
+.export-color-code {
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.export-color-similar {
+  margin-top: 8px;
+}
+
+.export-color-combine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.export-color-combine select {
+  font-variant-numeric: tabular-nums;
+}
+
+.export-color-combine button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 html[data-theme="dark"] .plate-bar {
@@ -20419,4 +21325,103 @@ html[data-theme="dark"] .layer-view-chart path {
 .paint-panel .paint-gaps > .paint-gaps-button:disabled {
   cursor: default;
   opacity: 0.55;
+}
+
+/* The material look at the bottom of the colour card (Discussion #1529): finishes as small chips, ready materials as swatches with their name. */
+.finish-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.finish-choice {
+  padding: 4px 8px;
+  border: 1px solid rgba(68, 50, 31, 0.22);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.finish-choice[aria-pressed="true"] {
+  border-color: #c4682c;
+  background: rgba(196, 104, 44, 0.14);
+  font-weight: 700;
+}
+
+.finish-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.finish-preset {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 3px 6px 3px 3px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.finish-preset > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finish-preset:hover:not(:disabled),
+.finish-choice:hover:not(:disabled) {
+  background: rgba(152, 132, 111, 0.12);
+}
+
+.finish-preset.selected {
+  border-color: #c4682c;
+}
+
+.finish-preset-swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(68, 50, 31, 0.22);
+  border-radius: 999px;
+  background: var(--shape-swatch);
+}
+
+/* A hint of the look on the swatch itself: a highlight for metal, rings for wood, mottling for stone. */
+.finish-preset[data-finish="metal"] .finish-preset-swatch,
+.finish-preset[data-finish="brushed"] .finish-preset-swatch {
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85), transparent 45%), linear-gradient(160deg, var(--shape-swatch) 30%, rgba(0, 0, 0, 0.35)), var(--shape-swatch);
+}
+
+.finish-preset[data-finish="wood"] .finish-preset-swatch {
+  background: repeating-radial-gradient(circle at 0% 50%, transparent 0 3px, rgba(60, 30, 10, 0.28) 3px 4px), var(--shape-swatch);
+}
+
+.finish-preset[data-finish="stone"] .finish-preset-swatch {
+  background: radial-gradient(circle at 30% 60%, rgba(0, 0, 0, 0.22) 0 2px, transparent 3px), radial-gradient(circle at 70% 30%, rgba(0, 0, 0, 0.18) 0 2px, transparent 3px), linear-gradient(135deg, transparent 45%, rgba(0, 0, 0, 0.25) 50%, transparent 55%), var(--shape-swatch);
+}
+
+.finish-hint {
+  color: #84715d;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+html[data-theme="dark"] .finish-choice,
+html[data-theme="dark"] .finish-preset-swatch {
+  border-color: #6a5640;
+}
+
+html[data-theme="dark"] .finish-hint {
+  color: #b9a68f;
 }

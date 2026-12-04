@@ -5,16 +5,19 @@ import {
   dropEmptyFile,
   ensureLylFileWritable,
   forgetLylFile,
-  forgetStlFile,
+  forgetExportFile,
   linkedLylFile,
-  linkedStlFile,
+  linkedExportFile,
   lylFileAccessSupported,
+  lylFileChangedElsewhere,
+  lylFileStamp,
   pickBackupTarget,
   pickLylFileToOpen,
   pickLylFileToSave,
-  pickStlFileToSave,
+  pickExportFileToSave,
+  readLylFileStamp,
   rememberLylFile,
-  rememberStlFile,
+  rememberExportFile,
   writeBackupTarget,
   writeLylFile,
   type LylFileHandle,
@@ -122,14 +125,27 @@ describe("saving into a file of the user's choosing (#251)", () => {
     const design = fakeHandle({ name: "bracket.lyl" }).handle;
     const stl = fakeHandle({ name: "bracket.stl" }).handle;
     rememberLylFile("a", design);
-    rememberStlFile("a", stl);
+    rememberExportFile("a", "stl", stl);
     expect(linkedLylFile("a")).toBe(design);
-    expect(linkedStlFile("a")).toBe(stl);
-    expect(linkedStlFile("b")).toBeNull();
-    forgetStlFile("a");
-    expect(linkedStlFile("a")).toBeNull();
+    expect(linkedExportFile("a", "stl")).toBe(stl);
+    expect(linkedExportFile("b", "stl")).toBeNull();
+    forgetExportFile("a", "stl");
+    expect(linkedExportFile("a", "stl")).toBeNull();
     expect(linkedLylFile("a")).toBe(design);
     forgetLylFile("a");
+  });
+
+  it("keeps a design's 3MF apart from its STL", () => {
+    const stl = fakeHandle({ name: "bracket.stl" }).handle;
+    const threeMf = fakeHandle({ name: "bracket.3mf" }).handle;
+    rememberExportFile("a", "stl", stl);
+    rememberExportFile("a", "3mf", threeMf);
+    expect(linkedExportFile("a", "stl")).toBe(stl);
+    expect(linkedExportFile("a", "3mf")).toBe(threeMf);
+    forgetExportFile("a", "3mf");
+    expect(linkedExportFile("a", "3mf")).toBeNull();
+    expect(linkedExportFile("a", "stl")).toBe(stl);
+    forgetExportFile("a", "stl");
   });
 
   it("asks for a place with the suggested name and the same folder memory as the open dialog", async () => {
@@ -146,7 +162,7 @@ describe("saving into a file of the user's choosing (#251)", () => {
     const { handle } = fakeHandle({ name: "bracket.stl" });
     const save = vi.fn(async () => handle);
     pickers().showSaveFilePicker = save;
-    expect(await pickStlFileToSave("bracket.stl")).toBe(handle);
+    expect(await pickExportFileToSave("bracket.stl", "stl")).toBe(handle);
     const options = (save.mock.calls[0] as unknown as [Record<string, unknown>])[0];
     expect(options.suggestedName).toBe("bracket.stl");
     expect(options.id).toBe("layerling-exports");
@@ -155,7 +171,18 @@ describe("saving into a file of the user's choosing (#251)", () => {
     save.mockImplementationOnce(async () => {
       throw new DOMException("closed", "AbortError");
     });
-    expect(await pickStlFileToSave("bracket.stl")).toBeNull();
+    expect(await pickExportFileToSave("bracket.stl", "stl")).toBeNull();
+  });
+
+  it("asks where a 3MF goes, in the same folder as the STL", async () => {
+    const { handle } = fakeHandle({ name: "bracket.3mf" });
+    const save = vi.fn(async () => handle);
+    pickers().showSaveFilePicker = save;
+    expect(await pickExportFileToSave("bracket.3mf", "3mf")).toBe(handle);
+    const options = (save.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(options.id).toBe("layerling-exports");
+    expect(JSON.stringify(options.types)).toContain(".3mf");
+    expect(JSON.stringify(options.types)).not.toContain(".stl");
   });
 
   it("treats a closed dialog as no choice, not as an error", async () => {
@@ -209,6 +236,69 @@ describe("saving into a file of the user's choosing (#251)", () => {
 
     const refused = fakeHandle({ permission: "prompt", asks: "denied" });
     expect(await ensureLylFileWritable(refused.handle)).toBe(false);
+  });
+});
+
+describe("a design file that something else has changed since it was opened or saved here", () => {
+  /** A file handle whose file can be changed from outside, as a second computer does through a synced folder. */
+  function fileOnDisk(size: number, lastModified: number) {
+    const disk = { size, lastModified, gone: false };
+    const handle: LylFileHandle = {
+      name: "holder.lyl",
+      getFile: async () => {
+        if (disk.gone) throw new DOMException("gone", "NotFoundError");
+        return new File([new Uint8Array(disk.size)], "holder.lyl", { lastModified: disk.lastModified });
+      },
+      createWritable: async () => ({ write: async () => undefined, close: async () => undefined, abort: async () => undefined }),
+    };
+    return { handle, disk };
+  }
+
+  afterEach(() => forgetLylFile("a"));
+
+  it("takes the file as unchanged while it is as it was last seen", async () => {
+    const { handle } = fileOnDisk(120, 1000);
+    rememberLylFile("a", handle, await readLylFileStamp(handle));
+    expect(await lylFileChangedElsewhere("a", handle)).toBe(false);
+  });
+
+  it("notices a newer time and a different size", async () => {
+    const { handle, disk } = fileOnDisk(120, 1000);
+    rememberLylFile("a", handle, lylFileStamp(await handle.getFile()));
+    disk.lastModified = 2000;
+    expect(await lylFileChangedElsewhere("a", handle)).toBe(true);
+    disk.lastModified = 1000;
+    disk.size = 121;
+    expect(await lylFileChangedElsewhere("a", handle)).toBe(true);
+  });
+
+  it("is content again once the file is saved over and remembered anew", async () => {
+    const { handle, disk } = fileOnDisk(120, 1000);
+    rememberLylFile("a", handle, await readLylFileStamp(handle));
+    disk.lastModified = 2000;
+    rememberLylFile("a", handle, await readLylFileStamp(handle));
+    expect(await lylFileChangedElsewhere("a", handle)).toBe(false);
+  });
+
+  it("checks nothing where the file was never seen, belongs to another design or was let go", async () => {
+    const { handle, disk } = fileOnDisk(120, 1000);
+    rememberLylFile("a", handle);
+    disk.lastModified = 2000;
+    expect(await lylFileChangedElsewhere("a", handle)).toBe(false);
+    rememberLylFile("a", handle, { size: 120, lastModified: 1000 });
+    expect(await lylFileChangedElsewhere("b", handle)).toBe(false);
+    expect(await lylFileChangedElsewhere("a", fileOnDisk(5, 5).handle)).toBe(false);
+    forgetLylFile("a");
+    rememberLylFile("a", handle);
+    expect(await lylFileChangedElsewhere("a", handle)).toBe(false);
+  });
+
+  it("lets a file that is gone or cannot be read be saved anew", async () => {
+    const { handle, disk } = fileOnDisk(120, 1000);
+    rememberLylFile("a", handle, await readLylFileStamp(handle));
+    disk.gone = true;
+    expect(await readLylFileStamp(handle)).toBeNull();
+    expect(await lylFileChangedElsewhere("a", handle)).toBe(false);
   });
 });
 

@@ -10,7 +10,7 @@ import { normalizeHexColor, placeColoredParts } from "@/lib/coloredImport";
 // A 3MF file is a ZIP archive containing (at minimum):
 //   3D/3dmodel.model  — UTF-8 XML with vertices and triangles
 //
-// Coordinate system: millimetres, Z-up (same as slicers).
+// Coordinate system: Z-up (same as slicers), in the unit the <model> element names (millimetres when it names none).
 // We apply the same zUpToLayerling transform used for STL/OBJ.
 // ---------------------------------------------------------------------------
 
@@ -31,6 +31,27 @@ function parseMatrix(attr: string | null): Matrix4x3 {
   return values as unknown as Matrix4x3;
 }
 
+/**
+ * Millimetres per unit of a model file (3MF Core, ST_Unit). Each model file of a package names its own unit: Blender
+ * writes metres, Fusion 360 can write inches or centimetres, and read as millimetres such a part came in 1000, 25.4
+ * or 10 times too small.
+ */
+const MILLIMETRES_PER_UNIT = new Map([["micron", 0.001], ["millimeter", 1], ["centimeter", 10], ["inch", 25.4], ["foot", 304.8], ["meter", 1000]]);
+
+function modelUnitScale(doc: Document) {
+  // No unit, or one the specification does not know, is millimetres: as the file was read so far.
+  return MILLIMETRES_PER_UNIT.get(doc.documentElement?.getAttribute("unit") ?? "") ?? 1;
+}
+
+/**
+ * A transform in millimetres: only its offset is a length, in the unit of the file the transform is written in. The
+ * vertices it moves are scaled by the unit of their own file, which may be another one.
+ */
+function transformInMillimetres(m: Matrix4x3, unitScale: number): Matrix4x3 {
+  if (unitScale === 1 || m === IDENTITY_M) return m;
+  return [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9] * unitScale, m[10] * unitScale, m[11] * unitScale];
+}
+
 function applyMatrix(m: Matrix4x3, x: number, y: number, z: number): [number, number, number] {
   // 3MF row-major 3×4: [m00..m02 | m10..m12 | m20..m22 | m30..m32]
   return [
@@ -49,14 +70,28 @@ function isIdentity(m: Matrix4x3) {
   );
 }
 
+/** Whether the transform mirrors: the determinant of its 3×3 part is negative. */
+function mirrors(m: Matrix4x3) {
+  if (isIdentity(m)) return false;
+  return m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]) < 0;
+}
+
 /** Farben und Namen einer Modelldatei, nach ihren Ressourcen-ids. */
 type PropertyGroups = {
   colorGroups: Map<string, Array<string | undefined>>;
   baseMaterials: Map<string, Array<{ name?: string; color?: string }>>;
 };
 
-/** One model file of the package, with its objects by id. */
-type ModelPart = { objects: Map<string, Element>; doc: Document; properties: PropertyGroups };
+/** One model file of the package, with its objects by id and the millimetres one of its units is long. */
+type ModelPart = { objects: Map<string, Element>; doc: Document; properties: PropertyGroups; unitScale: number };
+
+export type ThreeMfReadOptions = {
+  /**
+   * Read every number as millimetres, whatever unit the file names: how every 3MF was read before the unit counted.
+   * A design keeps the file and reads it again when it opens; one saved with that reading opens with it.
+   */
+  ignoreUnit?: boolean;
+};
 
 /** How deep components may nest before we assume a loop. */
 const MAX_COMPONENT_DEPTH = 16;
@@ -67,9 +102,10 @@ function localName(element: Element) {
 
 /** Elemente nach ihrem Namen ohne Praefix - die Materials-Erweiterung schreibt `m:colorgroup`. */
 function elementsByLocalName(root: Document | Element, name: string) {
-  // Asked by name first, prefixed or not, instead of walking every element of a mesh of millions.
-  const named = [...root.getElementsByTagNameNS("*", name)];
-  if (named.length) return named;
+  // Asked by name, prefixed or not, instead of walking every element of a mesh of millions. None found is an answer
+  // too: a file in one colour has no colorgroup, and looking again by walking every vertex and triangle took longer
+  // than everything else. Only a document that cannot be asked by name is walked.
+  if (typeof root.getElementsByTagNameNS === "function") return [...root.getElementsByTagNameNS("*", name)];
   return [...root.getElementsByTagName("*")].filter((element) => localName(element) === name);
 }
 
@@ -100,14 +136,14 @@ function parseXml(bytes: Uint8Array, what: string) {
   return doc;
 }
 
-function parseModelPart(bytes: Uint8Array): ModelPart {
+function parseModelPart(bytes: Uint8Array, options: ThreeMfReadOptions): ModelPart {
   const doc = parseXml(bytes, "3MF XML");
   const objects = new Map<string, Element>();
   doc.querySelectorAll("object").forEach((el) => {
     const id = el.getAttribute("id");
     if (id) objects.set(id, el);
   });
-  return { doc, objects, properties: parseProperties(doc) };
+  return { doc, objects, properties: parseProperties(doc), unitScale: options.ignoreUnit ? 1 : modelUnitScale(doc) };
 }
 
 /** The production extension's p:path, which names another model file of the package. */
@@ -218,7 +254,100 @@ function readSlicerFilaments(files: Record<string, Uint8Array>): SlicerFilaments
     if (line) result.colors = line[1].split(";").map((color) => normalizeHexColor(color));
   }
 
-  return found ? result : null;
+  // The filaments' colours count without parts naming them too: the colour changes by height name filaments (#2108).
+  return found || result.colors.length ? result : null;
+}
+
+/**
+ * A filament change at a print height (Discussion #2108): from `height` mm above the bed up, the object prints in `color`.
+ * This is how many models get their colours: one object on one filament, and the slicer switches filament at set
+ * heights, by hand (M600) or with an AMS.
+ */
+export type HeightColourChange = { height: number; color: string };
+
+/** Bambu Studio's and PrusaSlicer's kinds of custom G-code at a height: a colour change (M600) and a tool change. */
+const COLOUR_CHANGE_TYPE = "0";
+const TOOL_CHANGE_TYPE = "2";
+
+/**
+ * One change of the list, or null for a pause or an own G-code: its height and the colour from there up - the colour the
+ * file gives it, else that of the filament it changes to.
+ */
+function heightColourChange(element: Element, heightAttribute: string, filamentColors: Array<string | undefined>): HeightColourChange | null {
+  const height = Number(element.getAttribute(heightAttribute));
+  if (!Number.isFinite(height) || height <= 0) return null;
+  const type = element.getAttribute("type");
+  const gcode = element.getAttribute("gcode")?.trim().toLowerCase();
+  const isChange = type !== null
+    ? type === COLOUR_CHANGE_TYPE || type === TOOL_CHANGE_TYPE
+    : gcode === "m600" || gcode === "tool_change";
+  if (!isChange) return null;
+  const extruder = Number(element.getAttribute("extruder"));
+  const color = normalizeHexColor(element.getAttribute("color")) ?? (Number.isInteger(extruder) && extruder > 0 ? filamentColors[extruder - 1] : undefined);
+  return color ? { height, color } : null;
+}
+
+/** The changes upwards, one per height. */
+function orderedChanges(changes: HeightColourChange[]) {
+  const byHeight = new Map<number, HeightColourChange>();
+  changes.forEach((change) => byHeight.set(Math.round(change.height * 1e4) / 1e4, change));
+  return [...byHeight.values()].sort((a, b) => a.height - b.height);
+}
+
+/**
+ * The colour changes by height a slicer project keeps, by the id of the object they apply to (Discussion #2108). Bambu
+ * Studio and OrcaSlicer keep them per plate in `Metadata/custom_gcode_per_layer.xml` (`top_z`), the plate's objects in
+ * `model_settings.config`; PrusaSlicer for its one bed in `Metadata/Prusa_Slicer_custom_gcode_per_print_z.xml`
+ * (`print_z`; before 2.2 `..._per_height.xml` with `height`). Empty when the file has none.
+ */
+function readHeightColourChanges(files: Record<string, Uint8Array>, objectIds: readonly string[], filamentColors: Array<string | undefined>) {
+  const result = new Map<string, HeightColourChange[]>();
+  const forAll = (changes: HeightColourChange[]) => {
+    if (changes.length) objectIds.forEach((id) => result.set(id, changes));
+  };
+  const bambu = fileByName(files, "Metadata/custom_gcode_per_layer.xml");
+  if (bambu) {
+    try {
+      const doc = parseXml(bambu, "custom_gcode_per_layer.xml");
+      const plates = elementsByLocalName(doc, "plate").map((plate) => ({
+        id: [...plate.children].find((child) => localName(child) === "plate_info")?.getAttribute("id") ?? "1",
+        changes: orderedChanges([...plate.children].filter((child) => localName(child) === "layer")
+          .map((layer) => heightColourChange(layer, "top_z", filamentColors)).filter((change): change is HeightColourChange => change !== null)),
+      })).filter((plate) => plate.changes.length);
+      // The objects of each plate, as model_settings.config lists them; without that list one plate's changes are all.
+      const objectsOn = new Map<string, Set<string>>();
+      const settings = fileByName(files, "Metadata/model_settings.config");
+      if (settings) {
+        elementsByLocalName(parseXml(settings, "model_settings.config"), "plate").forEach((plate) => {
+          const id = metadataOf(plate, "plater_id");
+          if (!id) return;
+          const ids = new Set([...plate.children].filter((child) => localName(child) === "model_instance").map((instance) => metadataOf(instance, "object_id")).filter((value): value is string => Boolean(value)));
+          objectsOn.set(id, ids);
+        });
+      }
+      plates.forEach((plate) => {
+        const on = objectsOn.get(plate.id);
+        if (on) objectIds.forEach((id) => { if (on.has(id)) result.set(id, plate.changes); });
+        else if (!objectsOn.size && plates.length === 1) forAll(plate.changes);
+      });
+    } catch {
+      // A broken detail costs only the colour changes, not the import.
+    }
+  }
+  if (!result.size) {
+    for (const [name, attribute] of [["Metadata/Prusa_Slicer_custom_gcode_per_print_z.xml", "print_z"], ["Metadata/Prusa_Slicer_custom_gcode_per_height.xml", "height"]] as const) {
+      const prusa = fileByName(files, name);
+      if (!prusa) continue;
+      try {
+        const doc = parseXml(prusa, name);
+        forAll(orderedChanges(elementsByLocalName(doc, "code").map((code) => heightColourChange(code, attribute, filamentColors)).filter((change): change is HeightColourChange => change !== null)));
+      } catch {
+        // as above
+      }
+      break;
+    }
+  }
+  return result;
 }
 
 /** Ein Dreieck mit seiner Farbe, so weit die Datei sie nennt. */
@@ -228,6 +357,8 @@ type ColoredTriangles = {
   items: number[];
   /** Je Objekt im Bauraum sein Name, so weit die Datei ihn nennt. */
   itemNames: Array<string | undefined>;
+  /** Je Objekt im Bauraum die id seines Objekts: die Slicer-Angaben (Platte, Farbwechsel) nennen es so. */
+  itemObjectIds: string[];
   /** Je Dreieck: Schluessel der Farbe ("" = keine), Farbe, Bezeichnung. */
   keys: string[];
   colors: Map<string, { color?: string; label?: string }>;
@@ -249,18 +380,23 @@ function extractObjectMesh(
   const meshEl = objectEl.querySelector("mesh");
   if (!meshEl) return;
 
+  const unitScale = part.unitScale;
   const vertexEls = meshEl.querySelectorAll("vertices > vertex");
   const vertices: [number, number, number][] = [];
   for (let i = 0; i < vertexEls.length; i++) {
     const el = vertexEls[i];
-    const x = Number(el.getAttribute("x"));
-    const y = Number(el.getAttribute("y"));
-    const z = Number(el.getAttribute("z"));
+    // In millimetres before the transform, whose offset is in millimetres too.
+    const x = Number(el.getAttribute("x")) * unitScale;
+    const y = Number(el.getAttribute("y")) * unitScale;
+    const z = Number(el.getAttribute("z")) * unitScale;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
       throw new Error("3MF contains a non-finite vertex");
     }
     vertices.push(isIdentity(transform) ? [x, y, z] : applyMatrix(transform, x, y, z));
   }
+  // A mirroring transform (the item's and the components' taken together) turns every triangle to look inwards:
+  // its corners are read the other way round, so the body is not inside out.
+  const mirrored = mirrors(transform);
 
   const objectPid = objectEl.getAttribute("pid");
   const objectPindex = Number(objectEl.getAttribute("pindex") ?? 0);
@@ -289,9 +425,13 @@ function extractObjectMesh(
   for (let i = 0; i < triangleEls.length; i++) {
     const el = triangleEls[i];
     const v1 = Number(el.getAttribute("v1"));
-    const v2 = Number(el.getAttribute("v2"));
-    const v3 = Number(el.getAttribute("v3"));
-    if (v1 < 0 || v1 >= vertices.length || v2 < 0 || v2 >= vertices.length || v3 < 0 || v3 >= vertices.length) {
+    const second = Number(el.getAttribute("v2"));
+    const third = Number(el.getAttribute("v3"));
+    const v2 = mirrored ? third : second;
+    const v3 = mirrored ? second : third;
+    // A corner that is no whole number (a word, a fraction) names no vertex either.
+    if (!Number.isInteger(v1) || !Number.isInteger(v2) || !Number.isInteger(v3)
+      || v1 < 0 || v1 >= vertices.length || v2 < 0 || v2 >= vertices.length || v3 < 0 || v3 >= vertices.length) {
       throw new Error("3MF triangle references out-of-range vertex");
     }
     // Ein Modifier aus PrusaSlicer steckt im selben Netz; er druckt nicht.
@@ -324,8 +464,8 @@ function extractObjectMesh(
  * their projects - in another model file of the package (p:path). Components
  * may nest.
  */
-function gatherMeshes(files: Record<string, Uint8Array>, mainKey: string, main: ModelPart, slicer: SlicerFilaments | null): ColoredTriangles {
-  const out: ColoredTriangles = { positions: [], items: [], itemNames: [], keys: [], colors: new Map(), painted: 0 };
+function gatherMeshes(files: Record<string, Uint8Array>, mainKey: string, main: ModelPart, slicer: SlicerFilaments | null, options: ThreeMfReadOptions): ColoredTriangles {
+  const out: ColoredTriangles = { positions: [], items: [], itemNames: [], itemObjectIds: [], keys: [], colors: new Map(), painted: 0 };
   const parts = new Map<string, ModelPart>([[mainKey.toLowerCase(), main]]);
   const keyByLowerCase = new Map(Object.keys(files).map((key) => [key.toLowerCase(), key]));
   const partFor = (path: string): ModelPart | null => {
@@ -333,7 +473,7 @@ function gatherMeshes(files: Record<string, Uint8Array>, mainKey: string, main: 
     if (cached) return cached;
     const key = keyByLowerCase.get(path);
     if (!key) return null;
-    const part = parseModelPart(files[key]);
+    const part = parseModelPart(files[key], options);
     parts.set(path, part);
     return part;
   };
@@ -356,8 +496,9 @@ function gatherMeshes(files: Record<string, Uint8Array>, mainKey: string, main: 
       // (Bambu Studio und OrcaSlicer schreiben sie als type="other").
       if (!printable(compObj)) return;
       // Component first, then the transform of whatever contains it. The
-      // first level of components are the slicer's parts of the object.
-      addObject(targetPart, targetPath, compObj, combineTransforms(transform, parseMatrix(comp.getAttribute("transform"))), depth + 1, {
+      // first level of components are the slicer's parts of the object. The component's offset is in the unit of the
+      // file it is written in, not of the file its object is in.
+      addObject(targetPart, targetPath, compObj, combineTransforms(transform, transformInMillimetres(parseMatrix(comp.getAttribute("transform")), part.unitScale)), depth + 1, {
         buildObjectId: context.buildObjectId,
         item: context.item,
         partId: context.partId ?? compId,
@@ -368,6 +509,7 @@ function gatherMeshes(files: Record<string, Uint8Array>, mainKey: string, main: 
   const mainPath = mainKey.toLowerCase();
   const startItem = (objectId: string, objectEl: Element) => {
     out.itemNames.push(objectEl.getAttribute("name")?.trim() || slicer?.objectNames.get(objectId));
+    out.itemObjectIds.push(objectId);
     return out.itemNames.length - 1;
   };
   // Process each <item> in <build>
@@ -387,7 +529,7 @@ function gatherMeshes(files: Record<string, Uint8Array>, mainKey: string, main: 
     const item = items[i];
     const objectId = item.getAttribute("objectid");
     if (!objectId) continue;
-    const transform = parseMatrix(item.getAttribute("transform"));
+    const transform = transformInMillimetres(parseMatrix(item.getAttribute("transform")), main.unitScale);
 
     const objectEl = main.objects.get(objectId);
     if (!objectEl) continue;
@@ -429,7 +571,7 @@ function combineTransforms(outer: Matrix4x3, inner: Matrix4x3): Matrix4x3 {
   return result as unknown as Matrix4x3;
 }
 
-function readPackage(buffer: ArrayBuffer) {
+function readPackage(buffer: ArrayBuffer, options: ThreeMfReadOptions = {}) {
   // 1. Unzip
   let files: ReturnType<typeof unzipSync>;
   try {
@@ -445,18 +587,22 @@ function readPackage(buffer: ArrayBuffer) {
   if (!modelKey) throw new Error("3MF file does not contain 3D/3dmodel.model");
 
   // 3. Parse XML and gather all triangles with their colours
-  const triangles = gatherMeshes(files, modelKey, parseModelPart(files[modelKey]), readSlicerFilaments(files));
+  const slicer = readSlicerFilaments(files);
+  const triangles = gatherMeshes(files, modelKey, parseModelPart(files[modelKey], options), slicer, options);
   if (!triangles.positions.length) throw new Error("3MF file contains no readable geometry");
-  return triangles;
+  // 4. The slicer's colour changes by height, by object (Discussion #2108). The slicers keep them in millimetres,
+  // whatever unit the model names.
+  const heightChanges = readHeightColourChanges(files, [...new Set(triangles.itemObjectIds)], slicer?.colors ?? []);
+  return { ...triangles, heightChanges };
 }
 
 /**
  * Die ganze Datei als ein Koerper, wie bisher. Darueber baut eine .lyl einen
  * einteiligen 3MF-Import aus der mitgespeicherten Datei wieder auf.
  */
-export function importedShapeFrom3mf(fileName: string, buffer: ArrayBuffer): WorkplaneShape {
+export function importedShapeFrom3mf(fileName: string, buffer: ArrayBuffer, options: ThreeMfReadOptions = {}): WorkplaneShape {
   // Normals computed from triangle positions
-  return importedShapeFromTriangleSoup(fileName, readPackage(buffer).positions, undefined, "3mf");
+  return importedShapeFromTriangleSoup(fileName, readPackage(buffer, options).positions, undefined, "3mf");
 }
 
 export type ThreeMfImportResult = {
@@ -469,7 +615,69 @@ export type ThreeMfImportResult = {
   painted: number;
   /** Zu viele Farben in einem Objekt (ein Farbverlauf): es kam ohne sie als ein Koerper (#1867). */
   droppedColors: boolean;
+  /**
+   * The slicer's colour changes by height (Discussion #2108) for each of `shapes` that has some, by its index: heights
+   * measured from that shape's own bottom, upwards. Empty when the file has none.
+   */
+  heightChanges: Map<number, HeightColourPlan>;
 };
+
+/** A body's colours by height: the colour at its bottom, if a change below it set one, and the changes inside it upwards. */
+export type HeightColourPlan = { startColor?: string; changes: HeightColourChange[] };
+
+/**
+ * The changes of an object for one of its bodies, from that body's own bottom (`offset` above the object's, which stands
+ * on the bed): those that fall inside it, each a colour the band below it does not have already.
+ */
+function changesFromBottom(changes: readonly HeightColourChange[], offset: number, height: number, startColor: string | undefined) {
+  const inside: HeightColourChange[] = [];
+  let start = startColor?.toLowerCase();
+  let current = start;
+  changes.forEach((change) => {
+    const from = change.height - offset;
+    if (from <= 1e-4 || from >= height - 1e-4) {
+      // At or under the body's bottom the change sets the colour it starts in; above its top it does nothing.
+      if (from <= 1e-4) start = current = change.color.toLowerCase();
+      return;
+    }
+    if (change.color.toLowerCase() === current) return;
+    inside.push({ height: from, color: change.color });
+    current = change.color.toLowerCase();
+  });
+  return { changes: inside, startColor: start };
+}
+
+/**
+ * The colour changes of each body that has some (see `heightChanges`): `groups` are the bodies' triangles, in the order
+ * of the bodies, each with its object in the build and its colour.
+ */
+function heightPlans(triangles: ReturnType<typeof readPackage>, groups: ReadonlyArray<{ item: number; positions: readonly number[]; color?: string }>) {
+  const plans = new Map<number, HeightColourPlan>();
+  if (!triangles.heightChanges.size) return plans;
+  const itemBottom = new Map<number, number>();
+  triangles.items.forEach((item, index) => {
+    const low = Math.min(triangles.positions[index * 9 + 1], triangles.positions[index * 9 + 4], triangles.positions[index * 9 + 7]);
+    itemBottom.set(item, Math.min(itemBottom.get(item) ?? Infinity, low));
+  });
+  groups.forEach((group, index) => {
+    const changes = triangles.heightChanges.get(triangles.itemObjectIds[group.item]);
+    if (!changes?.length) return;
+    const bottom = lowestY(group.positions);
+    let top = -Infinity;
+    for (let offset = 1; offset < group.positions.length; offset += 3) top = Math.max(top, group.positions[offset]);
+    const plan = changesFromBottom(changes, bottom - (itemBottom.get(group.item) ?? bottom), top - bottom, group.color);
+    const startColor = plan.startColor && plan.startColor !== group.color?.toLowerCase() ? plan.startColor : undefined;
+    if (plan.changes.length || startColor) plans.set(index, { ...(startColor ? { startColor } : {}), changes: plan.changes });
+  });
+  return plans;
+}
+
+/** The lowest point (Layerling's y) of each object in the build, and of each list of positions. */
+function lowestY(positions: readonly number[]) {
+  let low = Infinity;
+  for (let index = 1; index < positions.length; index += 3) low = Math.min(low, positions[index]);
+  return low;
+}
 
 /**
  * So viele Farben darf ein Objekt haben, um je Farbe ein Koerper zu werden.
@@ -506,6 +714,7 @@ export function importedShapesFrom3mf(fileName: string, buffer: ArrayBuffer, pla
   const droppedColors = gradients.size > 0;
   const order: Array<{ item: number; key: string }> = [];
   const byGroup = new Map<string, number[]>();
+  const groupOf: number[][] = new Array(triangles.keys.length);
   triangles.keys.forEach((ownKey, index) => {
     const item = triangles.items[index];
     const key = gradients.has(item) ? "" : ownKey;
@@ -516,14 +725,22 @@ export function importedShapesFrom3mf(fileName: string, buffer: ArrayBuffer, pla
       byGroup.set(group, positions);
       order.push({ item, key });
     }
-    for (let offset = index * 9; offset < index * 9 + 9; offset += 1) positions.push(triangles.positions[offset]);
+    groupOf[index] = positions;
   });
+  // A file of one body in one colour is taken as it was read: its triangles are not copied into a group first
+  // (36 MB for half a million triangles, thrown away at once).
+  if (order.length > 1) {
+    groupOf.forEach((positions, index) => {
+      for (let offset = index * 9; offset < index * 9 + 9; offset += 1) positions.push(triangles.positions[offset]);
+    });
+  }
   const objects = new Set(order.map((group) => group.item)).size;
 
   if (order.length <= 1) {
     const whole = importedShapeFromTriangleSoup(fileName, triangles.positions, undefined, "3mf", placement);
     const color = triangles.colors.get(order[0]?.key ?? "")?.color;
-    return { shapes: [color ? { ...whole, color } : whole], split: false, objects, painted: triangles.painted, droppedColors };
+    const heightChanges = heightPlans(triangles, [{ item: order[0]?.item ?? 0, positions: triangles.positions, color: color ?? whole.color }]);
+    return { shapes: [color ? { ...whole, color } : whole], split: false, objects, painted: triangles.painted, droppedColors, heightChanges };
   }
   const colorsIn = (item: number) => order.filter((group) => group.item === item).length;
   const seenIn = new Map<number, number>();
@@ -544,5 +761,6 @@ export function importedShapesFrom3mf(fileName: string, buffer: ArrayBuffer, pla
     (positions) => importedShapeFromTriangleSoup(fileName, positions, undefined, "3mf"),
     placement,
   );
-  return { shapes, split: true, objects, painted: triangles.painted, droppedColors };
+  const heightChanges = heightPlans(triangles, order.map(({ item, key }, index) => ({ item, positions: byGroup.get(`${item}|${key}`)!, color: shapes[index].color })));
+  return { shapes, split: true, objects, painted: triangles.painted, droppedColors, heightChanges };
 }

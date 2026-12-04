@@ -15,6 +15,7 @@ summary: 在场景中移动、正对着观察，以及把新形状放到任意�
 | 滚轮 | 放大和缩小 |
 | 按住 [[Ctrl]] / [[Cmd]] 并用左键拖动 | 也可平移视图（在 MacBook 触控板上：按住 [[Cmd]]，按下并拖动） |
 | 双击工作平面上的空白处或平台旁边 | 平移视图，使该处位于中央；之后视图绕该处旋转 |
+| 右键单击，然后选 {{ui:contextMenu.centreView}} | 平移视图，使指针下的位置（实体上或工作平面上）来到中央；之后视图绕它旋转 |
 
 滚轮缩放的速度在设置的 {{ui:workspace.controls}} 下用 {{ui:workspace.zoomSpeed}} 设定：滑块范围 1 到 14，初始为 5。它只作用于滚轮和触控板：按钮以及 [[+]] 和 [[−]] 键始终按同样的小步距缩放。鼠标滚轮的一格在任何浏览器里缩放幅度都相同，触控板则按你滑过的距离缩放。其下方的 {{ui:workspace.panSpeed}} 设定平移时视图跟随鼠标的速度：滑块范围 1 到 9，初始为 5，此时你抓住的点会一直停在光标下。
 
@@ -26,7 +27,7 @@ summary: 在场景中移动、正对着观察，以及把新形状放到任意�
 
 带笔的绘图板用起来像鼠标：笔尖是左键，笔杆上的按键是右键，用于转动视图和打开菜单。绘图板的热键可以在其驱动中设为 layerling 的[键盘快捷键](chapter:shortcuts)。
 
-**在平板上，尽量使用触控笔。** 它的笔尖比指尖细得多，也不会挡住你要对准的地方，因此草图中的小点、细线和控制柄、测量点与边都能精确点中，长时间工作也更省力。layerling 已经让手指比鼠标指针更容易够到点、线、控制柄和边，但触控笔仍然是更精确的方式。这适用于绘图板能识别为笔的笔（S Pen、Apple Pencil 等）。普通橡胶笔尖的触控笔在屏幕上等同于手指，并不会更细。
+**在平板上，尽量使用触控笔。** 它的笔尖比指尖细得多，也不会挡住你要对准的地方，因此草图中的小点、细线和控制柄、测量点与边都能精确点中，长时间工作也更省力。layerling 已经让手指比鼠标指针更容易够到点、线、控制柄和边，但触控笔仍然是更精确的方式。这适用于绘图板能识别为笔的笔（S Pen、Apple Pencil 等）。普通橡胶笔尖的触控笔在屏幕上等同于手指，并不会更细。这样的笔只在选区控点所在的位置才会抓住它，和鼠标一样，而不是像手指那样隔一段距离就抓住。用手指或笔时，只有按住滑块的圆钮并横向拖动，滑块才会移动：从滑条其他位置开始的滑动会滚动面板，数值保持不变。
 
 平板没有鼠标右键：把一根手指在形状或空白处按住半秒，就会打开右键所打开的菜单，空白处还有**全选**。同一菜单里的**多选**在平板上代替 Shift：之后每次点按实体都会把它加入或移出选择，直到你点按空白处或按 [[Esc]]；手指落在空白处仍然会转动视图。选中形状周围的控制柄，手指从旁边一点的位置也能抓住。
 
@@ -38,7 +39,39 @@ summary: 在场景中移动、正对着观察，以及把新形状放到任意�
 
 ### 视图栏
 
-左边缘是一条窄栏。从上往下：
+左边缘有一条窄栏。下面一眼列出它从上到下的全部按钮；表格上方的按钮可把表格打印在一张纸上放在电脑旁，或保存为 PDF：
+
+{{print-table}}
+
+| | 按钮 | 作用 | 按键 |
+|---|---|---|---|
+| {{icon:house}} | {{ui:camera.home}} | 整个场景进入画面 | [[Home]] |
+| {{icon:crosshair}} | {{ui:camera.focusSelection}} | 缩放到选中对象；未选中时为整个场景 | [[F]] |
+| {{icon:plus}} | {{ui:camera.zoomIn}} | 放大一步 | [[+]] |
+| {{icon:minus}} | {{ui:camera.zoomOut}} | 缩小一步 | [[−]] |
+| {{icon:rotate-3d}} | {{ui:camera.touchRotate}} | 单指旋转视图，在形状上也可以（仅触摸屏） |  |
+| {{icon:pointer}} | {{ui:camera.touchHandles.all}} | 手指能触到哪些手柄：全部、移动、尺寸、旋转或无（仅触摸屏） |  |
+| {{icon:cuboid}} | {{ui:camera.orthographic}} | 无透视的平面视图，或切回 | [[O]] |
+| {{icon:picture-in-picture-2}} | {{ui:camera.secondView}} | 在单独窗口中打开第二个视图 |  |
+| {{icon:ViewScrollbarsIcon}} | {{ui:camera.showScrollbars}} | 用于平移视图的滚动条 |  |
+| {{icon:GridEyeIcon}} | {{ui:camera.hideWorkplane}} | 隐藏底板及其网格，以便从下方查看 |  |
+| {{icon:sliders-vertical}} | {{ui:detail.title}} | 模型周围绘制多少内容：注释、尺寸、网格等 | [[V]] 按住显示全部 |
+| {{icon:panels-top-left}} | {{ui:camera.placeWorkplane}} | 把工作平面放到一个面上 | [[W]] |
+| {{icon:square-dashed-mouse-pointer}} | {{ui:camera.sketchFromFace}} | 从点击的面的轮廓生成草图 |  |
+| {{icon:scan}} | {{ui:camera.sketchFromOutline}} | 从选中对象的轮廓生成草图 |  |
+| {{icon:scan-eye}} | {{ui:camera.lookOntoWorkplane}} | 把视图正对工作平面 | [[P]] |
+| {{icon:eye}} | {{ui:camera.hideFaceWorkplane}} | 隐藏面上的工作平面（仅当它位于面上时） |  |
+| {{icon:arrow-down-to-line}} | {{ui:camera.resetWorkplane}} | 把工作平面放回底板（仅当它位于面上时） | [[Alt]]+[[W]] |
+| {{icon:slice}} | {{ui:camera.sectionView}} | 剖开视图查看内部 |  |
+| {{icon:ruler-dimension-line}} | {{ui:camera.tapeTools}} | 测量点和边之间的距离 |  |
+| {{icon:FramingSquareIcon}} | {{ui:camera.cornerRulerTool}} | 在角上放置带刻度的直角尺 |  |
+| {{icon:ProtractorIcon}} | {{ui:camera.protractor}} | 测量点或面之间的角度 |  |
+| {{icon:ToolbarNoteIcon}} | {{ui:editor.tool.note}} | 在设计上放置注释 | [[N]] |
+| {{icon:eye}} | {{ui:visibility.notes}} | 显示或隐藏注释和参考点 | [[Shift]]+[[N]] |
+
+有些按钮只在能用的地方出现：触摸屏上那两个手指按钮、电脑上的第二视图，以及工作平面位于面上时它的眼睛和箭头。打开 {{ui:workspace.measureBar}} 后，卷尺、直角尺、量角器和剖面视图会放在单独的一栏中。
+
+详细说明：
 
 - {{ui:camera.home}} 把整个场景重新装回画面。快捷键是 [[Home]]；没有选中任何东西时，[[F]] 也可以。
 - {{ui:camera.focusSelection}} 缩放到选中项（[[F]] 或 [[Shift]]+[[F]]）。
@@ -50,6 +83,8 @@ summary: 在场景中移动、正对着观察，以及把新形状放到任意�
 - {{ui:camera.placeWorkplane}}、卷尺和直角尺是各自的工具，下文以及[测量与注释](chapter:measuring-and-notes)中会介绍。
 
 栏最顶部的小箭头会在它挡路时把它收起。拖动同一个按钮，可以把栏移到编辑器中的任意位置，在草图中也可以；双击可让它回到原位。旋转草图的 3D 预览也可以这样拖动其标题来移动。
+
+当视图的高度放不下一列视图栏时，它会排成两列，这样没有按钮会落到下边缘之外。控件越大（{{ui:workspace.toolbarSize}}）需要的高度越多；打开 {{ui:workspace.measureBar}} 后，视图栏少三个按钮，在较矮的视图中也能保持一列。
 
 设计会按你离开时的样子打开：视图的角度、缩放和位置会随设计保存在这个浏览器中，所以你可以从停下的地方继续，即使回过起始页或关闭过页面也一样。保存的文件（.lyl）会带上视图，因此在别处打开时也是这个视角。视图不属于撤销历史。
 
@@ -67,16 +102,19 @@ summary: 在场景中移动、正对着观察，以及把新形状放到任意�
 
 ## 查看内部：剖视图
 
-{{ui:camera.sectionView}}，栏中最后一个按钮（切割工具），沿一个平面把视图切开，以便检查壁、空腔以及互相嵌套的零件。不会真的切掉任何东西：设计、它的文件和所有导出都保持完整。平面穿过实体的地方，切面会以该实体稍暗的颜色填充，内部的孔则保持空白，这样就能区分实心与空心；平面停止移动片刻后，填充面才会出现。在{{ui:camera.sectionCutFace}}中选择剖切面的样子：{{ui:camera.sectionCutFaceHatch}}（默认）像工程图一样画剖面线，位于另一实体内部的实体剖面线方向相反，两者因此分得清；{{ui:camera.sectionCutFaceFill}}以单色填充；{{ui:camera.sectionCutFaceOpen}}保持开放，你会看到实体外壳的内部。这个选择对所有设计都有效。
+{{ui:camera.sectionView}}，工作平面按钮下方的切割工具，沿一个平面把视图切开，以便检查壁、空腔以及互相嵌套的零件。不会真的切掉任何东西：设计、它的文件和所有导出都保持完整。平面穿过实体的地方，切面会以该实体稍暗的颜色填充，内部的孔则保持空白，这样就能区分实心与空心；平面停止移动片刻后，填充面才会出现。在{{ui:camera.sectionCutFace}}中选择剖切面的样子：{{ui:camera.sectionCutFaceHatch}}（默认）像工程图一样画剖面线，位于另一实体内部的实体剖面线方向相反，两者因此分得清；{{ui:camera.sectionCutFaceFill}}以单色填充；{{ui:camera.sectionCutFaceOpen}}保持开放，你会看到实体外壳的内部。这个选择对所有设计都有效。
 
 - 选择平面横跨的轴：X（宽度）、Y（深度）或 Z（高度），与位置字段中的相同。平面从设计的中间开始。
-- {{ui:camera.sectionOrientation}} 设定这些轴跟随什么。{{ui:camera.sectionOrientationWorld}} 采用设计的坐标轴。{{ui:camera.sectionOrientationWorkplane}} 采用工作平面的坐标轴：此时 Z 平行于它切割，X 和 Y 与它垂直，位置从它的原点算起。工作平面位于斜面时，你就平行于该面切割，移动工作平面时切口也会跟着移动。{{ui:camera.sectionOrientationView}} 把平面转向屏幕：它去掉前方遮挡的部分，滑块则沿视线把平面推入设计更深处，例如为了够到被埋住的零件并点击它。转动视图后，再点一次，切口就会跟随新视图。
+- {{ui:camera.sectionOrientation}} 设定这些轴跟随什么。{{ui:camera.sectionOrientationWorld}} 采用设计的坐标轴。{{ui:camera.sectionOrientationWorkplane}} 采用工作平面的坐标轴：此时 Z 平行于它切割，X 和 Y 与它垂直，位置从它的原点算起。工作平面位于斜面时，你就平行于该面切割，移动工作平面时切口也会跟着移动。{{ui:camera.sectionOrientationView}} 把平面转向屏幕：它去掉前方遮挡的部分，滑块则沿视线把平面推入设计更深处，例如为了够到被埋住的零件并点击它。转动视图时，切口随之转动；缩放和平移视图不会移动它。关闭 {{ui:camera.sectionFollowView}} 可让切口保持不动，从侧面查看剖切面。
 - {{ui:camera.sectionCoarse}} 让平面横跨整个设计移动，{{ui:camera.sectionFine}} 让它在当前位置两侧小幅移动，以十分之一毫米为单位。也可以直接输入位置。
+- 位置旁的 {{ui:camera.sectionTop}} 和 {{ui:camera.sectionBottom}} 会把剖切面放在所选对象顶部或底部的稍内侧（未选择时为整个设计），例如用来正好在边沿处测量。在 X 和 Y 上以及使用视图的轴时，它们显示为 {{ui:camera.sectionMax}} 和 {{ui:camera.sectionMin}}。
 - 坐标轴旁的按钮显示切口的另一侧，{{ui:camera.sectionReset}} 把平面放回中间，{{ui:camera.sectionShowPlane}} 隐藏蓝色平面。
 - 你可以点击并选中切口露出的内容，包括内壁。
 - {{ui:camera.sectionWorkplane}} 把工作平面放到切口上。它位于剖面上，朝向保留下来的实体外侧，就像切割留下的面。如果你随后切换到草图，草图会正好从那里开始，淡淡的轮廓显示切口，你可以沿着它绘制并吸附。例如，这就是给用剖视图打开的空腔配一个盖子的画法。坐标轴旁的按钮选择保留哪一侧，也就决定了工作平面朝哪个方向。像平常一样，可以把工作平面放回底板。
 - {{ui:camera.sectionSketch}} 直接在切口上开始一个新草图，切口的轮廓已经作为线条放在里面：孔是真正的圆，圆角是圆弧。修改它们，删掉不需要的，继续绘制，然后完成：实体从切口向被切掉的那一侧长出，因此必须与另一个零件配合的零件，例如盖子、嵌件或密封垫，正是从那个零件自己的轮廓开始。坐标轴旁边的按钮选择这一侧。与 SVG 一样，只计入可见实体，孔已经扣除。
-- {{ui:camera.sectionMeasure}} 直接在切口上测量：轮廓以蓝色显示，在它上面点击两次即可得到距离，以及沿平面两个轴的分量。两个点都会吸附到轮廓上，优先吸附角点。当第二次点击落在对侧壁上任意位置时，它会与第一个点垂直对齐——因此不用精确瞄准，就能读出壁厚、间隙和公差。第三次点击开始下一次测量，[[Esc]] 结束测量。移动平面会清除测量。在圆形轮廓上，例如穿过圆柱或孔的切口，小十字会标出圆心，圆心也会吸附。点击圆上一点，再靠近它正对面的点：第二次点击会正好落在圆心另一侧，读数显示 Ø，即直径。从圆心到圆上一点则得到 R，即半径。
+- {{ui:camera.sketchFromFace}}，即 {{ui:camera.placeWorkplane}} 旁边的按钮，一次点击就能做到同样的事，无需剖面视图：点击它，然后点击零件的一个平面。该面上会开始一个新草图，带有它的轮廓和其中的每个孔，孔为真正的圆；只计算你点击的那个零件。完成后实体从该面向外生长，因此必须与另一零件螺丝孔对齐的板或盖子就从这些孔开始。[[Esc]] 或再次点击按钮可取消。所谓面，是指通过边相连的部分：同一平面内的其他内容（例如只在一个角上与它相接的第二个面，或该平面在部件更深处切出的截面）不会包含在内。
+- 旁边的 {{ui:camera.sketchFromOutline}} 使用整个对象而不是一个面：选择一个或多个对象，然后点击它。它们垂直投影到工作平面上的轮廓会成为工作平面上的新草图，贯穿的孔也包括在内。工作平面在底板上时，就是从上方看的轮廓；要得到侧面的视图，请先把工作平面放到侧面上。隐藏的对象不计入，选中的孔会像导出时一样切掉其他对象。
+- {{ui:camera.sectionMeasure}} 直接在切口上测量：轮廓以蓝色显示，在它上面点击两次即可得到距离，以及沿平面两个轴的分量。两个点都会吸附到轮廓上，优先吸附角点。当第二次点击落在对侧壁上任意位置时，它会与第一个点垂直对齐——因此不用精确瞄准，就能读出壁厚、间隙和公差。第三次点击开始下一次测量，[[Esc]] 结束测量。这样测量点也会清除，下次不会再出现；数字旁带垃圾桶的按钮可清除测量点而不结束测量。移动平面会清除测量。在圆形轮廓上，例如穿过圆柱或孔的切口，小十字会标出圆心，圆心也会吸附。点击圆上一点，再靠近它正对面的点：第二次点击会正好落在圆心另一侧，读数显示 Ø，即直径。从圆心到圆上一点则得到 R，即半径。第一个点位于圆上时，虚线圆环会标出对面的点，而且稍远一些也能吸附。
 - {{ui:camera.sectionExportSvg}} 把切割平面上的轮廓按 1:1 保存为 SVG，供激光切割机、绘图仪、模板或垫片使用。X 切口从右侧看，Y 切口从前面看，Z 切口从上方看。与导出时一样，只有可见实体才会写入，孔已经扣除，同色的实体会合并成一个轮廓。每种颜色保持为独立的无填充路径，这样激光软件会把它们当作不同图层分开。
 
 工具窗口附着在它的按钮上。如果它挡住了东西，可以抓住标题栏把它拖到工作平面上的任意位置；下次也会在那里打开。双击标题栏或把它拖回按钮处即可复原。
@@ -106,7 +144,8 @@ X 和 [[Esc]] 会关闭窗口；如果正在测量，[[Esc]] 会先结束测量�
 当一个设计的内容超出一个打印板所能打印的范围时，例如一个盒子连同盖子和内衬，它可以有多个打印板。点击 {{ui:editor.group.arrange}} 组中的 {{ui:editor.tool.buildPlates}}，或在物体的右键菜单中选择 {{ui:plates.moveTo}}。视图底部会出现一个栏，每个打印板一个按钮；按钮上的数字表示该打印板上有多少个物体。
 
 - 每个打印板与工作平面一样大，打印板并排排列在第一个打印板的右侧，相距 20 毫米。物体属于其底面中心所在的打印板，因此把它拖到另一边就会放到另一个打印板上。一个设计最多有 12 个打印板。
-- 在栏中点击一个打印板会显示它，之后新形状和导入的文件会放在它上面。{{ui:plates.showAll}} 显示全部。双击打印板或使用 {{ui:plates.rename}} 可以给它起一个名字，例如“盖子”，名字会写在打印板上。
+- 在栏中点击一个打印板会显示它，之后新形状、导入的文件和粘贴的部件会放在它上面。{{ui:plates.showAll}} 显示全部。双击打印板或使用 {{ui:plates.rename}} 可以给它起一个名字，例如“盖子”，名字会写在打印板上。
+- {{ui:plates.selectBodies}}，即打印板箭头旁边的按钮，会选择当前打印板上所有可见的实体。整块打印板就这样进入另一个设计：选择它，按 [[Ctrl]]+[[C]] 复制或按 [[Ctrl]]+[[X]] 取出，打开另一个设计，点击它要去的打印板，然后按 [[Ctrl]]+[[V]]。零件会按原来的排列落在该打印板上。按 [[Delete]] 则清空该打印板。
 - 在打印板上新建的草图也从当前打印板开始：草图区域显示该打印板及其上的实体，完成的实体也放在那里。
 - {{ui:plates.moveLeft}} 和 {{ui:plates.moveRight}} 改变顺序，物体随其打印板一起移动。{{ui:plates.remove}} 删除当前打印板；其上的物体会移到第一个打印板的相同位置。
 - {{ui:plates.arrange}} 将所选物体（或全部物体）逐行排列到打印板上，先放最大的，间距 5 毫米，并在需要时添加打印板。比打印板大的物体会留在原处。
@@ -148,9 +187,11 @@ X 和 [[Esc]] 会关闭窗口；如果正在测量，[[Esc]] 会先结束测量�
 
 {{ui:workspace.ribbonButtons}} 把你从不使用的组和按钮从功能区中移除。点击一个组打开它的列表：{{ui:workspace.ribbonGroupShown}} 移除整个组，按钮旁的勾选框只移除这一个按钮。{{ui:workspace.ribbonShowAll}} 把一切恢复。没有按钮的组会消失，其他组随之前移，一行就能放下更多功能区。
 
-移除的内容只是不在功能区中：命令搜索（[[Ctrl]]+[[K]]）仍能找到它，它的快捷键仍能运行它。组旁边的箭头把它在列表中上移或下移，也就是在功能区中移动；{{ui:workspace.ribbonResetOrder}}会恢复原来的顺序。按钮旁边的箭头以同样方式在其组内移动它。“帮助”始终保留。“形状”组可以像其他组一样移动和移除；移除后，它的面板仍可从命令搜索打开。这个浏览器会记住你的选择，它也会写入 {{ui:workspace.exportSettings}} 的文件。它适用于 3D 编辑器；草图有自己的工具栏。
+移除的内容只是不在功能区中：命令搜索（[[Ctrl]]+[[K]]）仍能找到它，它的快捷键仍能运行它。组旁边的箭头把它在列表中上移或下移，也就是在功能区中移动；{{ui:workspace.ribbonResetOrder}}会恢复原来的顺序。按钮旁边的箭头以同样方式在其组内移动它。“帮助”始终保留。“形状”组可以像其他组一样移动和移除；移除后，它的面板仍可从命令搜索打开。这个浏览器会记住你的选择，它也会写入 {{ui:workspace.exportSettings}} 的文件。它适用于 3D 编辑器；草图有自己的工具栏。在那里，只要 {{ui:editor.group.clipboard}} 和 {{ui:editor.group.history}} 在 3D 功能区中位于 {{ui:editor.group.shapes}} 之前，它们就排在最前面；移到 {{ui:editor.group.shapes}} 之后，它们就留在 {{ui:sketch.group.select}} 之后。
 
 组列表中 {{ui:workspace.ribbonGroupShown}} 下方的 {{ui:workspace.ribbonFold}} 决定窗口放不下所有组时这个组怎么做。{{ui:workspace.ribbonFoldAuto}} 是默认设置：最少用到的组先折叠。{{ui:workspace.ribbonFoldAlways}} 让这个组即使在宽窗口中也折叠成一个按钮，占地很少，又随手可用。{{ui:workspace.ribbonFoldKeep}} 让它在其他所有组之后才折叠。{{ui:workspace.ribbonResetOrder}} 也会恢复这项选择。{{ui:editor.section.mirrorPattern}}、{{ui:editor.section.splitShape}}、{{ui:editor.section.edgesWalls}} 和 {{ui:editor.section.surface}} 是四个独立的组：每个都可以单独移动、折叠和移除。
+
+{{ui:favorites.title}} 把你最常用的工具从各个分组集中到一处。右键单击功能区的按钮或形状库中的形状，选择 {{ui:favorites.add}}；在平板上则改为按住它片刻。上面列表中按钮旁的星号也能做到同样的事。收藏作为单独的分组位于 {{ui:editor.group.file}} 旁边。把它的名称向下拖入视图，收藏就会像测量栏一样作为工具栏浮动在视图上：第一个按钮将其折叠，拖动该按钮可移动它，在功能区上方松开则回到功能区。右下角的手柄决定并排放几个按钮，从一列到一行。把一个收藏拖到另一个上即可改变顺序（在平板上先按住它片刻，再移动它），也可以右键单击它。即使把按钮从它原来的分组中移除，收藏仍然保留。所有内容都保存在此浏览器中，并写入 {{ui:workspace.exportSettings}} 的文件。
 
 ### 外观：快速模式
 
@@ -160,7 +201,7 @@ X 和 [[Esc]] 会关闭窗口；如果正在测量，[[Esc]] 会先结束测量�
 
 工作区的颜色在 {{ui:workspace.appearance}} 下设置：浅色主题的 {{ui:workspace.backgroundColor}} 和 {{ui:workspace.surfaceColor}}（深色主题保留自己的颜色），网格颜色则在 {{ui:workspace.workplane}} 下。每种颜色都是一个显示该颜色的按钮。点击后会打开一个小窗口，其中有色域、一行预设颜色、十六进制值输入框，以及一个把颜色恢复为 layerling 初始值的箭头。按 [[Enter]] 应用输入的十六进制值，点击窗口外也会应用。
 
-草图视图有自己的颜色：{{ui:workspace.sketchBackground}} 用于纸张周围的窗口，{{ui:workspace.sketchPlateColor}} 用于网格下方的纸张，{{ui:workspace.sketchGridColor}} 用于网格，均针对浅色主题。{{ui:workspace.sketchMatch}} 一键采用工作区的三种颜色。绘制草图时也可以打开设置窗口，新颜色会立即显示。
+草图视图有自己的颜色：{{ui:workspace.sketchBackground}} 用于纸张周围的窗口，{{ui:workspace.sketchPlateColor}} 用于网格下方的纸张，{{ui:workspace.sketchGridColor}} 用于网格，均针对浅色主题。{{ui:workspace.sketchGridMajorColor}}让草图的深色网格线使用单独的颜色；未设置时按网格颜色绘制。{{ui:workspace.sketchMatch}} 一键采用工作区的颜色，包括深色网格线的颜色。绘制草图时也可以打开设置窗口，新颜色会立即显示。
 
 {{ui:workspace.classicLook}} 把工作区布置成 Tinkercad 的样子：白色地面、淡蓝色的毫米网格（每厘米一条较深的线）、黑色边线、来自上方的光以及柔和阴影。之后每个值仍可单独更改。这些初始值都是 layerling 一直以来的样子，哪种合适取决于你的显示器。
 
@@ -170,7 +211,7 @@ X 和 [[Esc]] 会关闭窗口；如果正在测量，[[Esc]] 会先结束测量�
 
 ### 外观：坐标轴箭头与边线
 
-{{ui:workspace.showAxes}}（默认开启）在平台后左角画出三个箭头：**X** 为红色指向右，**Y** 为绿色指向后，**Z** 为蓝色指向上，与位置字段的计数方式一致。这就是 Tinkercad、CAD 程序和切片软件也采用的右手定则。工作平面位于面上时，它们会跟随该面。如果它们挡路，可以在这里关闭。只要箭头开着，网格的中心十字也会用它们的颜色：沿 X 的线是红色，沿 Y 的线是绿色，这样即使在小零件上也能一眼看出各轴的方向。
+{{ui:workspace.showAxes}}（默认开启）在平台后左角画出三个箭头：**X** 为红色指向右，**Y** 为绿色指向后，**Z** 为蓝色指向上，与位置字段的计数方式一致。这就是 Tinkercad、CAD 程序和切片软件也采用的右手定则。工作平面位于面上时，它们会跟随该面。如果它们挡路，可以在这里关闭。只要箭头开着，网格的中心十字也会用它们的颜色：沿 X 的线是红色，沿 Y 的线是绿色，这样即使在小零件上也能一眼看出各轴的方向。草图中的两条零线也使用这些颜色。
 
 {{ui:workspace.edgeLines}} 为每个实体绘制轮廓，颜色由 {{ui:workspace.edgeColor}} 决定（初始为黑色，与 Tinkercad 相同）：当深色彼此混在一起时会很有帮助。默认关闭，非常大的导入网格会被略过。
 
@@ -228,7 +269,7 @@ X 和 [[Esc]] 会关闭窗口；如果正在测量，[[Esc]] 会先结束测量�
 
 在设置的 {{ui:workspace.measurement}} 下设置 {{ui:workspace.units}}。使用 {{ui:units.imperial}} 时，layerling 会把所有测量显示为英寸——形状上、属性面板中、卷尺和标尺上都是如此。吸附网格随后提供从 1/64 到 1 英寸的步距，平台的网格也按英寸绘制（1/8 到 1 英寸，默认 1/4 英寸），每个整英寸处有一条更粗的线。在 {{ui:workspace.inchFormat}} 下，你可以选择英寸显示为像 Tinkercad 那样的分数（1 5/8，四舍五入到 1/64 英寸），还是显示为小数（1.625），小数位数由 {{ui:workspace.accuracy}} 设定。两种写法都能输入，包括“1 5/8”。在毫米和英寸之间快速切换的方法是属性窗口底部 {{ui:inspector.snapGrid}} 旁的小开关 **mm | in**：它会像设置一样改变单位、平台的网格和吸附步距，且只作用于当前设计。
 
-在同一处的 {{ui:workspace.customSnapGrids}} 下，可以添加自己的吸附步距：一个名称和一个以毫米为单位的大小，例如用“Pin pitch 2.54 mm”表示 DIP 芯片、排针和洞洞板孔的间距，或用 19.05 mm 的“MX Key Unit”表示键盘按键的间距。吸附步距菜单随后会提供该尺寸的整份、一半和四分之一（1 ×、½ × 和 ¼ ×），因此形状可以按一个间距、半个间距或四分之一个间距移动。如果你只想要该尺寸本身，取消勾选旁边的 {{ui:workspace.customSnapGridParts}}；菜单就只剩这一个步距。自定义步距随设计保存，也会随 {{ui:workspace.makeDefault}} 一起保存。
+在同一处的 {{ui:workspace.customSnapGrids}} 下，可以添加自己的吸附步距：一个名称和一个以毫米为单位的大小，例如用“Pin pitch 2.54 mm”表示 DIP 芯片、排针和洞洞板孔的间距，或用 19.05 mm 的“MX Key Unit”表示键盘按键的间距。吸附步距菜单随后会提供该尺寸的整份、一半和四分之一（1 ×、½ × 和 ¼ ×），因此形状可以按一个间距、半个间距或四分之一个间距移动。如果你只想要该尺寸本身，取消勾选旁边的 {{ui:workspace.customSnapGridParts}}；菜单就只剩这一个步距。自定义步距随设计保存，也会随 {{ui:workspace.makeDefault}} 一起保存。菜单在标准步距之后按列表顺序列出它们：拖动前面的手柄来移动某个步距，用手柄旁的箭头上下移动，或用 {{ui:workspace.customSnapGridSort}} 一次性按从小到大排列。
 
 {{ui:workspace.startWithCornerRuler}}：此浏览器中的每个新设计都会在原点自带一把直角尺，见 [测量与备注](chapter:measuring-and-notes)。已有的设计保持不变；你从某个设计中移除的直角尺也不会再出现。下方的 {{ui:workspace.startCornerRulerPlace}} 可选 {{ui:workspace.startCornerRulerPlace.origin}} 或 {{ui:workspace.startCornerRulerPlace.plateCorner}}：直角尺随后覆盖设置中所选打印机的平台，角位于左前方。
 
@@ -250,7 +291,7 @@ X 和 [[Esc]] 会关闭窗口；如果正在测量，[[Esc]] 会先结束测量�
 
 ### 形状默认值
 
-在 {{ui:workspace.shapeDefaults}} 下，用 {{ui:workspace.shape}} 选择一种形状，并设定添加它时的初始状态：宽度、长度和高度。{{ui:workspace.useAppDefaults}} 把该形状恢复为程序的初始值。有各自设置的形状会在 {{ui:workspace.shapeDetails}} 下显示这些设置。这些值只作用于新形状，不作用于已经在平台上的形状。{{ui:workspace.customLimit}} 为控制柄和属性可以把该形状做到多大设定你自己的上限；留空则保留通常的限制。
+在 {{ui:workspace.shapeDefaults}} 下，用 {{ui:workspace.shape}} 选择一种形状，并设定添加它时的初始状态：颜色、宽度、长度和高度。颜色与形状属性中 {{ui:inspector.saveDefaults}} 保存的相同。{{ui:workspace.useAppDefaults}} 把该形状恢复为程序的初始值。有各自设置的形状会在 {{ui:workspace.shapeDetails}} 下显示这些设置。这些值只作用于新形状，不作用于已经在平台上的形状。{{ui:workspace.customLimit}} 为控制柄和属性可以把该形状做到多大设定你自己的上限；留空则保留通常的限制。
 
 ### 保存的历史记录
 

@@ -2,10 +2,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { OcctKernel, type ShapeHandle } from "occt-wasm";
+import type { ShellSide } from "@/types/layerling";
 import { shellSolid } from "@/lib/cadShell";
 import { shellGridSolid } from "@/lib/cadShellGrid";
 import { shellStackSolid } from "@/lib/cadShellStack";
-import { SHELF_FAILED_MESSAGE, SHELF_HEIGHT_MESSAGE, SHELF_NEEDS_TOP_MESSAGE, SHELF_NOT_STRAIGHT_MESSAGE, shellShelfSolid } from "@/lib/cadShellShelf";
+import { shellShelfLevels } from "@/lib/shellShelfLimits";
+import { SHELF_FAILED_MESSAGE, SHELF_HEIGHT_MESSAGE, SHELF_NEEDS_TOP_MESSAGE, SHELF_NOT_STRAIGHT_MESSAGE, shellShelfSolid, shellShelvesSolid, shellSideShelvesSolid } from "@/lib/cadShellShelf";
 
 const ROTATE_Z_TO_Y: number[] = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0];
 
@@ -179,5 +181,109 @@ describe("a shelf ledge in a hollowed box with the real OCCT kernel", () => {
     expect(() => shellShelfSolid(kernel, hollowBox(2, 40), 5, 20, 2)).not.toThrow();
     const narrow = shellSolid(kernel, yUp(kernel.makeBox(10, 10, 40)), 2, "top");
     expect(() => shellShelfSolid(kernel, narrow, 5, 20, 2)).toThrow(SHELF_FAILED_MESSAGE);
+  });
+
+  it("lays several ledges up the wall, each one above a step narrower, for floors put in from the top (#2065)", () => {
+    // 3 ledges in a box 70 high: tops at 12, 32 and 52 mm above the inside of the floor, 3, 2 and 1 mm wide.
+    const hollow = hollowBox(2, 70);
+    const before = kernel.getVolume(hollow);
+    const levels = shellShelfLevels(3, 12, 3, 20);
+    expect(levels).toEqual([{ width: 3, height: 12 }, { width: 2, height: 32 }, { width: 1, height: 52 }]);
+    const shelves = shellShelvesSolid(kernel, hollow, levels, 2);
+    expect(kernel.isValid(shelves)).toBe(true);
+    expect(kernel.getSubShapes(shelves, "solid")).toHaveLength(1);
+    const ring = (width: number) => (36 * 26 - (36 - 2 * width) * (26 - 2 * width)) * 2;
+    expect(kernel.getVolume(shelves) - before).toBeCloseTo(ring(3) + ring(2) + ring(1), 1);
+    // Each ledge's top where it should be: a plate lying on it touches it, one 0.1 mm lower cuts into it.
+    for (const { height } of levels) {
+      expect(kernel.getVolume(kernel.common(shelves, plateAt(height + 2)))).toBeLessThan(1e-6);
+      expect(kernel.getVolume(kernel.common(shelves, plateAt(height + 1.9)))).toBeGreaterThan(1);
+    }
+    // A floor plate for the lowest ledge, 2.5 mm in from each wall, lies on that ledge yet passes both ledges above.
+    const floor = (y: number) => kernel.translate(yUp(kernel.makeBox(31, 21, 1)), 4.5, y, -4.5);
+    expect(kernel.getVolume(kernel.common(shelves, floor(13.9)))).toBeGreaterThan(1);
+    expect(kernel.getVolume(kernel.common(shelves, floor(33.5)))).toBeLessThan(1e-6);
+    expect(kernel.getVolume(kernel.common(shelves, floor(53.5)))).toBeLessThan(1e-6);
+    // The body it was given is still there for the caller.
+    expect(kernel.getVolume(hollow)).toBeCloseTo(before, 6);
+  });
+
+  it("says so when a ledge above does not fit below the rim", () => {
+    expect(() => shellShelvesSolid(kernel, hollowBox(2, 40), shellShelfLevels(3, 12, 3, 20), 2)).toThrow(SHELF_HEIGHT_MESSAGE);
+  });
+
+  /** 40 x 30 across, hollowed to a 2 mm wall with `sides` open: x from 0 to 40, z from -30 at the back to 0 at the front. */
+  function openBox(sides: ShellSide[], height = 70) {
+    const solid = yUp(kernel.makeBox(40, 30, height));
+    const hollow = shellSolid(kernel, solid, 2, sides);
+    kernel.release(solid);
+    return hollow;
+  }
+
+  /** The volume `body` has inside the box between the two corners. */
+  function volumeIn(body: ShapeHandle, from: [number, number, number], to: [number, number, number]) {
+    return kernel.getVolume(kernel.common(body, kernel.makeBoxFromCorners({ x: from[0], y: from[1], z: from[2] }, { x: to[0], y: to[1], z: to[2] })));
+  }
+
+  it("lays ledges of one width along the walls of a box open at the front, for plates slid in from there (#2188)", () => {
+    // Open at the front the count no longer depends on the width: four ledges of 3 mm, where the top lets two in.
+    const levels = shellShelfLevels(3, 12, 4, 14, "side");
+    expect(levels).toEqual([{ width: 3, height: 12 }, { width: 3, height: 26 }, { width: 3, height: 40 }, { width: 3, height: 54 }]);
+    const hollow = openBox(["front"]);
+    const before = kernel.getVolume(hollow);
+    const shelves = shellSideShelvesSolid(kernel, hollow, levels, 2, false, ["front"]);
+    expect(kernel.isValid(shelves)).toBe(true);
+    expect(kernel.getSubShapes(shelves, "solid")).toHaveLength(1);
+    // Each ledge: along both side walls from the back wall to the front face (28 mm), and along the back wall between them.
+    const ledge = (2 * 28 * 3 + (36 - 2 * 3) * 3) * 2;
+    expect(kernel.getVolume(shelves) - before).toBeCloseTo(4 * ledge, 1);
+    const bounds = kernel.getBoundingBox(shelves, false);
+    expect(bounds.zmax).toBeCloseTo(0, 3);
+    expect(bounds.zmin).toBeCloseTo(-30, 3);
+    for (const { height } of levels) {
+      const top = height + 2;
+      // Nothing lies across the opening: between the side ledges the way in is free right to the back ledge.
+      expect(volumeIn(shelves, [5.05, top - 2, -24.95], [34.95, top, 1])).toBeLessThan(1e-6);
+      // The side ledges end flush with the front face, and the back ledge joins them.
+      expect(volumeIn(shelves, [2, top - 2, -1], [5, top, 0])).toBeCloseTo(3 * 2 * 1, 3);
+      expect(volumeIn(shelves, [5, top - 2, -28], [35, top, -25])).toBeCloseTo(30 * 3 * 2, 2);
+      // A plate as wide as the cavity slides in from the front on top of the ledge without touching anything.
+      expect(volumeIn(shelves, [2.05, top, -27.95], [37.95, top + 1, 10])).toBeLessThan(1e-6);
+      expect(volumeIn(shelves, [2.05, top - 0.1, -27.95], [37.95, top + 0.9, 10])).toBeGreaterThan(1);
+    }
+    expect(kernel.getVolume(hollow)).toBeCloseTo(before, 6);
+  });
+
+  it("leaves only the two side walls their ledges in a box open at the front and the back", () => {
+    const hollow = openBox(["front", "back"], 40);
+    const shelves = shellSideShelvesSolid(kernel, hollow, shellShelfLevels(2, 10, 2, 15, "side"), 2, false, ["front", "back"]);
+    expect(kernel.isValid(shelves)).toBe(true);
+    expect(kernel.getSubShapes(shelves, "solid")).toHaveLength(1);
+    expect(kernel.getVolume(shelves) - kernel.getVolume(hollow)).toBeCloseTo(2 * (2 * 30 * 2 * 2), 1);
+    expect(volumeIn(shelves, [4.05, 3, -31], [35.95, 37, 1])).toBeLessThan(1e-6);
+  });
+
+  it("works from the left, the right and the back as from the front, with the slope too", () => {
+    for (const side of ["left", "right", "back"] as const) {
+      const hollow = openBox([side], 40);
+      const flat = shellSideShelvesSolid(kernel, hollow, shellShelfLevels(3, 10, 2, 15, "side"), 2, false, [side]);
+      expect(kernel.isValid(flat)).toBe(true);
+      expect(kernel.getSubShapes(flat, "solid")).toHaveLength(1);
+      const sloped = shellSideShelvesSolid(kernel, hollow, shellShelfLevels(3, 10, 2, 15, "side"), 2, true, [side]);
+      expect(kernel.isValid(sloped)).toBe(true);
+      expect(kernel.getSubShapes(sloped, "solid")).toHaveLength(1);
+      // The slope adds a wedge under each ledge and leaves its top where it was.
+      expect(kernel.getVolume(sloped)).toBeGreaterThan(kernel.getVolume(flat) + 1);
+      const bounds = kernel.getBoundingBox(sloped, false);
+      expect(bounds.xmax - bounds.xmin).toBeCloseTo(40, 3);
+      expect(bounds.zmax - bounds.zmin).toBeCloseTo(30, 3);
+    }
+  });
+
+  it("keeps the ledges of a box open at the front under its ceiling and says so otherwise", () => {
+    // 40 high with a 2 mm floor and ceiling: the inside is 36 high, and a ledge keeps 1 mm below the ceiling.
+    expect(() => shellSideShelvesSolid(kernel, openBox(["front"], 40), shellShelfLevels(3, 10, 3, 15, "side"), 2, false, ["front"])).toThrow(SHELF_HEIGHT_MESSAGE);
+    expect(() => shellSideShelvesSolid(kernel, openBox(["front"], 40), shellShelfLevels(3, 10, 2, 15, "side"), 2, false, ["front"])).not.toThrow();
+    expect(() => shellSideShelvesSolid(kernel, openBox(["top"], 40), shellShelfLevels(3, 10, 1, 15, "side"), 2, false, ["top"])).toThrow(SHELF_NEEDS_TOP_MESSAGE);
   });
 });

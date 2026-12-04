@@ -19,8 +19,60 @@ export function edgeTreatmentAppliedFrame(shape: WorkplaneShape): NonNullable<Ed
   };
 }
 
+type HeavyParts = {
+  importedMesh?: WorkplaneShape["importedMesh"];
+  cadDisplayEdges?: WorkplaneShape["cadDisplayEdges"];
+  groupedShapes?: HeavyParts[];
+  before?: HeavyParts[];
+};
+
+/**
+ * A shape with a stand-in where its mesh and its display edges are, all the way down, and those apart, in the
+ * same layout. The stand-in keeps the place of the key, so the copy lists its fields in the order the shape does.
+ */
+function withoutHeavyParts(shape: WorkplaneShape): { light: WorkplaneShape; heavy: HeavyParts } {
+  const light = { ...shape } as WorkplaneShape & Record<string, unknown>;
+  const heavy: HeavyParts = {};
+  if (shape.importedMesh) {
+    heavy.importedMesh = shape.importedMesh;
+    light.importedMesh = 0 as unknown as WorkplaneShape["importedMesh"];
+  }
+  if (shape.cadDisplayEdges) {
+    heavy.cadDisplayEdges = shape.cadDisplayEdges;
+    light.cadDisplayEdges = 0 as unknown as WorkplaneShape["cadDisplayEdges"];
+  }
+  if (shape.groupedShapes) {
+    const parts = shape.groupedShapes.map(withoutHeavyParts);
+    light.groupedShapes = parts.map((part) => part.light);
+    heavy.groupedShapes = parts.map((part) => part.heavy);
+  }
+  if (shape.edgeTreatmentHistory) {
+    const befores = shape.edgeTreatmentHistory.map((entry) => withoutHeavyParts(entry.before));
+    light.edgeTreatmentHistory = shape.edgeTreatmentHistory.map((entry, index) => ({ ...entry, before: befores[index].light }));
+    heavy.before = befores.map((before) => before.heavy);
+  }
+  return { light, heavy };
+}
+
+function putHeavyPartsBack(shape: WorkplaneShape, heavy: HeavyParts) {
+  if (heavy.importedMesh) shape.importedMesh = heavy.importedMesh;
+  if (heavy.cadDisplayEdges) shape.cadDisplayEdges = heavy.cadDisplayEdges;
+  heavy.groupedShapes?.forEach((part, index) => putHeavyPartsBack(shape.groupedShapes![index], part));
+  heavy.before?.forEach((before, index) => putHeavyPartsBack(shape.edgeTreatmentHistory![index].before, before));
+}
+
+/**
+ * A copy of a shape that shares nothing that changes with it. It used to go through JSON text whole, the mesh
+ * and the display edges with it: a body of 300,000 triangles was written out as millions of numbers and read
+ * back at every call, and every remembered "before" kept a mesh of its own, which the save then hashed and
+ * stored again. A mesh and a list of display edges are never changed once made - every history state shares
+ * them - so the copy takes those two as they are and only the rest goes through JSON.
+ */
 function cloneJsonShape(shape: WorkplaneShape): WorkplaneShape {
-  return JSON.parse(JSON.stringify(canonicalizeShape(shape))) as WorkplaneShape;
+  const { light, heavy } = withoutHeavyParts(canonicalizeShape(shape));
+  const copy = JSON.parse(JSON.stringify(light)) as WorkplaneShape;
+  putHeavyPartsBack(copy, heavy);
+  return copy;
 }
 
 function compactSnapshotHistory(shape: WorkplaneShape, stripOwnHistory: boolean): WorkplaneShape {
@@ -122,10 +174,31 @@ function appliedFrameCarriedThroughLaterFeatures(history: readonly EdgeTreatment
   return { ...applied, width, depth, height, x, z, elevation: center - height / 2 };
 }
 
-export function restoreShapeBeforeEdgeTreatment(shape: WorkplaneShape, entry: EdgeTreatmentHistoryEntry) {
-  const before = cloneWorkplaneShapeSnapshot(entry.before);
+/** Whether this entry was laid on a body that was turned at the time: the kernel baked the turn into the mesh (#2190). */
+function laidTurned(entry: EdgeTreatmentHistoryEntry) {
+  const frame = entry.appliedFrame;
+  if (!frame) return false;
+  return Math.abs(frame.rotation - (entry.before.rotation ?? 0)) > 1e-6
+    || Math.abs(frame.rotationX - (entry.before.rotationX ?? 0)) > 1e-6
+    || Math.abs(frame.rotationZ - (entry.before.rotationZ ?? 0)) > 1e-6;
+}
+
+export function restoreShapeBeforeEdgeTreatment(shape: WorkplaneShape, entry: EdgeTreatmentHistoryEntry): WorkplaneShape {
   const history = shape.edgeTreatmentHistory ?? [];
   const entryIndex = history.findIndex((candidate) => candidate.id === entry.id);
+  // A later entry laid on the turned body baked that turn into the mesh, so the frames of the older ones no longer
+  // match the body: going straight back to this entry lost the turn, and the swapped measures read as a stretch -
+  // a group turned and then filleted came apart unturned and squashed when it was ungrouped (#2190). Each such
+  // later entry is taken back first, newest first, each against its own frame, so the turn comes back with it.
+  const later = entryIndex >= 0 ? history.slice(entryIndex + 1) : [];
+  if (later.length && later.every((next) => next.appliedFrame) && later.some(laidTurned)) {
+    let current = shape;
+    for (let index = history.length - 1; index > entryIndex; index -= 1) {
+      current = restoreShapeBeforeEdgeTreatment(current, history[index]);
+    }
+    return restoreShapeBeforeEdgeTreatment(current, entry);
+  }
+  const before = cloneWorkplaneShapeSnapshot(entry.before);
   const earlierHistory = entryIndex > 0
     ? compactEdgeTreatmentHistory(shape.edgeTreatmentHistory?.slice(0, entryIndex))
     : undefined;
@@ -164,6 +237,34 @@ export function restoreShapeBeforeEdgeTreatment(shape: WorkplaneShape, entry: Ed
     mirrorZ: applied ? toggleMirror(before.mirrorZ, shape.mirrorZ, applied.mirrorZ) : before.mirrorZ,
     edgeTreatmentHistory: earlierHistory?.length ? earlierHistory : undefined,
   });
+}
+
+/**
+ * The fillets and chamfers laid after this entry, oldest first, if every entry after it is one that can be laid again on
+ * a changed body: a fillet, a chamfer or a chamfer with a fillet, with its edges noted (Discussion #175). Null when there
+ * is none after it, or when one of them cannot be laid again by its edges - a hollowing, an offset, deleted faces, a
+ * texture: changing this entry then takes them all back, as it always did.
+ */
+export function newerEdgeTreatmentsToRelay(shape: Pick<WorkplaneShape, "edgeTreatmentHistory">, entryId: string): EdgeTreatmentHistoryEntry[] | null {
+  const history = shape.edgeTreatmentHistory ?? [];
+  const index = history.findIndex((candidate) => candidate.id === entryId);
+  if (index < 0) return null;
+  const newer = history.slice(index + 1);
+  if (!newer.length) return null;
+  const relayable = newer.every(({ feature }) => (feature.kind === "fillet" || feature.kind === "chamfer" || feature.kind === "chamfillet") && Boolean(feature.edgeIds?.length));
+  return relayable ? compactEdgeTreatmentHistory(newer) : null;
+}
+
+/**
+ * Every fillet and chamfer of a body, oldest first, if all it carries can be laid again on a body built anew: each a
+ * fillet, a chamfer or a chamfer with a fillet with its edges noted, and none of its treatments without an entry. Null
+ * when there is none, or when something else is among them (a hollowing, an offset, deleted faces, a texture).
+ */
+export function edgeTreatmentsToRelay(shape: Pick<WorkplaneShape, "edgeTreatmentHistory" | "edgeTreatments">): EdgeTreatmentHistoryEntry[] | null {
+  const history = shape.edgeTreatmentHistory ?? [];
+  if (!history.length || (shape.edgeTreatments?.length ?? 0) !== history.length) return null;
+  const relayable = history.every(({ feature }) => (feature.kind === "fillet" || feature.kind === "chamfer" || feature.kind === "chamfillet") && Boolean(feature.edgeIds?.length));
+  return relayable ? compactEdgeTreatmentHistory(history) : null;
 }
 
 /**

@@ -46,7 +46,7 @@ Några tumregler för orientering:
 
 I menyn bredvid ögat ({{ui:editor.group.visibility}}) slår **Visa överhäng** på visningen av överhäng. Varje yta som lutar nedåt brantare än 45° skraffas då i rött och vitt – där skulle skrivaren behöva stödstrukturer. Det som vilar direkt på plattan lämnas omarkerat. På så sätt ser du redan medan du ritar om en sfär, ett valv eller ett horisontellt hål kan skrivas ut utan stöd; [dropphålet](chapter:threads-and-mechanics) är gjort just för det. Vrid delen eller lägg den på en annan yta med {{ui:editor.tool.layFlat}} så uppdateras skrafferingen direkt.
 
-Hur branta överhäng just din skrivare klarar ställs in i inställningarna under {{ui:workspace.appearance}}: från 30° (försiktigt) till 70° (för skrivare med kraftig kylning). En yta som vilar mot en annan kropp markeras ändå – layerling bedömer bara själva ytans lutning.
+Hur branta överhäng just din skrivare klarar ställs in i inställningarna under {{ui:workspace.appearance}}: från 30° (försiktigt) till 70° (för skrivare med kraftig kylning). En yta som ligger inuti en annan kropp eller vilar mot den kan fortfarande vara skrafferad, men den räknas inte i siffrorna under vyn eller i utskriftskontrollen: den skrivs ut som insidan av den kroppen.
 
 ## Stödribbor för en lutad del
 
@@ -102,7 +102,7 @@ Pappret visar inte hur din 3D-skrivare avviker: plasten krymper lite och hål bl
 
 ![En bricka vars högra vägg bara är 0,6 mm tjock: Utskriftskontroll färgar den röd och nämner det i fönstret.](shot:print-check)
 
-{{ui:printCheck.show}} på en rad flyttar kameran dit; den markerar svävande delar, delar med för liten bas och öppna nät, och för överhäng slår den på **Visa överhäng**. Kroppar som överlappar varandra kontrolleras sammanslagna, så som slicern tolkar dem. Om du ändrar designen medan fönstret är öppet visas {{ui:printCheck.stale}}; klicka på det eller på {{ui:printCheck.checkAgain}}. [[Esc]] stänger fönstret. Ingenting i designen ändras. En AI kan köra samma kontroll med `layerling_check_print`. Fönstret kontrollerar bara, det skriver inte ut eller sparar något: för att skriva ut exporterar du designen till din slicer med {{ui:editor.export}} i gruppen {{ui:editor.group.file}}. {{ui:printCheck.openExport}} i fönstret stänger kontrollen och öppnar exporten.
+{{ui:printCheck.show}} på en rad flyttar kameran dit; den markerar svävande delar, delar med för liten bas och öppna nät, och för överhäng slår den på **Visa överhäng**, och av igen när fönstret stängs (påslaget för hand förblir det på). Kroppar som överlappar varandra kontrolleras sammanslagna, så som slicern tolkar dem. Om du ändrar designen medan fönstret är öppet visas {{ui:printCheck.stale}}; klicka på det eller på {{ui:printCheck.checkAgain}}. [[Esc]] stänger fönstret. Ingenting i designen ändras. En AI kan köra samma kontroll med `layerling_check_print`. Fönstret kontrollerar bara, det skriver inte ut eller sparar något: för att skriva ut exporterar du designen till din slicer med {{ui:editor.export}} i gruppen {{ui:editor.group.file}}. {{ui:printCheck.openExport}} i fönstret stänger kontrollen och öppnar exporten.
 
 ### Utskriftsanalys och lagervy
 

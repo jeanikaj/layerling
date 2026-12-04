@@ -46,7 +46,7 @@ FLSun、SeeMeCNC 等品牌的三角洲（Delta）印表機以及 Anycubic Predat
 
 在眼睛圖示旁的下拉選單（{{ui:editor.group.visibility}}）中，**顯示懸垂**會開啟懸垂標示。所有向下傾斜超過 45° 的面都會以紅白斜線標示——那裡就是印表機會需要支撐的地方。貼在平台上的面不會被標示。如此一來，在設計時就能看出球體、拱形或水平孔能否不加支撐列印；[淚滴孔](chapter:threads-and-mechanics)正是為此而設。轉動零件，或用 {{ui:editor.tool.layFlat}} 讓它以另一個面朝下，斜線會立刻跟著更新。
 
-印表機應付得了多陡的斜面，可在設定的 {{ui:workspace.appearance}} 下調整：從 30°（保守）到 70°（適合散熱良好的印表機）。搭在另一個實體上的面仍會被標示——layerling 只看面本身。
+印表機應付得了多陡的斜面，可在設定的 {{ui:workspace.appearance}} 下調整：從 30°（保守）到 70°（適合散熱良好的印表機）。位於另一個實體內部或搭在其上的面可能仍顯示斜線，但不計入視圖下方的數字，也不計入列印檢查：它會作為那個實體的內部被列印出來。
 
 ## 傾斜零件的支撐肋
 
@@ -102,7 +102,7 @@ FLSun、SeeMeCNC 等品牌的三角洲（Delta）印表機以及 Anycubic Predat
 
 ![右側壁只有 0.6 mm 厚的托盤：列印檢查把它塗成紅色，並在視窗中列出。](shot:print-check)
 
-點選某一行的{{ui:printCheck.show}}會把相機移到那裡；它會選取懸空的零件、接觸過少的零件和開放網格，對於懸垂則會開啟**顯示懸垂**。互相重疊的實體會合併後再檢查，就像切片軟體合併它們那樣。如果視窗開啟時修改了設計，會顯示{{ui:printCheck.stale}}；點選它或{{ui:printCheck.checkAgain}}即可。[[Esc]] 關閉視窗。設計本身不會改變。AI 可以用 `layerling_check_print` 做同樣的檢查。這個視窗只做檢查，不會列印或儲存任何內容：要列印，請用 {{ui:editor.group.file}} 群組中的 {{ui:editor.export}} 為切片軟體匯出模型。視窗中的 {{ui:printCheck.openExport}} 會關閉檢查並開啟匯出。
+點選某一行的{{ui:printCheck.show}}會把相機移到那裡；它會選取懸空的零件、接觸過少的零件和開放網格，對於懸垂則會開啟**顯示懸垂**，並在關閉視窗時再次關閉它（手動開啟的則保持開啟）。互相重疊的實體會合併後再檢查，就像切片軟體合併它們那樣。如果視窗開啟時修改了設計，會顯示{{ui:printCheck.stale}}；點選它或{{ui:printCheck.checkAgain}}即可。[[Esc]] 關閉視窗。設計本身不會改變。AI 可以用 `layerling_check_print` 做同樣的檢查。這個視窗只做檢查，不會列印或儲存任何內容：要列印，請用 {{ui:editor.group.file}} 群組中的 {{ui:editor.export}} 為切片軟體匯出模型。視窗中的 {{ui:printCheck.openExport}} 會關閉檢查並開啟匯出。
 
 ### 列印分析與分層檢視
 

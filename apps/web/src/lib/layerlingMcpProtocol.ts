@@ -78,6 +78,8 @@ export type LayerlingMcpShapeSummary = {
   textBack?: TagBack;
   textBackFill?: boolean;
   transparent?: boolean;
+  /** The material look in the 3D view (Discussion #1529), when the object has one. */
+  finish?: WorkplaneShape["finish"];
   multicolor?: boolean;
   /** The id of the body a lid or an insert was made for. */
   lidFor?: string;
@@ -88,6 +90,7 @@ export type LayerlingMcpShapeSummary = {
   qrCode?: WorkplaneShape["qrCode"];
   sbcBoard?: WorkplaneShape["sbcBoard"];
   fan?: WorkplaneShape["fan"];
+  foldingHandle?: WorkplaneShape["foldingHandle"];
   /** A surface texture: its settings, the masks as a count, and whether it can still be changed. */
   surfaceTexture?: Record<string, unknown> & { masks: number; changeable: boolean };
   surfaceTextureLayers?: { pattern: unknown; faces: number; region?: number }[];
@@ -184,6 +187,7 @@ export type LayerlingMcpCommandName =
   | "delete_custom_shape"
   | "list_edges"
   | "apply_edge_treatment"
+  | "change_edge_treatment"
   | "list_faces"
   | "delete_faces"
   | "hollow_object"
@@ -214,6 +218,7 @@ export type LayerlingMcpCommandName =
   | "create_qr_code"
   | "create_sbc_board"
   | "create_fan"
+  | "create_folding_handle"
   | "reference_image"
   | "set_section_view"
   | "set_history_view"
@@ -232,6 +237,8 @@ export type LayerlingMcpCommandName =
   | "measure_angle"
   | "export_section_svg"
   | "sketch_from_section"
+  | "sketch_from_face"
+  | "sketch_from_outline"
   | "export_drawing"
   | "export_mesh"
   | "save_project"

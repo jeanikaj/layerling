@@ -46,7 +46,7 @@ Alcune regole pratiche per scegliere l’orientamento:
 
 Nel menu accanto all’occhio ({{ui:editor.group.visibility}}), attiva **Mostra sbalzi** per visualizzarli. Le facce rivolte verso il basso con un’inclinazione superiore a 45° vengono tratteggiate in rosso e bianco: sono le zone in cui la stampante potrebbe aver bisogno di supporti. Le superfici appoggiate sul piatto restano senza tratteggio. Durante la progettazione puoi così verificare se una sfera, un arco o un foro orizzontale si stampa senza supporti; il [foro teardrop](chapter:threads-and-mechanics) è pensato proprio per questo. Ruota il pezzo o appoggialo su un’altra faccia con {{ui:editor.tool.layFlat}}: il tratteggio si aggiorna subito.
 
-Nelle impostazioni, sotto {{ui:workspace.appearance}}, imposta l’inclinazione massima gestita dalla tua stampante: da 30° (prudente) a 70° (per stampanti con un buon raffreddamento del pezzo). Anche una faccia appoggiata a un altro corpo viene segnalata: layerling considera solo la faccia in sé.
+Nelle impostazioni, sotto {{ui:workspace.appearance}}, imposta l’inclinazione massima gestita dalla tua stampante: da 30° (prudente) a 70° (per stampanti con un buon raffreddamento del pezzo). Una faccia che si trova dentro un altro corpo o vi è appoggiata può restare tratteggiata, ma non conta nelle cifre sotto la vista né nel controllo di stampa: viene stampata come l’interno di quel corpo.
 
 ## Nervature di supporto per un pezzo inclinato
 
@@ -102,7 +102,7 @@ La carta non mostra le deviazioni della tua stampante 3D: la plastica si ritira 
 
 ![Una vaschetta la cui parete destra è spessa solo 0,6 mm: Controlla la stampa la colora di rosso e la segnala nella finestra.](shot:print-check)
 
-{{ui:printCheck.show}} su una riga porta lì la telecamera; seleziona le parti sospese, quelle con poco appoggio e le mesh aperte, e per le sporgenze attiva **Mostra sbalzi**. I corpi che si sovrappongono vengono controllati uniti, come li unisce lo slicer. Se modifichi il progetto mentre la finestra è aperta, compare {{ui:printCheck.stale}}; fai clic lì o su {{ui:printCheck.checkAgain}}. [[Esc]] chiude la finestra. Il progetto non cambia. Un'IA fa lo stesso controllo con `layerling_check_print`. La finestra controlla soltanto, non stampa né salva nulla: per stampare, esporta il progetto per lo slicer con {{ui:editor.export}} nel gruppo {{ui:editor.group.file}}. {{ui:printCheck.openExport}} nella finestra chiude il controllo e apre l'esportazione.
+{{ui:printCheck.show}} su una riga porta lì la telecamera; seleziona le parti sospese, quelle con poco appoggio e le mesh aperte, e per le sporgenze attiva **Mostra sbalzi**, e lo disattiva alla chiusura della finestra (attivato a mano, resta attivo). I corpi che si sovrappongono vengono controllati uniti, come li unisce lo slicer. Se modifichi il progetto mentre la finestra è aperta, compare {{ui:printCheck.stale}}; fai clic lì o su {{ui:printCheck.checkAgain}}. [[Esc]] chiude la finestra. Il progetto non cambia. Un'IA fa lo stesso controllo con `layerling_check_print`. La finestra controlla soltanto, non stampa né salva nulla: per stampare, esporta il progetto per lo slicer con {{ui:editor.export}} nel gruppo {{ui:editor.group.file}}. {{ui:printCheck.openExport}} nella finestra chiude il controllo e apre l'esportazione.
 
 ### Analisi di stampa e vista degli strati
 

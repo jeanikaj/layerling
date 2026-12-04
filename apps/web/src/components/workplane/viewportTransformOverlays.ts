@@ -18,13 +18,15 @@ import { outwardFaceNormal } from "@/lib/layFlat";
 import { CORNER_SIGNS, DEFAULT_ROUNDED_BOX_CORNER_FILLET, normalizeCornerFillets, normalizeEndFillets } from "@/lib/roundedBoxGeometry";
 import { spreadRotateArrows, withRotateArrowRooms } from "@/lib/rotateArrowSpacing";
 import { narrowEndWidth, normalizeSlopeSide, shapeSupportsNarrow, shapeSupportsSlope, slopeEndHeight } from "@/lib/slopeAlong";
-import { JOINED_FACE_REACH, nearestFaceTriangle, planarFaceTriangles } from "@/lib/rotationPivot";
+import { JOINED_FACE_REACH, litFaceHolds, nearestFaceTriangle, planarFaceTriangles, type LitFace } from "@/lib/rotationPivot";
 import { roundFaceTriangles } from "@/lib/roundFaceAxis";
 import { flatOrRoundFaceTriangles } from "@/lib/holePatternShapes";
 import { isReferenceImage, referenceImageFacingAxis } from "@/lib/referenceImage";
 import { aimPickRay, firstShapeHit, RENDER_LAYER_SHAPES } from "@/components/workplane/viewportPicking";
 import { type ThreeState, type RotationHandleSide, type RotationHandleSides, syncTransformGuideWorldLines, formatMeasure, findShapeObject, disposeChildren } from "@/components/workplane/ViewportOverlays";
 import { MIN_SHAPE_SIZE, RENDER_LAYER_PREVIEWS, clamp, selectionFrameForShapes, shapeResourceId } from "./viewportShapeObjects";
+import { shapeCornerReliefDiameter } from "@/lib/cornerRelief";
+import { keepsRoundFootprint } from "@/lib/workplaneShapes";
 
 /** World-space offset from the height handle to the lift handle, as a fraction of selection height. */
 export const LIFT_HANDLE_HEIGHT_OFFSET_FRACTION = 0.30;
@@ -237,6 +239,27 @@ export function makeDimensionMark(
   };
 }
 
+/** Within about 10 degrees of looking straight along a side of the footprint. */
+const END_ON_COSINE = Math.cos((10 * Math.PI) / 180);
+
+/**
+ * The resize handles that drag along a footprint axis the view looks straight along (#2301). In a front view the
+ * corners stand on the side handles and the near and far handles on each other: a drag picked whichever lay on top
+ * and moved the side towards the camera, which the view cannot show. Those handles are left out; the side handles
+ * across the view and the height handle stay.
+ */
+export function resizeHandlesSeenEndOn(lineOfSight: THREE.Vector3, xAxis: THREE.Vector3, zAxis: THREE.Vector3): Set<string> {
+  const keys = new Set<string>();
+  const sight = lineOfSight.clone().normalize();
+  const alongX = Math.abs(sight.dot(xAxis.clone().normalize())) >= END_ON_COSINE;
+  const alongZ = Math.abs(sight.dot(zAxis.clone().normalize())) >= END_ON_COSINE;
+  if (!alongX && !alongZ) return keys;
+  ["near-left", "near-right", "far-right", "far-left"].forEach((key) => keys.add(key));
+  if (alongX) ["left-mid", "right-mid"].forEach((key) => keys.add(key));
+  if (alongZ) ["near-mid", "far-mid"].forEach((key) => keys.add(key));
+  return keys;
+}
+
 export function updateTransformOverlayIfChanged(
   overlayRef: MutableRefObject<TransformOverlayState | null>,
   setOverlay: Dispatch<SetStateAction<TransformOverlayState | null>>,
@@ -373,6 +396,10 @@ export function syncTransformOverlay(
   const yFootAxis = frame.yAxis.clone().normalize();
   const zFootAxis = frame.zAxis.clone().normalize();
   const showLowerHandles = state.camera.position.clone().sub(frame.center).dot(yFootAxis) < 0;
+  const lineOfSight = flatView
+    ? new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion)
+    : frame.center.clone().sub(state.camera.position).normalize();
+  const endOnHandles = resizeHandlesSeenEndOn(lineOfSight, xFootAxis, zFootAxis);
   const footprintY = workplaneFootprintY(frame, activeWorkplane);
   const oppositeY = Math.abs(footprintY - frame.min.y) <= Math.abs(footprintY - frame.max.y)
     ? frame.max.y
@@ -455,7 +482,8 @@ export function syncTransformOverlay(
   // Corner radius (like the corner dot in Inkscape): on the top's back edge, where the rounding of the back right corner starts;
   // dragged along the edge, the radius follows. A plain Box has it too, with no radius yet: the first pull turns it into
   // a Rounded box with flat top and bottom. The dot keeps clear of the other handles on the screen.
-  const plainBox = frame.singleShape?.kind === "box" && !frame.singleShape.imagePlate && !((frame.singleShape.radius ?? 0) > 0);
+  // A box hole with corner relief (Discussion #2296) keeps it: rounding its corners would undo the relief.
+  const plainBox = frame.singleShape?.kind === "box" && !frame.singleShape.imagePlate && !((frame.singleShape.radius ?? 0) > 0) && shapeCornerReliefDiameter(frame.singleShape) === 0;
   const cornerShape = frame.singleShape?.kind === "roundedBox" || plainBox ? frame.singleShape : null;
   const polygonShape = frame.singleShape?.kind === "polygon" ? frame.singleShape : null;
   const cornerEntries = (() => {
@@ -544,7 +572,7 @@ export function syncTransformOverlay(
   // (which used to appear together at a corner handle, and independently
   // editable at all, letting the two drift apart).
   // Lying on its side (Discussion #1838) such a body shows its length and its diameter, two marks again.
-  const isCircularFootprint = !frame.lying && (frame.singleShape?.kind === "cylinder" || frame.singleShape?.kind === "star" || frame.singleShape?.kind === "hirth" || frame.singleShape?.kind === "pulley" || frame.singleShape?.kind === "finishingWasher");
+  const isCircularFootprint = !frame.lying && Boolean(frame.singleShape && keepsRoundFootprint(frame.singleShape));
   const footprintDimensionMarks = Object.fromEntries(
     footprintHandleKeys.map((handleKey) => {
       if (isCircularFootprint) {
@@ -676,7 +704,7 @@ export function syncTransformOverlay(
     { point: narrowPoint, handle: { key: "narrow-end", className: "height-top slope-end", kind: "height" as const, x: narrowPoint.x, y: narrowPoint.y, title: t("transform.narrow") } },
     ...cornerEntries,
     { point: liftPoint, handle: { key: liftHandleKey, className: showLowerLiftHandle ? "height-lift lower" : "height-lift", kind: "lift" as const, x: liftPoint.x, y: liftPoint.y, title: t("transform.lift"), angle: liftHandleAngle } },
-  ].filter(({ point }) => point.visible).map(({ handle }) => handle);
+  ].filter(({ point, handle }) => point.visible && !endOnHandles.has(handle.key)).map(({ handle }) => handle);
   const rotationChromeVisible = !cameraInsideSelection && centerPoint.visible;
   // Each arrow is a piece of the circle its axis turns on, built in space so it sits in perspective on the selection.
   const rotateArrowHandle = (
@@ -1133,6 +1161,7 @@ export function syncLayFlatHover(
     disposeChildren(layer);
     layer.userData.key = undefined;
     layer.userData.joinedLit = undefined;
+    layer.userData.meshLit = undefined;
     layer.visible = false;
     state.needsRender = true;
   };
@@ -1175,6 +1204,16 @@ export function syncLayFlatHover(
     }
     if (normal) joinedTriangle = nearestFaceTriangle(joined, hit.point, normal, JOINED_FACE_REACH);
   }
+  // Still on the face of this mesh already lit, the mesh as it was and standing where it stood: crossing from one of
+  // its triangles to the next, the face need not be searched again (a mesh of 200,000 triangles took tens of
+  // milliseconds for each).
+  const context = `${mesh.uuid}:${theme}:${round}:${shapeResourceId(joined)}`;
+  const version = position instanceof THREE.InterleavedBufferAttribute ? position.data.version : position.version;
+  if (!(joined && joinedTriangle >= 0) && litFaceHolds(layer.userData.meshLit as LitFace | undefined, context, position, version, index, mesh.matrixWorld.elements, hit.faceIndex)) {
+    layer.userData.key = key;
+    return;
+  }
+  let meshLit: LitFace | undefined;
   if (joined && joinedTriangle >= 0) {
     positions = joined;
     triangles = (round === "either" ? flatOrRoundFaceTriangles(joined, joinedTriangle) : planarFaceTriangles(joined, joinedTriangle))?.triangles ?? [joinedTriangle];
@@ -1190,6 +1229,11 @@ export function syncLayFlatHover(
     triangles = (round === "either"
       ? flatOrRoundFaceTriangles(world, hit.faceIndex)
       : round ? roundFaceTriangles(world, hit.faceIndex) : planarFaceTriangles(world, hit.faceIndex))?.triangles ?? triangles;
+    const inFace = new Uint8Array(Math.floor(cornerCount / 3));
+    triangles.forEach((triangle) => {
+      inFace[triangle] = 1;
+    });
+    meshLit = { context, position, version, index, matrix: mesh.matrixWorld.elements.slice(), inFace };
   } else {
     // A very dense mesh is too slow to search on every move: show the one facet.
     const world = new Float64Array(9);
@@ -1229,6 +1273,7 @@ export function syncLayFlatHover(
   layer.add(highlight);
   layer.userData.key = key;
   layer.userData.joinedLit = joined && joinedTriangle >= 0 ? { joined, theme, vertices } : undefined;
+  layer.userData.meshLit = meshLit;
   layer.visible = true;
   state.needsRender = true;
 }

@@ -6,22 +6,27 @@ import { buildMessage } from "@/lib/buildStamp";
 import { checkClearance, type ClearanceOptions } from "@/lib/clearanceCheck";
 import { articulateShapes, type FlexiOptions } from "@/lib/flexiJoints";
 import { lidForShapes, lidRoomsForShapes, lidTopForShapes, type LidOptions } from "@/lib/lidTool";
-import { analyseMoldForShapes, moldForShapes, type MoldOptions } from "@/lib/moldTool";
+import { analyseKeptMoldMaster, analyseMoldForShapes, forgetMoldMaster, moldForShapes, type MoldOptions } from "@/lib/moldTool";
 import { checkPrint, type PrintCheckOptions } from "@/lib/printCheck";
+import { overhangFigures } from "@/lib/overhangFigures";
 import { checkLayers, type LayerCheckOptions } from "@/lib/layerCheck";
-import { buildGroupedShapeFromSelection, exportSolidVolume, faceReadPositions, previewSplitConnectors, splitShapeIfCrossed } from "@/lib/editorBooleans";
+import { buildGroupedShapeFromSelection, exportSolidVolume, faceReadPositions, previewSplitConnectors, splitShapeIfCrossed, splitShapeIntoHeightBands } from "@/lib/editorBooleans";
 import { getManifoldRuntime, setManifoldAssetBase } from "@/lib/editorMeshCore";
 import { packValue, packedTransfer, unpackValue } from "@/lib/geometryTransfer";
 import { resultMeshes, type GeometryWorkerRequest, type GeometryWorkerResponse } from "@/lib/geometryWorkerTypes";
+import type { HeightColourPlan } from "@/lib/threemfImport";
+import { meshExportFile, type MeshExportFormat } from "@/lib/meshExportFile";
 import { prepareImportedMeshDisplay } from "@/lib/importedMeshDisplay";
-import { simplifyTrianglePositions, type SimplifyOptions } from "@/lib/meshSimplify";
+import { meshOffsetPositions } from "@/lib/meshOffset";
+import { openWallPositions, type ShellOpenWall } from "@/lib/shellOpenWall";
+import { forgetSimplifySources, simplifyKeptSource, simplifyTrianglePositions, type SimplifyOptions } from "@/lib/meshSimplify";
 import { importedShapesFromObj } from "@/lib/objImport";
 import { importedShapeFromStl, type MeshPlacement, type StlReadOptions } from "@/lib/stlImport";
 import { importedShapesFromStepFile } from "@/lib/stepFileImport";
 import { setLanguage } from "@/lib/i18n";
 import type { ModelSplitPlane } from "@/lib/modelSplit";
 import type { SplitConnectorOptions } from "@/lib/splitConnectors";
-import type { WorkplaneShape } from "@/types/layerling";
+import type { ShellSide, WorkplaneShape } from "@/types/layerling";
 
 /**
  * Groups, cuts, splits, makes flexi links and lids and reads STL and OBJ files off the page, so the editor keeps moving while Manifold works
@@ -83,11 +88,21 @@ self.onmessage = async (event: MessageEvent<GeometryWorkerRequest>) => {
       const { targets, options } = args as { targets: WorkplaneShape[]; options: MoldOptions };
       result = await moldForShapes(targets, options);
     } else if (request.task === "moldCheck") {
-      const { targets, options } = args as { targets: WorkplaneShape[]; options: MoldOptions };
-      result = await analyseMoldForShapes(targets, options);
+      const { targets, masterKey, options } = args as { targets?: WorkplaneShape[]; masterKey?: number; options: MoldOptions };
+      // The panel's master is built once and kept under its key: the next check comes without the shapes.
+      result = masterKey !== undefined ? await analyseKeptMoldMaster(masterKey, targets, options) : await analyseMoldForShapes(targets ?? [], options);
+    } else if (request.task === "moldCheckForget") {
+      forgetMoldMaster();
+      result = null;
+    } else if (request.task === "heightBands") {
+      const { shape, plan } = args as { shape: WorkplaneShape; plan: HeightColourPlan };
+      result = { parts: await splitShapeIntoHeightBands(shape, plan) };
     } else if (request.task === "boltSplit") {
       const { shape, options } = args as { shape: WorkplaneShape; options: Partial<BoltSplitOptions> };
       result = await splitBoltForShape(shape, options);
+    } else if (request.task === "overhangFigures") {
+      const { shapes, angle } = args as { shapes: WorkplaneShape[]; angle: number };
+      result = overhangFigures(shapes, angle);
     } else if (request.task === "lidTop") {
       const { targets } = args as { targets: WorkplaneShape[] };
       result = await lidTopForShapes(targets);
@@ -110,12 +125,25 @@ self.onmessage = async (event: MessageEvent<GeometryWorkerRequest>) => {
       const { exportShapesToStep } = await import("@/lib/stepExport");
       const { blob, exportedCount, skipped } = await exportShapesToStep(shapes);
       result = { text: await blob.text(), exportedCount, skipped };
+    } else if (request.task === "meshExport") {
+      const { shapes, format, title, thumbnail } = args as { shapes: WorkplaneShape[]; format: MeshExportFormat; title: string; thumbnail?: Uint8Array };
+      result = await meshExportFile(shapes, format, title, thumbnail);
     } else if (request.task === "estimate") {
       const { source } = args as { source: WorkplaneShape[] };
       result = await exportSolidVolume(source);
     } else if (request.task === "simplify") {
-      const { positions, target, options } = args as { positions: number[]; target: number; options?: SimplifyOptions };
-      result = await simplifyTrianglePositions(positions, target, options);
+      const { positions, sourceKey, target, options } = args as { positions?: number[]; sourceKey?: number; target: number; options?: SimplifyOptions };
+      // The panel's mesh is read once and kept under its key: the next count comes without the positions.
+      result = sourceKey !== undefined ? await simplifyKeptSource(sourceKey, positions, target, options) : await simplifyTrianglePositions(positions ?? [], target, options);
+    } else if (request.task === "meshOffset") {
+      const { shape, distance, shrink } = args as { shape: WorkplaneShape; distance: number; shrink: boolean };
+      result = await meshOffsetPositions(shape, distance, shrink);
+    } else if (request.task === "openWall") {
+      const { outer, hollowed, settings, wall, openSides } = args as { outer: WorkplaneShape; hollowed: WorkplaneShape; settings: ShellOpenWall; wall: number; openSides: ShellSide[] };
+      result = await openWallPositions(outer, hollowed, settings, wall, openSides);
+    } else if (request.task === "simplifyForget") {
+      forgetSimplifySources();
+      result = null;
     } else if (request.task === "face") {
       const { shape } = args as { shape: WorkplaneShape };
       result = await faceReadPositions(shape);

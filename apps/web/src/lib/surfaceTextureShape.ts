@@ -22,10 +22,13 @@ import {
   SURFACE_TEXTURE_MAX_MASK_PLANES,
   type SurfaceTextureCarbonWeave,
   type SurfaceTextureBrickBond,
+  type SurfaceTextureSidingBoards,
+  type SurfaceTextureRoofType,
   type SurfaceTextureTimberBracing,
   type SurfaceTextureBarkType,
   type SurfaceTextureCrackStart,
   type SurfaceTextureCrackStyle,
+  type SurfaceTextureTopoStyle,
   type SurfaceTextureDetail,
   type SurfaceTextureDirection,
   type SurfaceTextureImage,
@@ -138,12 +141,16 @@ export const SURFACE_TEXTURE_LABELS: {
   projectionHint: Record<SurfaceTextureProjection, MessageKey>;
   detail: Record<SurfaceTextureDetail, MessageKey>;
   mask: Record<SurfaceTextureMaskMode | "none", MessageKey>;
+  topoStyle: Record<SurfaceTextureTopoStyle, MessageKey>;
   crackStyle: Record<SurfaceTextureCrackStyle, MessageKey>;
   crackStart: Record<SurfaceTextureCrackStart, MessageKey>;
   carbonWeave: Record<SurfaceTextureCarbonWeave, MessageKey>;
   carbonWeaveHint: Record<SurfaceTextureCarbonWeave, MessageKey>;
   brickBond: Record<SurfaceTextureBrickBond, MessageKey>;
   brickBondHint: Record<SurfaceTextureBrickBond, MessageKey>;
+  sidingBoards: Record<SurfaceTextureSidingBoards, MessageKey>;
+  roofType: Record<SurfaceTextureRoofType, MessageKey>;
+  roofTypeHint: Record<SurfaceTextureRoofType, MessageKey>;
   timberBracing: Record<SurfaceTextureTimberBracing, MessageKey>;
   timberBracingHint: Record<SurfaceTextureTimberBracing, MessageKey>;
   barkType: Record<SurfaceTextureBarkType, MessageKey>;
@@ -164,9 +171,12 @@ export const SURFACE_TEXTURE_LABELS: {
     bumps: "surfaceTexture.bumps",
     cells: "surfaceTexture.cells",
     hammered: "surfaceTexture.hammered",
+    topographic: "surfaceTexture.topographic",
     bricks: "surfaceTexture.bricks",
+    siding: "surfaceTexture.siding",
     timber: "surfaceTexture.timber",
     stones: "surfaceTexture.stones",
+    roof: "surfaceTexture.roof",
     squares: "surfaceTexture.squares",
     triangles: "surfaceTexture.triangles",
     knit: "surfaceTexture.knit",
@@ -188,6 +198,7 @@ export const SURFACE_TEXTURE_LABELS: {
   projectionHint: { auto: "surfaceTexture.autoHint", cylinder: "surfaceTexture.cylinderHint", allRound: "surfaceTexture.allRoundHint", flat: "surfaceTexture.flatHint" },
   detail: { coarse: "surfaceTexture.coarse", medium: "surfaceTexture.medium", fine: "surfaceTexture.fine" },
   mask: { none: "surfaceTexture.maskNone", exclude: "surfaceTexture.maskExclude", only: "surfaceTexture.maskOnly" },
+  topoStyle: { lines: "surfaceTexture.topoStyleLines", terraces: "surfaceTexture.topoStyleTerraces" },
   crackStyle: { crack: "surfaceTexture.crackStyleCrack", lightning: "surfaceTexture.crackStyleLightning" },
   crackStart: { top: "surfaceTexture.crackStartTop", bottom: "surfaceTexture.crackStartBottom", rim: "surfaceTexture.crackStartRim", anywhere: "surfaceTexture.crackStartAnywhere" },
   carbonWeave: { twill22: "surfaceTexture.carbonTwill22", twill21: "surfaceTexture.carbonTwill21", twill31: "surfaceTexture.carbonTwill31" },
@@ -206,6 +217,9 @@ export const SURFACE_TEXTURE_LABELS: {
     englishCross: "surfaceTexture.bondEnglishCrossHint",
     flemish: "surfaceTexture.bondFlemishHint",
   },
+  sidingBoards: { level: "surfaceTexture.sidingLevel", upright: "surfaceTexture.sidingUpright" },
+  roofType: { shingles: "surfaceTexture.roofShingles", shakes: "surfaceTexture.roofShakes", slate: "surfaceTexture.roofSlate", tiles: "surfaceTexture.roofTiles", beaver: "surfaceTexture.roofBeaver", metal: "surfaceTexture.roofMetal" },
+  roofTypeHint: { shingles: "surfaceTexture.roofShinglesHint", shakes: "surfaceTexture.roofShakesHint", slate: "surfaceTexture.roofSlateHint", tiles: "surfaceTexture.roofTilesHint", beaver: "surfaceTexture.roofBeaverHint", metal: "surfaceTexture.roofMetalHint" },
   timberBracing: { none: "surfaceTexture.timberNone", braces: "surfaceTexture.timberBraces", cross: "surfaceTexture.timberCross", knee: "surfaceTexture.timberKnee", mixed: "surfaceTexture.timberMixed" },
   timberBracingHint: {
     none: "surfaceTexture.timberNoneHint",
@@ -238,6 +252,10 @@ export const SURFACE_TEXTURE_LABELS: {
     folds: "surfaceTexture.imageFolds",
     fingerprint: "surfaceTexture.imageFingerprint",
     rosettes: "surfaceTexture.imageRosettes",
+    spiral: "surfaceTexture.imageSpiral",
+    dartboard: "surfaceTexture.imageDartboard",
+    circles: "surfaceTexture.imageCircles",
+    treeRings: "surfaceTexture.imageTreeRings",
     own: "surfaceTexture.imageOwn",
   },
   tiling: { repeat: "surfaceTexture.tilingRepeat", mirror: "surfaceTexture.tilingMirror", kaleidoscope: "surfaceTexture.tilingKaleidoscope", staggered: "surfaceTexture.tilingStaggered", once: "surfaceTexture.tilingOnce" },
@@ -366,10 +384,10 @@ export function surfaceTextureInput(shape: WorkplaneShape) {
 export function textureSurfacePositions(positions: Float64Array, settings: SurfaceTextureSettings, maxTriangles?: number): SurfaceTextureOutcome {
   const result = applySurfaceTexture(positions, settings, maxTriangles ? { maxTriangles } : {});
   return {
-    positions: Float64Array.from(surfaceTexturePositions(result)),
+    positions: surfaceTexturePositions(result),
     stats: result.stats,
-    fill: result.fill ? Float64Array.from(surfaceTexturePositions(result.fill)) : null,
-    part: result.part ? Float64Array.from(surfaceTexturePositions(result.part)) : null,
+    fill: result.fill ? surfaceTexturePositions(result.fill) : null,
+    part: result.part ? surfaceTexturePositions(result.part) : null,
   };
 }
 
@@ -718,6 +736,15 @@ export function textureSurfaceOffThread(positions: Float64Array, settings: Surfa
     const timer = window.setTimeout(() => {
       pending.delete(requestId);
       reject(new Error("The surface texture took too long"));
+      // The worker is still at it and would keep every later texture waiting behind it until each of them ran out of
+      // time as well: it is ended, and the next texture starts a new one. What else it was to do went with it.
+      if (worker === target) worker = null;
+      target.terminate();
+      pending.forEach((entry) => {
+        window.clearTimeout(entry.timer);
+        entry.reject(new Error("The surface texture worker stopped"));
+      });
+      pending.clear();
     }, SURFACE_TEXTURE_TIMEOUT_MS);
     pending.set(requestId, { resolve, reject, timer });
     const request: SurfaceTextureWorkerRequest = { requestId, positions, settings, ...(maxTriangles ? { maxTriangles } : {}) };

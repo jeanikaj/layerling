@@ -381,7 +381,9 @@ export type CadModifierGridfinityPart = {
   gridfinityHalfGrid?: boolean;
   gridfinityLargePlate?: boolean;
   gridfinitySwallowtail?: boolean;
+  gridfinitySwallowtailCorners?: boolean;
   gridfinityClipNotches?: boolean;
+  gridfinityHalfCells?: boolean;
   gridfinityPuzzle?: boolean;
   gridfinityPuzzleSides?: Array<"back" | "front" | "left" | "right">;
   gridfinityPuzzleFit?: number;
@@ -583,12 +585,15 @@ export type CadModifierWorkerRequest =
       shellStackFoot?: { hollow?: boolean; grip?: number; gripDepth?: number };
       // Only for "shell" with the top open: a Gridfinity floor with at most this many cells, the walls fitted to them, and dividers.
       shellGrid?: { cells: number; fit?: boolean; magnets?: boolean; screws?: boolean };
-      shellDividers?: { x: number; z: number; height?: number; thickness?: number; manual?: boolean; walls?: { dir: "x" | "z"; at: number; from: number; to: number; slant?: number }[]; angle?: number; scoops?: { x: number; z: number; side: "front" | "back" | "left" | "right" }[]; scoopRadius?: number; pockets?: { points: { x: number; z: number }[]; depth: number }[]; pocketFill?: number; insert?: boolean; insertPlay?: number };
+      shellDividers?: { x: number; z: number; height?: number; thickness?: number; manual?: boolean; walls?: { dir: "x" | "z"; at: number; from: number; to: number; slant?: number }[]; angle?: number; scoops?: { x: number; z: number; side: "front" | "back" | "left" | "right" }[]; scoopRadius?: number; pockets?: { points: { x: number; z: number }[]; depth: number }[]; pocketFill?: number; insert?: boolean; insertPlay?: number; insertKnob?: "knob" | "bar"; insertKnobSize?: number };
       // Only for "shell" with the top open (#1663): a ledge round the inside of the wall, this wide (mm), its top this high (mm) above the inside of the floor.
       shellShelf?: number;
       shellShelfHeight?: number;
       // With `shellShelf` (#1981): the underside of the ledge falls at 45 degrees to the wall instead of lying flat.
       shellShelfSlope?: boolean;
+      // With `shellShelf` (#2065): more ledges up the wall, `shellShelfSpacing` apart, each one above a step narrower.
+      shellShelfCount?: number;
+      shellShelfSpacing?: number;
       // Only for "offset" (#919): `amount` is the distance, moved inward when this is set.
       offsetShrink?: boolean;
       // Only for "offset" (#1057): only the sides move, the body keeps its height.

@@ -120,6 +120,8 @@ function layoutMeasures(shape: WorkplaneShape) {
  */
 export function textLetterSize(shape: WorkplaneShape): number {
   if (shape.textCurved) return Math.max(0.5, shape.textSize ?? DEFAULT_TEXT_SIZE);
+  // An emptied text has no letters to measure: the size it had stays in `textSize` (Discussion #2397).
+  if (isBlankText(shape) && shape.textSize) return Math.max(0.5, shape.textSize);
   const measures = layoutMeasures(shape);
   const letters = textLetterBox(shape);
   // A stretched text (#382) has the height of its box: that is how tall its capitals stand.
@@ -196,6 +198,43 @@ export function textKerningPatch(shape: WorkplaneShape, kerning: boolean): Parti
   if (shape.textStretch) return patch;
   const size = textLetterSize(shape);
   return { ...patch, ...textLetterSizePatch({ ...shape, ...patch } as WorkplaneShape, size) };
+}
+
+/**
+ * A name tag's finished width: the letters' width and the widest layer's extra width either side - the bottom layer's width
+ * without a key ring tab, as for an icon tag (Discussion #2059). Null for a text it does not hold for: curved, stretched or set top to bottom (there the width is one letter's, not the tag's).
+ */
+export function nameTagFinishedWidth(source: WorkplaneShape, layers: readonly { grow: number }[]): number | null {
+  if (source.textCurved || source.textStretch || source.textVertical) return null;
+  return Math.round((source.width + 2 * Math.max(0, ...layers.map((layer) => layer.grow))) * 1000) / 1000;
+}
+
+/**
+ * The letter size that makes a name tag `finished` mm wide (nameTagFinishedWidth), kept within `min` to `max`: the letters'
+ * width grows with the letter size, so it follows from the width they have now. Null where there is no finished width.
+ */
+export function nameTagLetterSizeFor(source: WorkplaneShape, layers: readonly { grow: number }[], finished: number, min = MIN_LETTER_SIZE, max = MAX_LETTER_SIZE): number | null {
+  const now = nameTagFinishedWidth(source, layers);
+  const perSize = source.width / textLetterSize(source);
+  if (now === null || !(perSize > 0) || !Number.isFinite(perSize)) return null;
+  return Math.min(max, Math.max(min, (finished - (now - source.width)) / perSize));
+}
+
+function isBlankText(shape: WorkplaneShape) {
+  return !(shape.text ?? "").trim();
+}
+
+/**
+ * The change that makes a straight text say `text` and keeps its letter size. A text with nothing in it has no letters
+ * to measure, so the size is kept in `textSize` while it is empty, and the next words come back at the same size:
+ * before, they came back at about twice the size (Discussion #2397).
+ */
+export function textWordsPatch(shape: WorkplaneShape, text: string): Partial<WorkplaneShape> {
+  const size = textLetterSize(shape);
+  const next = { ...shape, text } as WorkplaneShape;
+  const patch = textLetterSizePatch(next, size);
+  if (!shape.textCurved && isBlankText(next)) return { ...patch, textSize: Number(size.toFixed(3)) };
+  return patch;
 }
 
 /**

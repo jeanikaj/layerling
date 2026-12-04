@@ -2,7 +2,8 @@
 
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve as resolvePath } from "node:path";
-import { tools } from "./layerling-mcp-tools.mjs";
+import { creatableShapeKinds, lookupSettingSchema, tools } from "./layerling-mcp-tools.mjs";
+import { flattenShapeSettings, lookupShapeSettings, unknownShapeSettings } from "./layerling-mcp-shape-settings.mjs";
 import { isLocalBridgeUrl, openEditorAndWait } from "./layerling-mcp-open.mjs";
 import { createNotesSeen, notesWaitMs, waitForNotes } from "./layerling-mcp-notes-wait.mjs";
 
@@ -88,6 +89,23 @@ async function bridgeCommand(action, args = {}, defaultTimeoutMs = 15000) {
 // The requests layerling_wait_for_notes has handed over, and the notes the agent wrote itself (#1191).
 const notesSeen = createNotesSeen();
 
+function flatSettings(toolName, args, kind) {
+  const toolProperties = tools.find((tool) => tool.name === toolName).inputSchema.properties;
+  return flattenShapeSettings(args, { schema: lookupSettingSchema, toolProperties, kind });
+}
+
+/** Nur wenn ein Name nicht stimmt: die Art des Objekts holen, damit die Fehlermeldung seine Einstellungen nennen kann. */
+async function kindForUnknownSettings(toolName, args) {
+  const toolProperties = tools.find((tool) => tool.name === toolName).inputSchema.properties;
+  if (!unknownShapeSettings(args, { schema: lookupSettingSchema, toolProperties }).length) return undefined;
+  try {
+    const listed = await bridgeCommand("list_objects", { editorNumber: args.editorNumber, editorId: args.editorId });
+    return (listed?.objects ?? listed?.shapes ?? []).find((object) => object.id === args.id)?.kind;
+  } catch {
+    return undefined;
+  }
+}
+
 async function callTool(name, args) {
   switch (name) {
     case "layerling_list_editors":
@@ -108,12 +126,14 @@ async function callTool(name, args) {
       return bridgeCommand("delete_objects", args);
     case "layerling_move_object":
       return bridgeCommand("move_object", args);
+    case "layerling_shape_settings":
+      return lookupShapeSettings(lookupSettingSchema, creatableShapeKinds, args?.kinds ?? args?.kind, args?.topics);
     case "layerling_create_shape":
-      return bridgeCommand("create_shape", args);
+      return bridgeCommand("create_shape", flatSettings(name, args, args?.kind ?? "box"));
     case "layerling_import_mesh":
       return bridgeCommand("import_mesh", args, 60000);
     case "layerling_update_object":
-      return bridgeCommand("update_object", args);
+      return bridgeCommand("update_object", flatSettings(name, args, await kindForUnknownSettings(name, args)));
     case "layerling_align_objects":
       return bridgeCommand("align_objects", args);
     case "layerling_scale_objects":
@@ -175,7 +195,7 @@ async function callTool(name, args) {
     case "layerling_separate_parts":
       return bridgeCommand("separate_parts", args);
     case "layerling_split_objects":
-      return bridgeCommand("split_objects", args, 90000);
+      return bridgeCommand("split_objects", args, args?.pieces > 2 ? 240000 : 90000);
     case "layerling_wrap_around_cylinder":
       return bridgeCommand("wrap_around_cylinder", args);
     case "layerling_take_rotation_as_zero":
@@ -212,6 +232,8 @@ async function callTool(name, args) {
       return bridgeCommand("array_objects", args, 30000);
     case "layerling_apply_edge_treatment":
       return bridgeCommand("apply_edge_treatment", args, 120000);
+    case "layerling_change_edge_treatment":
+      return bridgeCommand("change_edge_treatment", args, 180000);
     case "layerling_inspect_errors":
       return bridgeCommand("inspect_errors", args);
     case "layerling_bundle_objects":
@@ -238,6 +260,8 @@ async function callTool(name, args) {
       return bridgeCommand("create_sbc_board", args, 60000);
     case "layerling_create_fan":
       return bridgeCommand("create_fan", args, 60000);
+    case "layerling_create_folding_handle":
+      return bridgeCommand("create_folding_handle", args, 60000);
     case "layerling_measure_section":
       return bridgeCommand("measure_section", args, 30000);
     case "layerling_show_overhangs":
@@ -302,6 +326,10 @@ async function callTool(name, args) {
       return bridgeCommand("export_section_svg", args);
     case "layerling_sketch_from_section":
       return bridgeCommand("sketch_from_section", args);
+    case "layerling_sketch_from_face":
+      return bridgeCommand("sketch_from_face", args);
+    case "layerling_sketch_from_outline":
+      return bridgeCommand("sketch_from_outline", args);
     case "layerling_export_drawing":
       return bridgeCommand("export_drawing", args);
     case "layerling_export_mesh": {

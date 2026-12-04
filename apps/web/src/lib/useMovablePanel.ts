@@ -44,10 +44,30 @@ export type MovablePanelOptions = {
    * (#1550); from there it ran off the window.
    */
   fitUsualSpot?: boolean;
+  /**
+   * How much of the panel, in its own pixels, stays in the area when it is dragged down or opens at a remembered spot
+   * low in the area; by default its title bar. A tool panel keeps its buttons and a few rows in view too: dragged far
+   * down it shrank to its title bar, and the next tool opened there as a strip of one line (Discussion #2158).
+   */
+  keptHeight?: (panel: HTMLElement) => number;
+  /**
+   * A moved panel is put back inside whenever its area or the panel itself changes size, not only the window: the
+   * favourites bar ran out of the view when the focus mode ended (the view grew shorter, the window did not), when the
+   * controls were made larger and when it unfolded near an edge (Discussion #2327).
+   */
+  watchSize?: boolean;
 };
 
 /** Where the panel stands in its area, and what that means for its own offset parent. */
-type Placement = { position: PanelPosition; origin: PanelPosition; scale: number; areaHeight: number };
+type Placement = { position: PanelPosition; origin: PanelPosition; scale: number; areaHeight: number; keptHeight: number };
+
+/**
+ * Sent on the window after a panel was dragged, dropped, docked or put somewhere, once the page shows it there. A
+ * panel that hangs inside another one (the tape measure's buttons on the measure bar or the view bar) keeps its spot in
+ * the area, but counts its left and top from the bar's corner: moving the bar carried it along, up past the area's
+ * edge, where it was cut off and seemed gone (Discussion #2220). On this event it measures that corner again.
+ */
+export const PANEL_MOVED_EVENT = "layerling:panel-moved";
 
 /**
  * Lets a docked panel be moved by its title bar, inside its area, and docked
@@ -57,7 +77,7 @@ type Placement = { position: PanelPosition; origin: PanelPosition; scale: number
  * docks it again. Spread `handleProps` on the title bar, put `panelRef` and
  * `style` on the panel.
  */
-export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageKey: string, { floatingStyle, dockedAt, area, handleIgnores = NOT_A_HANDLE, keepInside = false, below, fitUsualSpot = false }: MovablePanelOptions = {}) {
+export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageKey: string, { floatingStyle, dockedAt, area, handleIgnores = NOT_A_HANDLE, keepInside = false, below, fitUsualSpot = false, keptHeight, watchSize = false }: MovablePanelOptions = {}) {
   const panelRef = useRef<T>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const placementRef = useRef(placement);
@@ -70,12 +90,16 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
   areaRef.current = area;
   const belowRef = useRef(below);
   belowRef.current = below;
+  const keptHeightRef = useRef(keptHeight);
+  keptHeightRef.current = keptHeight;
   /**
    * Where the panel was put - remembered, dropped or moved to - before it was pulled into the window or below the bar.
    * A window or bar that changes size places it again from here, not from where the last change pushed it: the
    * toolbar grows for a moment while it fits itself again, and a panel pushed down under it then stayed down (#1525).
    */
   const wantedRef = useRef<PanelPosition | null>(null);
+  /** Set when this panel was moved by hand or by `moveTo`: the panels inside it are told once the page shows it. */
+  const announceRef = useRef(false);
 
   /**
    * The area, where the panel stands in it, and where the corner its own
@@ -138,8 +162,16 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
     const { panel, area: areaElement, origin, scale } = measured;
     const bar = belowRef.current?.(panel);
     const minTop = bar ? bar.getBoundingClientRect().bottom - (areaElement.getBoundingClientRect().top + areaElement.clientTop) : 0;
-    const position = clampPanelPosition(next, { width: screenWidth ?? panel.offsetWidth * scale, height: keepInside ? panel.getBoundingClientRect().height : undefined }, { width: areaElement.clientWidth, height: areaElement.clientHeight }, minTop);
-    return { position, origin, scale, areaHeight: areaElement.clientHeight };
+    // A panel that is shorter than what it keeps in view stays inside whole. Its height never drops below what it keeps,
+    // as the max-height below follows that, so measuring it while it is dragged lower does not shrink the amount.
+    const height = panel.getBoundingClientRect().height;
+    const keepsMore = keptHeightRef.current;
+    // Never more than the area has below the bar, though: on a low area (a phone held sideways, a strongly zoomed page)
+    // the panel would otherwise grow taller than the area and its buttons would lie below the cut.
+    const room = Math.max(PANEL_GRAB_HEIGHT, areaElement.clientHeight - minTop);
+    const kept = keepInside ? height : keepsMore ? Math.max(PANEL_GRAB_HEIGHT, Math.min(height, keepsMore(panel) * scale, room)) : PANEL_GRAB_HEIGHT;
+    const position = clampPanelPosition(next, { width: screenWidth ?? panel.offsetWidth * scale, height: kept }, { width: areaElement.clientWidth, height: areaElement.clientHeight }, minTop);
+    return { position, origin, scale, areaHeight: areaElement.clientHeight, keptHeight: kept };
   }, [measure, keepInside]);
 
   const store = useCallback((next: PanelPosition | null) => {
@@ -174,17 +206,51 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
   // the control size, or when its groups no longer fold - so the title bar stays below it (#1525).
   useEffect(() => {
     const onResize = () => {
-      if (placementRef.current) setPlacement(place(wantedRef.current ?? placementRef.current.position));
+      const current = placementRef.current;
+      if (!current) return;
+      const next = place(wantedRef.current ?? current.position);
+      // A window dragged larger or smaller sends many of these; where nothing changed, the panel is not set again.
+      if (
+        next && next.position.left === current.position.left && next.position.top === current.position.top &&
+        next.origin.left === current.origin.left && next.origin.top === current.origin.top && next.scale === current.scale &&
+        next.areaHeight === current.areaHeight && next.keptHeight === current.keptHeight
+      ) return;
+      setPlacement(next);
     };
     window.addEventListener("resize", onResize);
     const panel = panelRef.current;
     const bar = panel ? belowRef.current?.(panel) : null;
-    const observer = bar && typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
-    if (bar) observer?.observe(bar);
+    const watched = [bar, ...(watchSize && panel ? [panel, areaRef.current?.(panel) ?? (panel.offsetParent instanceof HTMLElement ? panel.offsetParent : null)] : [])]
+      .filter((element): element is HTMLElement => Boolean(element));
+    const observer = watched.length > 0 && typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
+    watched.forEach((element) => observer?.observe(element));
     return () => {
       window.removeEventListener("resize", onResize);
       observer?.disconnect();
     };
+  }, [place, watchSize]);
+
+  // This panel moved: tell the others, after the page has laid it out at its new spot.
+  useLayoutEffect(() => {
+    if (!announceRef.current) return;
+    announceRef.current = false;
+    window.dispatchEvent(new CustomEvent(PANEL_MOVED_EVENT, { detail: panelRef.current }));
+  }, [placement]);
+
+  // Another panel moved: a panel of this one's that floats measures the corner its left and top count from again, and
+  // stays where it was put in the area.
+  useEffect(() => {
+    const onPanelMoved = (event: Event) => {
+      const current = placementRef.current;
+      const panel = panelRef.current;
+      if (!current || !panel || (event as CustomEvent).detail === panel) return;
+      const next = place(wantedRef.current ?? current.position);
+      if (!next) return;
+      if (next.origin.left === current.origin.left && next.origin.top === current.origin.top && next.scale === current.scale) return;
+      setPlacement(next);
+    };
+    window.addEventListener(PANEL_MOVED_EVENT, onPanelMoved);
+    return () => window.removeEventListener(PANEL_MOVED_EVENT, onPanelMoved);
   }, [place]);
 
   /**
@@ -201,6 +267,7 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
     const placed = place(next, screenWidth);
     if (placed) {
       wantedRef.current = placed.position;
+      announceRef.current = true;
       setPlacement(placed);
     }
     return placed?.position ?? null;
@@ -227,6 +294,7 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
   const onPointerMove = useCallback((event: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    announceRef.current = true;
     setPlacement(place({ left: drag.left + event.clientX - drag.startX, top: drag.top + event.clientY - drag.startY }));
   }, [place]);
 
@@ -244,6 +312,7 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
       : dockRef.current;
     if (dock && isNearDock(dropped, dock)) {
       wantedRef.current = null;
+      announceRef.current = true;
       setPlacement(null);
       store(null);
       return;
@@ -255,17 +324,25 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
   const onDoubleClick = useCallback((event: MouseEvent<HTMLElement>) => {
     if (event.target instanceof Element && event.target.closest(handleIgnores)) return;
     wantedRef.current = null;
+    announceRef.current = placementRef.current !== null;
     setPlacement(null);
     store(null);
   }, [store, handleIgnores]);
+
+  /** Back to where the stylesheet puts the panel, keeping what is remembered (a pull the panel's owner made for now). */
+  const release = useCallback(() => {
+    wantedRef.current = null;
+    announceRef.current = placementRef.current !== null;
+    setPlacement(null);
+  }, []);
 
   const style: CSSProperties | undefined = placement
     ? {
         ...floatingStyle,
         left: (placement.position.left - placement.origin.left) / placement.scale,
         top: (placement.position.top - placement.origin.top) / placement.scale,
-        // Down to the area's lower edge, but never less than the title bar, which stays inside it.
-        ...(keepInside ? {} : { maxHeight: Math.max(PANEL_GRAB_HEIGHT, placement.areaHeight - placement.position.top - 32) / placement.scale }),
+        // Down to the area's lower edge, but never less than what stays inside it: the title bar, or more (`keptHeight`).
+        ...(keepInside ? {} : { maxHeight: Math.max(placement.keptHeight, placement.areaHeight - placement.position.top - 32) / placement.scale }),
       }
     : undefined;
 
@@ -277,6 +354,7 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
     dragging,
     currentPosition,
     moveTo,
+    release,
     keepPosition,
     handleProps: { onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onDoubleClick },
   };

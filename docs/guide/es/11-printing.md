@@ -46,7 +46,7 @@ Unas cuantas reglas prácticas para la orientación:
 
 En el menú que hay junto al ojo ({{ui:editor.group.visibility}}), **Mostrar voladizos** marca los voladizos. Toda cara que mire hacia abajo con una inclinación de más de 45° aparece entonces rayada en rojo y blanco: ahí la impresora necesitaría soportes. Lo que se apoya en la cama queda sin marcar. Así ves ya mientras diseñas si una esfera, un arco o un orificio horizontal se imprime sin soportes; el [orificio en lágrima](chapter:threads-and-mechanics) está pensado justo para eso. Gira la pieza o apóyala sobre otra cara con {{ui:editor.tool.layFlat}}, y el rayado se actualiza al momento.
 
-La inclinación que aguanta tu impresora se fija en los ajustes, en {{ui:workspace.appearance}}: de 30° (prudente) a 70° (para impresoras con buena refrigeración de capa). Una cara que se apoya sobre otro cuerpo se marca igualmente: layerling solo mira la propia cara.
+La inclinación que aguanta tu impresora se fija en los ajustes, en {{ui:workspace.appearance}}: de 30° (prudente) a 70° (para impresoras con buena refrigeración de capa). Una cara que queda dentro de otro cuerpo o se apoya sobre él puede seguir rayada, pero no cuenta en las cifras bajo la vista ni en la comprobación de impresión: se imprime como el interior de ese cuerpo.
 
 ## Nervios de soporte para una pieza inclinada
 
@@ -102,7 +102,7 @@ Lo que el papel no muestra son las desviaciones de tu impresora 3D: el plástico
 
 ![Una bandeja cuya pared derecha solo tiene 0,6 mm: Comprobar impresión la pinta de rojo y la indica en la ventana.](shot:print-check)
 
-{{ui:printCheck.show}} en una línea lleva allí la cámara; selecciona las piezas flotantes, las que se apoyan en muy poco y las mallas abiertas, y en los voladizos activa **Mostrar voladizos**. Los cuerpos que se solapan se comprueban unidos, como los une el laminador. Si cambias el diseño con la ventana abierta, aparece {{ui:printCheck.stale}}; haz clic ahí o en {{ui:printCheck.checkAgain}}. [[Esc]] cierra la ventana. El diseño no cambia. Una IA hace la misma comprobación con `layerling_check_print`. La ventana solo comprueba, no imprime ni guarda nada: para imprimir, exporta el diseño para tu laminador con {{ui:editor.export}} en el grupo {{ui:editor.group.file}}. {{ui:printCheck.openExport}} en la ventana cierra la comprobación y abre la exportación.
+{{ui:printCheck.show}} en una línea lleva allí la cámara; selecciona las piezas flotantes, las que se apoyan en muy poco y las mallas abiertas, y en los voladizos activa **Mostrar voladizos**, y lo desactiva al cerrar la ventana (si lo activaste tú, se queda activado). Los cuerpos que se solapan se comprueban unidos, como los une el laminador. Si cambias el diseño con la ventana abierta, aparece {{ui:printCheck.stale}}; haz clic ahí o en {{ui:printCheck.checkAgain}}. [[Esc]] cierra la ventana. El diseño no cambia. Una IA hace la misma comprobación con `layerling_check_print`. La ventana solo comprueba, no imprime ni guarda nada: para imprimir, exporta el diseño para tu laminador con {{ui:editor.export}} en el grupo {{ui:editor.group.file}}. {{ui:printCheck.openExport}} en la ventana cierra la comprobación y abre la exportación.
 
 ### Análisis de impresión y vista de capas
 

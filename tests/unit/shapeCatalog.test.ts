@@ -67,6 +67,8 @@ describe("shape catalog", () => {
   it("puts Gridfinity right after the spring", () => {
     const kinds = toolbarShapeAssets.map((asset) => asset.kind);
     expect(kinds.indexOf("gridfinity")).toBe(kinds.indexOf("spring") + 1);
+    // The Skådis hook (Discussion #1427), the other storage system, follows it.
+    expect(kinds.indexOf("skadis")).toBe(kinds.indexOf("gridfinity") + 1);
   });
 
   it("exposes the Hirth joint, GT2 pulley, knurl, hinge, dovetail and the enclosure parts between gear and the decorative shapes in the toolbar catalog", () => {
@@ -79,9 +81,9 @@ describe("shape catalog", () => {
     expect(kinds.indexOf("knurl")).toBe(gearIndex + 3);
     expect(kinds.indexOf("hinge")).toBe(gearIndex + 4);
     expect(dovetailIndex).toBe(gearIndex + 5);
-    // The enclosure parts come next, then the decorative shapes.
-    expect(kinds.slice(dovetailIndex + 1, dovetailIndex + 4)).toEqual(["screwBoss", "snapFit", "rib"]);
-    expect(kinds.indexOf("star")).toBe(dovetailIndex + 4);
+    // The enclosure parts come next (the latch with them, Discussion #2063), then the decorative shapes.
+    expect(kinds.slice(dovetailIndex + 1, dovetailIndex + 5)).toEqual(["screwBoss", "snapFit", "latch", "rib"]);
+    expect(kinds.indexOf("star")).toBe(dovetailIndex + 5);
   });
 
   it("no longer offers the honeycomb: the hole pattern tool replaced it (#223)", () => {

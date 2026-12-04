@@ -49,6 +49,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { combos: ["Ctrl+A"], label: "shortcuts.selectAll" },
       { combos: ["Shift+Click"], label: "shortcuts.addToSelection" },
       { combos: ["RightClick"], label: "shortcuts.contextMenu" },
+      { combos: ["RightClick"], label: "shortcuts.favoriteMenu" },
     ],
   },
   {
@@ -58,6 +59,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { combos: ["Ctrl+C"], label: "shortcuts.copy" },
       { combos: ["Ctrl+X"], label: "shortcuts.cut" },
       { combos: ["Ctrl+V"], label: "shortcuts.paste" },
+      { combos: ["Ctrl+Shift+V"], label: "shortcuts.pasteHere" },
       { combos: ["Ctrl+D"], label: "shortcuts.duplicate" },
     ],
   },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import Module from "manifold-3d";
-import { lidForSolid, normalizeLidOptions, type MagnetPostPart } from "@/lib/lidTool";
+import { lidErrorMessage, lidForSolid, normalizeLidOptions, type MagnetPostPart } from "@/lib/lidTool";
 
 type Solid = { delete?: () => void };
 
@@ -205,6 +205,76 @@ describe("lid (real Manifold kernel, #1009)", () => {
       if ("error" in flat) throw new Error(JSON.stringify(flat.error));
       created.push(flat.lid);
       expect(flat.lid.volume()).toBeCloseTo(30 * 20 * 3, 1);
+    } finally {
+      dispose(created);
+    }
+  });
+
+  it("says the rim slopes when a round pot's top is cut off at an angle down past half its height (Discussion #2089)", async () => {
+    const kernel = await runtime();
+    const created: Solid[] = [];
+    try {
+      // A pot 60 across and 40 high, hollowed open with 2 mm walls and floor, its top cut by a plane that falls from 40 at
+      // the back to 12 at the front: the low end of the rim lies below half the height.
+      const outer = kernel.Manifold.cylinder(40, 30, 30, 96).rotate([-90, 0, 0]);
+      const inner = kernel.Manifold.cylinder(40, 28, 28, 96).rotate([-90, 0, 0]).translate([0, 2, 0]);
+      const pot = outer.subtract(inner);
+      const normal: [number, number, number] = [0, -60, -28];
+      const length = Math.hypot(...normal);
+      const unit: [number, number, number] = [normal[0] / length, normal[1] / length, normal[2] / length];
+      // The plane through (y 40, z -30) and (y 12, z 30); trimByPlane keeps what lies on the side the normal points to.
+      const cut = pot.trimByPlane(unit, unit[1] * 26);
+      created.push(outer, inner, pot, cut);
+      expect(cut.volume()).toBeGreaterThan(0);
+      for (const type of ["plug", "cap"] as const) {
+        expect(lidForSolid(kernel, cut, normalizeLidOptions({ type }))).toEqual({ error: { code: "rimNotLevel" } });
+      }
+      // A slide-in lid follows a rim that slopes (lidSlideSlope.e2e.ts), but only on a box.
+      expect(lidForSolid(kernel, cut, normalizeLidOptions({ type: "slide" }))).toEqual({ error: { code: "slideNotBox" } });
+    } finally {
+      dispose(created);
+    }
+  });
+
+  it("says a body hollowed closed has no opening rather than a sloping rim", async () => {
+    const kernel = await runtime();
+    const created: Solid[] = [];
+    try {
+      const outer = kernel.Manifold.cube([30, 20, 20], true).translate([0, 10, 0]);
+      const inner = kernel.Manifold.cube([26, 16, 16], true).translate([0, 10, 0]);
+      const hollow = outer.subtract(inner);
+      created.push(outer, inner, hollow);
+      expect(lidForSolid(kernel, hollow, normalizeLidOptions({ type: "plug" }))).toEqual({ error: { code: "notOpen" } });
+    } finally {
+      dispose(created);
+    }
+  });
+
+  it("says that a side is open where the rim does not run all the way round (#2287)", async () => {
+    const kernel = await runtime();
+    const created: Solid[] = [];
+    try {
+      const outer = kernel.Manifold.cube([40, 40, 40], true).translate([0, 20, 0]);
+      created.push(outer);
+      // The scene's y is up, +z the front. Hollowed with the top and the front open, thin walls and thick ones, and
+      // the same with the bottom open too, which leaves no floor.
+      const cuts = [[2, 2], [8, 8], [2, -1]];
+      for (const [wall, floor] of cuts) {
+        const inner = kernel.Manifold.cube([40 - 2 * wall, 50, 50 - wall], true).translate([0, floor + 25, wall / 2 + 5]);
+        const body = outer.subtract(inner);
+        created.push(inner, body);
+        for (const type of ["plug", "cap", "slide"] as const) {
+          expect(lidForSolid(kernel, body, normalizeLidOptions({ type })), `${wall} mm walls, floor ${floor}, ${type}`).toEqual({ error: { code: "sideOpen" } });
+        }
+      }
+      // A solid block, and one with a corner notched out, have no opening and no open side.
+      const notch = kernel.Manifold.cube([20, 20, 20], true).translate([20, 40, 20]);
+      const notched = outer.subtract(notch);
+      created.push(notch, notched);
+      for (const body of [outer, notched]) {
+        expect(lidForSolid(kernel, body, normalizeLidOptions({ type: "plug" }))).toEqual({ error: { code: "notOpen" } });
+      }
+      expect(lidErrorMessage({ code: "sideOpen" })).toContain("Loose tray without dividers");
     } finally {
       dispose(created);
     }

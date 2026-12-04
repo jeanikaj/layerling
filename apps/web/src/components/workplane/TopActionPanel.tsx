@@ -3,8 +3,10 @@
 import { DEFAULT_STENCIL_BRIDGES, MAX_BRIDGE_COUNT, normalizedStencilBridges, type StencilBridgeOptions } from "@/lib/stencilBridges";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
-import { ArchiveRestore, CloudUpload, Download, EyeOff, FilePlus2, FolderOpen, ImagePlus, Info, Server, X, RotateCcw } from "lucide-react";
+import { DrawingDimensionsWindow, type DrawingDimensionSource } from "@/components/workplane/DrawingDimensionsWindow";
+import { ArchiveRestore, CloudUpload, Download, Send, EyeOff, FilePlus2, FolderOpen, ImagePlus, Info, Server, X, RotateCcw } from "lucide-react";
 import { OPEN_FILE_BACKUPS_EVENT } from "@/lib/fileBackups";
+import { similarColorPairs } from "@/lib/exportColors";
 import { DRAWING_INFO_MAX_LENGTH, drawingPrintPaper, readDesignDrawingInfo, readDrawingPrintPaper, readDrawnBy, writeDesignDrawingInfo, writeDrawingPrintPaper, writeDrawnBy, type DesignDrawingInfo, type DrawingInfo, type DrawingPrintPaper } from "@/lib/drawingInfo";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { t, type MessageKey } from "@/lib/i18n";
@@ -14,9 +16,10 @@ import { AttachmentsPanel } from "./AttachmentsPanel";
 import { ServerDesignPicker } from "./ServerDesignPicker";
 import { DEFAULT_INFILL_PERCENT, DEFAULT_PRINT_MATERIAL, DEFAULT_WALLS, INFILL_CHOICES, PRINT_MATERIALS, WALL_CHOICES, normalizeInfillPercent, normalizePrintMaterial, normalizeWalls, printEstimateWithInfill, type PrintMaterial } from "@/lib/printEstimate";
 import { type EditorHistoryExportLimit } from "@/lib/editorHistory";
-import { isUntitledName, projectExportFileName, suggestedExportName, stlNameAsksForNewFile } from "@/lib/exportNames";
-import { DEFAULT_IMPORT_COLOR, readImportColor, readImportSvgWidth, readKeepMeshPosition, readKeepSvgPage, setImportSvgWidth, storeImportColor, storeKeepMeshPosition, storeKeepSvgPage } from "@/lib/importPreferences";
+import { exportNameAsksForNewFile, exportNameWithoutEnding, isUntitledName, projectExportFileName, suggestedExportName } from "@/lib/exportNames";
+import { DEFAULT_IMPORT_COLOR, readImportColor, readImportSvgSize, readKeepMeshPosition, readKeepSvgPage, setImportSvgSize, storeImportColor, storeKeepMeshPosition, storeKeepSvgPage } from "@/lib/importPreferences";
 import { lylFileAccessSupported } from "@/lib/lylFileAccess";
+import { hostAcceptsFile, type EmbedHost } from "@/lib/embedHost";
 import { hasOwnShapeName } from "@/lib/shapeCatalog";
 import type { ProjectAttachment, WorkplaneShape } from "@/types/layerling";
 import { type ExportSolidVolume, PRINT_MATERIAL_STORAGE_KEY, PRINT_INFILL_STORAGE_KEY, PRINT_WALLS_STORAGE_KEY, formatEstimateNumber } from "@/lib/editorBooleans";
@@ -25,13 +28,16 @@ import { type ExportSolidVolume, PRINT_MATERIAL_STORAGE_KEY, PRINT_INFILL_STORAG
 export type TopPanel = "import" | "export" | "attachments" | null;
 export type ExportFormat = "stl" | "3mf" | "obj" | "step" | "svg" | "dxf" | "png" | "lyl" | "drawing";
 export type DirectExportFormat = Exclude<ExportFormat, "step" | "png" | "lyl" | "drawing">;
-export type SvgExportView = "silhouette" | "footprint" | "edges";
+/** What an SVG shows: from above (silhouette, footprint, edges), or the current view as lines (Discussion #2103). */
+export type SvgExportView = "silhouette" | "footprint" | "edges" | "view" | "viewHidden" | "viewOutline" | "viewMesh";
 /** What a DXF for laser cutting shows (#774): the outline from above, or what stands on the workplane; never inner edges, which a laser would cut. */
 export type DxfExportView = "silhouette" | "footprint";
 export type ViewImageOptions = { plate: boolean; transparent: boolean };
 export type LylHistoryLimit = EditorHistoryExportLimit;
 /** "file" writes into the file the design is tied to (asking for one the first time), "fileAs" always asks (#251). */
 export type LylExportTarget = "download" | "shared" | "file" | "fileAs";
+/** Where a finished export goes: a download, the server's folder (#779), or the app that frames the editor (Discussion #2144). */
+export type ExportDestination = "download" | "server" | "host";
 
 export function TopActionPanel({
   panel,
@@ -44,21 +50,28 @@ export function TopActionPanel({
   onSelectAll,
   onlyHoles,
   hiddenCount = 0,
+  exportColors = [],
+  onMergeExportColors,
+  onReplaceExportColor,
   estimateShapes,
   onEstimatePrint,
   onClose,
   onExport,
-  stlFileName = null,
+  linkedFileNames = null,
   onExportLyl,
   lylSelectedCount = 0,
   onExportStep,
   onExportDrawing,
   drawingExporting,
   drawingProjectId = null,
+  onLoadDrawingViews,
+  drawingSourceKey,
   onExportImage,
   sharedProjectsEnabled,
+  sendTarget = null,
   lylExporting,
   stepExporting,
+  fileExporting = false,
   onImportFiles,
   onPickFile,
   onPickProjectFile,
@@ -87,25 +100,42 @@ export function TopActionPanel({
   onlyHoles?: boolean;
   /** Ausgeblendete Teile, die der Export auslaesst - gesagt, bevor er laeuft. */
   hiddenCount?: number;
+  /** The colours of a 3MF in the order the slicer turns them into filaments 1, 2, 3 ... (exportColorOrder). */
+  exportColors?: readonly string[];
+  /** Makes two colours that look nearly alike one, so they print with one filament; left out where nothing can change. */
+  onMergeExportColors?: (a: string, b: string) => void;
+  /**
+   * Gives every body, part and paint stroke of one colour another, any two (Discussion #2210): a leftover of a colour
+   * painted over almost everywhere, a few hidden triangles, still became a filament of its own.
+   */
+  onReplaceExportColor?: (from: string, to: string) => void;
   /** Was exportiert wuerde - daraus Volumen, Gewicht und Filament. */
   estimateShapes: readonly WorkplaneShape[];
   onEstimatePrint: (shapes: readonly WorkplaneShape[]) => Promise<ExportSolidVolume>;
   onClose: () => void;
-  onExport: (format: DirectExportFormat, exportName: string, chooseFile?: boolean, svgView?: SvgExportView, toServer?: boolean, bridges?: StencilBridgeOptions | null) => void;
-  /** The STL file this design exports into, once one was chosen (Chrome and Edge). */
-  stlFileName?: string | null;
+  onExport: (format: DirectExportFormat, exportName: string, chooseFile?: boolean, svgView?: SvgExportView, destination?: ExportDestination, bridges?: StencilBridgeOptions | null) => void;
+  /** The STL and 3MF files this design exports into, once one was chosen (Chrome and Edge). */
+  linkedFileNames?: { stl: string | null; "3mf": string | null } | null;
   onExportLyl: (exportName: string, historyLimit: LylHistoryLimit, target?: LylExportTarget, selectedOnly?: boolean) => void;
   /** How many objects are selected for the .lyl's "Selected only" choice; 0 offers only the whole design. */
   lylSelectedCount?: number;
-  onExportStep: (exportName: string, toServer?: boolean) => void;
-  onExportDrawing: (exportName: string, format: "svg" | "pdf", toServer?: boolean, info?: DrawingInfo, printPaper?: DrawingPrintPaper) => void;
+  onExportStep: (exportName: string, destination?: ExportDestination) => void;
+  onExportDrawing: (exportName: string, format: "svg" | "pdf", destination?: ExportDestination, info?: DrawingInfo, printPaper?: DrawingPrintPaper) => void;
   drawingExporting: boolean;
   /** The design whose drawing number and revision the 2D tab shows and keeps (forum, Lofo). */
   drawingProjectId?: string | null;
-  onExportImage: (exportName: string, options: ViewImageOptions, toServer?: boolean) => void;
+  /** The views the 2D export would draw now, for picking dimensions on them (forum, Lofo 628562). */
+  onLoadDrawingViews?: () => Promise<DrawingDimensionSource>;
+  /** Changes when what the export draws changes: the dimension window draws the views again. */
+  drawingSourceKey?: unknown;
+  onExportImage: (exportName: string, options: ViewImageOptions, destination?: ExportDestination) => void;
   sharedProjectsEnabled: boolean;
+  /** The app that frames the editor, once it has said who it is (Discussion #2144): a target next to the download. */
+  sendTarget?: EmbedHost | null;
   lylExporting: boolean;
   stepExporting: boolean;
+  /** A direct export (STL, 3MF, OBJ, SVG, DXF) is being made: the export buttons wait for it. */
+  fileExporting?: boolean;
   onImportFiles: (files: FileList | File[]) => void;
   onPickFile: () => void;
   onPickProjectFile: () => void;
@@ -125,13 +155,28 @@ export function TopActionPanel({
 }) {
   const [serverDesignsOpen, setServerDesignsOpen] = useState(false);
   const [keepSvgPage, setKeepSvgPage] = useState(false);
+  const [combineFrom, setCombineFrom] = useState("");
+  const [combineTo, setCombineTo] = useState("");
   useEffect(() => setKeepSvgPage(readKeepSvgPage()), []);
   const [keepMeshPosition, setKeepMeshPosition] = useState(false);
   const [importColor, setImportColor] = useState(DEFAULT_IMPORT_COLOR);
   useEffect(() => setImportColor(readImportColor()), []);
   useEffect(() => setKeepMeshPosition(readKeepMeshPosition()), []);
   // The width a picture or an SVG comes in at; empty keeps its own size, and it counts for the next import only.
-  const [svgWidthText, setSvgWidthText] = useState(() => { const width = readImportSvgWidth(); return width ? String(width) : ""; });
+  const [svgWidthText, setSvgWidthText] = useState("");
+  // The number is the drawing's height instead of its width, and it stays for the imports that follow (Discussion #2121).
+  const [svgSizeIsHeight, setSvgSizeIsHeight] = useState(false);
+  const [svgSizeKeep, setSvgSizeKeep] = useState(false);
+  useEffect(() => {
+    const size = readImportSvgSize();
+    setSvgWidthText(size.value ? String(size.value) : "");
+    setSvgSizeIsHeight(size.height);
+    setSvgSizeKeep(size.keep);
+  }, []);
+  const storeSvgSize = (text: string, height: boolean, keep: boolean) => {
+    const value = Number(text.replace(",", "."));
+    setImportSvgSize({ value: text.trim() && Number.isFinite(value) && value > 0 ? value : null, height, keep });
+  };
   const [exportFormat, setExportFormat] = useState<ExportFormat>("stl");
   const [drawingFormat, setDrawingFormat] = useState<"svg" | "pdf">("pdf");
   // The paper the printer takes; kept in this browser. Only the PDF has pages, so only it asks.
@@ -146,6 +191,9 @@ export function TopActionPanel({
     setDrawingInfo(next);
     writeDesignDrawingInfo(drawingProjectId, next);
   };
+  // The window to put dimensions of one's own on the drawing; they belong to the design like the number.
+  const [dimensionsOpen, setDimensionsOpen] = useState(false);
+  const dimensionCount = drawingInfo.dimensions?.length ?? 0;
   const [svgView, setSvgView] = useState<SvgExportView>("silhouette");
   const [dxfView, setDxfView] = useState<DxfExportView>("silhouette");
   // Stencil bridges for the parts a cut would let fall out (the middle of an "o"): off unless asked for.
@@ -312,7 +360,7 @@ export function TopActionPanel({
     svg: {
       label: "SVG",
       description: t("export.svg.description"),
-      note: t(svgView === "footprint" ? "export.svg.noteFootprint" : svgView === "edges" ? "export.svg.noteEdges" : "export.svg.note"),
+      note: t(svgView === "footprint" ? "export.svg.noteFootprint" : svgView === "edges" ? "export.svg.noteEdges" : svgView.startsWith("view") ? "export.svg.noteView" : "export.svg.note"),
     },
     dxf: {
       label: "DXF",
@@ -331,18 +379,27 @@ export function TopActionPanel({
     },
   };
   const selectedExport = exportDetails[exportFormat];
-  const runSelectedExport = (toServer = false) => {
-    if (drawingExporting || stepExporting || lylExporting) return;
+  // The file the export window writes, by its extension: "One file per plate" puts the plates in a ZIP.
+  const writtenExtension = exportFormat === "lyl" ? null
+    : exportFormat === "drawing" ? drawingFormat
+    : plateScope?.value === "each" && (exportFormat === "stl" || exportFormat === "3mf" || exportFormat === "obj") ? "zip"
+    : exportFormat;
+  // The STL or 3MF file the design writes into while that format is chosen, and with it "Save as…". A ZIP of plates is a download.
+  const linkedSlicerFormat = (exportFormat === "stl" || exportFormat === "3mf") && writtenExtension === exportFormat ? exportFormat : null;
+  const linkedFileName = linkedSlicerFormat ? linkedFileNames?.[linkedSlicerFormat] ?? null : null;
+  const sendsToHost = sendTarget !== null && writtenExtension !== null && hostAcceptsFile(sendTarget, `file.${writtenExtension}`);
+  const runSelectedExport = (destination: ExportDestination = "download") => {
+    if (drawingExporting || stepExporting || lylExporting || fileExporting) return;
     // The fields as they stand go with the export, also for a design that has no place to keep them yet.
-    if (exportFormat === "drawing") onExportDrawing(exportName, drawingFormat, toServer, { ...drawingInfo, drawnBy }, printPaper);
-    else if (exportFormat === "step") onExportStep(exportName, toServer);
-    else if (exportFormat === "png") onExportImage(exportName, imageOptions, toServer);
+    if (exportFormat === "drawing") onExportDrawing(exportName, drawingFormat, destination, { ...drawingInfo, drawnBy }, printPaper);
+    else if (exportFormat === "step") onExportStep(exportName, destination);
+    else if (exportFormat === "png") onExportImage(exportName, imageOptions, destination);
     else if (exportFormat === "lyl") onExportLyl(exportName, lylHistoryLimit, lylFileAccessSupported() ? "fileAs" : "download", lylSelectedOnly);
     else {
       const view = exportFormat === "dxf" ? dxfView : svgView;
       // Bridges go into a cut outline: the DXF, or the SVG's silhouette.
       const withBridges = bridgesOn && (exportFormat === "dxf" || (exportFormat === "svg" && svgView === "silhouette"));
-      onExport(exportFormat, exportName, false, view, toServer, withBridges ? bridges : null);
+      onExport(exportFormat, exportName, false, view, destination, withBridges ? bridges : null);
     }
   };
 
@@ -483,14 +540,40 @@ export function TopActionPanel({
               inputMode="decimal"
               value={svgWidthText}
               placeholder={t("import.svgWidthPlaceholder")}
+              data-testid="import-svg-size"
               onChange={(event) => {
                 const text = event.currentTarget.value;
                 setSvgWidthText(text);
-                const width = Number(text.replace(",", "."));
-                setImportSvgWidth(text.trim() && Number.isFinite(width) && width > 0 ? width : null);
+                storeSvgSize(text, svgSizeIsHeight, svgSizeKeep);
               }}
             />
           </label>
+          <div className="import-option import-size-switches">
+            <label title={t("import.svgSizeAsHeightHint")}>
+              <input
+                type="checkbox"
+                checked={svgSizeIsHeight}
+                data-testid="import-svg-size-height"
+                onChange={(event) => {
+                  setSvgSizeIsHeight(event.currentTarget.checked);
+                  storeSvgSize(svgWidthText, event.currentTarget.checked, svgSizeKeep);
+                }}
+              />
+              <span>{t("import.svgSizeAsHeight")}</span>
+            </label>
+            <label title={t("import.svgSizeKeepHint")}>
+              <input
+                type="checkbox"
+                checked={svgSizeKeep}
+                data-testid="import-svg-size-keep"
+                onChange={(event) => {
+                  setSvgSizeKeep(event.currentTarget.checked);
+                  storeSvgSize(svgWidthText, svgSizeIsHeight, event.currentTarget.checked);
+                }}
+              />
+              <span>{t("import.svgSizeKeep")}</span>
+            </label>
+          </div>
         </div>
       ) : null}
       {panel === "export" ? (
@@ -508,7 +591,7 @@ export function TopActionPanel({
                 onChange={(event) => setExportName(event.target.value)}
                 onFocus={(event) => event.currentTarget.select()}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && (shapeCount > 0 || !exportsBodies) && !stepExporting && !lylExporting && !drawingExporting) runSelectedExport();
+                  if (event.key === "Enter" && (shapeCount > 0 || !exportsBodies) && !stepExporting && !lylExporting && !drawingExporting && !fileExporting) runSelectedExport();
                 }}
               />
               <span>.{exportFormat === "drawing" ? drawingFormat : exportFormat}</span>
@@ -585,6 +668,25 @@ export function TopActionPanel({
                 </label>
                 <p className="export-drawing-info-hint">{t("export.drawing.infoHint")}</p>
               </div>
+              {onLoadDrawingViews ? (
+                <div className="export-drawing-dimensions" data-help-section="drawingExport">
+                  <button type="button" className="export-shared-button" data-testid="drawing-dimensions-open" disabled={shapeCount === 0} onClick={() => setDimensionsOpen(true)}>
+                    {t("export.drawing.dimensions")}
+                  </button>
+                  <span className="export-drawing-info-hint">
+                    {dimensionCount ? t("export.drawing.dimensionsCount", { count: dimensionCount }) : t("export.drawing.dimensionsHint")}
+                  </span>
+                </div>
+              ) : null}
+              {dimensionsOpen && onLoadDrawingViews ? (
+                <DrawingDimensionsWindow
+                  load={onLoadDrawingViews}
+                  sourceKey={drawingSourceKey}
+                  dimensions={drawingInfo.dimensions ?? []}
+                  onChange={(dimensions) => changeDrawingInfo({ dimensions })}
+                  onClose={() => setDimensionsOpen(false)}
+                />
+              ) : null}
             </section>
           ) : null}
 
@@ -596,6 +698,10 @@ export function TopActionPanel({
                   <option value="silhouette">{t("export.svg.viewSilhouette")}</option>
                   <option value="footprint">{t("export.svg.viewFootprint")}</option>
                   <option value="edges">{t("export.svg.viewEdges")}</option>
+                  <option value="view">{t("export.svg.viewCurrent")}</option>
+                  <option value="viewHidden">{t("export.svg.viewCurrentHidden")}</option>
+                  <option value="viewOutline">{t("export.svg.viewCurrentOutline")}</option>
+                  <option value="viewMesh">{t("export.svg.viewCurrentMesh")}</option>
                 </select>
               </label>
               {svgView === "silhouette" ? <StencilBridgeControls on={bridgesOn} options={bridges} onToggle={setBridgesOn} onChange={setBridges} /> : null}
@@ -612,6 +718,61 @@ export function TopActionPanel({
                 </select>
               </label>
               <StencilBridgeControls on={bridgesOn} options={bridges} onToggle={setBridgesOn} onChange={setBridges} />
+            </section>
+          ) : null}
+
+          {exportFormat === "3mf" && exportColors.length > 1 ? (
+            <section className="export-setting-section export-colors-section" data-help-section="exporting">
+              <div className="export-section-heading">
+                <div>
+                  <strong>{t("export.colors.title")}</strong>
+                  <span>{t("export.colors.hint", { count: exportColors.length })}</span>
+                </div>
+              </div>
+              <ol className="export-color-list">
+                {exportColors.map((color, index) => (
+                  <li key={color} title={color}>
+                    <span className="export-color-number">{index + 1}</span>
+                    <span className="export-color-swatch" style={{ background: color }} aria-hidden="true" />
+                    <span className="export-color-code">{color}</span>
+                  </li>
+                ))}
+              </ol>
+              {/* Two colours nearly alike become two filaments all the same: five colours on a printer with four heads. */}
+              {similarColorPairs(exportColors).map(([a, b]) => (
+                <div key={`${a}-${b}`} className="export-holes-only-warning export-color-similar" role="status">
+                  <span>{t("export.colors.similar", { a, b })}</span>
+                  {onMergeExportColors ? (
+                    <button type="button" className="export-select-all-button" onClick={() => onMergeExportColors(a, b)}>{t("export.colors.merge")}</button>
+                  ) : null}
+                </div>
+              ))}
+              {onReplaceExportColor ? (
+                <div className="export-color-combine" title={t("export.colors.combineHint")}>
+                  <span>{t("export.colors.combine")}</span>
+                  <select aria-label={t("export.colors.combineFrom")} value={exportColors.includes(combineFrom) ? combineFrom : ""} onChange={(event) => setCombineFrom(event.target.value)}>
+                    <option value="">{t("export.colors.pick")}</option>
+                    {exportColors.map((color, index) => <option key={color} value={color}>{`${index + 1}  ${color}`}</option>)}
+                  </select>
+                  <span aria-hidden="true">→</span>
+                  <select aria-label={t("export.colors.combineTo")} value={exportColors.includes(combineTo) ? combineTo : ""} onChange={(event) => setCombineTo(event.target.value)}>
+                    <option value="">{t("export.colors.pick")}</option>
+                    {exportColors.filter((color) => color !== combineFrom).map((color) => <option key={color} value={color}>{`${exportColors.indexOf(color) + 1}  ${color}`}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    className="export-select-all-button"
+                    disabled={!exportColors.includes(combineFrom) || !exportColors.includes(combineTo) || combineFrom === combineTo}
+                    onClick={() => {
+                      onReplaceExportColor(combineFrom, combineTo);
+                      setCombineFrom("");
+                      setCombineTo("");
+                    }}
+                  >
+                    {t("export.colors.merge")}
+                  </button>
+                </div>
+              ) : null}
             </section>
           ) : null}
 
@@ -823,14 +984,14 @@ export function TopActionPanel({
           </div>
 
           <footer className="export-dialog-footer">
-            {exportFormat === "stl" && stlFileName ? (
-              stlNameAsksForNewFile(exportName, projectName, stlFileName)
-                ? <span className="export-linked-file" title={exportName}>{t("export.stlNewFile", { name: projectExportFileName(exportName.trim().replace(/\.stl$/i, ""), "stl") })}</span>
-                : <span className="export-linked-file" title={stlFileName}>{t("export.stlLinkedFile", { name: stlFileName })}</span>
+            {linkedSlicerFormat && linkedFileName ? (
+              exportNameAsksForNewFile(exportName, projectName, linkedFileName, linkedSlicerFormat)
+                ? <span className="export-linked-file" title={exportName}>{t("export.stlNewFile", { name: projectExportFileName(exportNameWithoutEnding(exportName, linkedSlicerFormat), linkedSlicerFormat) })}</span>
+                : <span className="export-linked-file" title={linkedFileName}>{t("export.stlLinkedFile", { name: linkedFileName })}</span>
             ) : null}
             <div>
-              {exportFormat === "stl" && stlFileName ? (
-                <button className="export-shared-button" type="button" onClick={() => onExport("stl", exportName, true)} disabled={shapeCount === 0}>
+              {linkedSlicerFormat && linkedFileName ? (
+                <button className="export-shared-button" type="button" onClick={() => onExport(linkedSlicerFormat, exportName, true)} disabled={shapeCount === 0}>
                   <span>{t("export.stlSaveAs")}</span>
                 </button>
               ) : null}
@@ -845,7 +1006,7 @@ export function TopActionPanel({
                   className="export-shared-button"
                   type="button"
                   onClick={() => onExportLyl(exportName, lylHistoryLimit, "shared", lylSelectedOnly)}
-                  disabled={lylExporting || stepExporting || drawingExporting}
+                  disabled={lylExporting || stepExporting || drawingExporting || fileExporting}
                 >
                   <CloudUpload />
                   <span>{t("export.saveToShared")}</span>
@@ -856,14 +1017,26 @@ export function TopActionPanel({
                   className="export-shared-button"
                   type="button"
                   title={t("export.saveFileToServerHint")}
-                  onClick={() => runSelectedExport(true)}
-                  disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting}
+                  onClick={() => runSelectedExport("server")}
+                  disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}
                 >
                   <CloudUpload />
                   <span>{t("export.saveToShared")}</span>
                 </button>
               ) : null}
-              <button className="export-primary-button" onClick={() => runSelectedExport()} disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting}>
+              {sendsToHost && sendTarget ? (
+                <button
+                  className="export-shared-button export-host-button"
+                  type="button"
+                  title={t("export.sendToHostHint", { name: sendTarget.name })}
+                  onClick={() => runSelectedExport("host")}
+                  disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}
+                >
+                  <Send />
+                  <span>{t("export.sendToHost", { name: sendTarget.name })}</span>
+                </button>
+              ) : null}
+              <button className="export-primary-button" onClick={() => runSelectedExport()} disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}>
                 <Download />
                 {exportFormat === "lyl" ? (lylExporting ? t("export.savingProject") : t("export.saveProject")) : null}
                 <span hidden={exportFormat === "lyl"}>

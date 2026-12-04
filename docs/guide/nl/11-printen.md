@@ -44,7 +44,7 @@ Een paar vuistregels voor de richting:
 
 In het menu naast het oog ({{ui:editor.group.visibility}}) zet **Overhang tonen** de overhangen aan. Elk vlak dat steiler dan 45° naar beneden wijst, wordt dan rood-wit gearceerd: daar zou de printer support nodig hebben. Wat op de plaat rust, blijft vrij. Zo zie je al tijdens het ontwerpen of een bol, een boog of een liggend gat zonder support te printen is; het [druppelgat](chapter:schroefdraad-en-mechanica) is precies daarvoor gemaakt. Draai het onderdeel of leg het op een ander vlak met {{ui:editor.tool.layFlat}}, en de arcering volgt meteen.
 
-Hoe steil jouw printer aankan, stel je in bij de instellingen onder {{ui:workspace.appearance}}: van 30° (voorzichtig) tot 70° (voor printers met goede koeling). Een vlak dat op een ander lichaam rust, wordt toch gemarkeerd: layerling kijkt alleen naar het vlak zelf.
+Hoe steil jouw printer aankan, stel je in bij de instellingen onder {{ui:workspace.appearance}}: van 30° (voorzichtig) tot 70° (voor printers met goede koeling). Een vlak dat in een ander lichaam ligt of erop rust, kan nog gearceerd zijn, maar telt niet mee in de cijfers onder de weergave en niet in de printcontrole: het wordt geprint als de binnenkant van dat lichaam.
 
 ## Steunribben voor een schuin onderdeel
 
@@ -100,7 +100,7 @@ Wat het papier niet laat zien, zijn de afwijkingen van je 3D-printer: het plasti
 
 ![Een bak waarvan de rechterwand maar 0,6 mm dik is: Print controleren kleurt hem rood en noemt hem in het venster.](shot:print-check)
 
-{{ui:printCheck.show}} bij een regel brengt de camera erheen; het selecteert de zwevende delen, die met weinig houvast en de open meshes, en bij de overhangen zet het **Overhang tonen** aan. Lichamen die overlappen worden samengevoegd gecontroleerd, zoals de slicer ze samenvoegt. Verander je het ontwerp terwijl het venster open is, dan staat er {{ui:printCheck.stale}}; klik daarop of op {{ui:printCheck.checkAgain}}. [[Esc]] sluit het venster. Aan het ontwerp verandert niets. Een AI doet dezelfde controle met `layerling_check_print`. Het venster controleert alleen, het print en bewaart niets: om te printen exporteer je het ontwerp voor je slicer met {{ui:editor.export}} in de groep {{ui:editor.group.file}}. {{ui:printCheck.openExport}} in het venster sluit de controle en opent de export.
+{{ui:printCheck.show}} bij een regel brengt de camera erheen; het selecteert de zwevende delen, die met weinig houvast en de open meshes, en bij de overhangen zet het **Overhang tonen** aan, en weer uit als het venster sluit (met de hand aangezet blijft het aan). Lichamen die overlappen worden samengevoegd gecontroleerd, zoals de slicer ze samenvoegt. Verander je het ontwerp terwijl het venster open is, dan staat er {{ui:printCheck.stale}}; klik daarop of op {{ui:printCheck.checkAgain}}. [[Esc]] sluit het venster. Aan het ontwerp verandert niets. Een AI doet dezelfde controle met `layerling_check_print`. Het venster controleert alleen, het print en bewaart niets: om te printen exporteer je het ontwerp voor je slicer met {{ui:editor.export}} in de groep {{ui:editor.group.file}}. {{ui:printCheck.openExport}} in het venster sluit de controle en opent de export.
 
 ### Printanalyse en laagweergave
 

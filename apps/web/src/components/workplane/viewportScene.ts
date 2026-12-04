@@ -2,6 +2,7 @@
 
 import { sectionPointFromFrame, sectionPointToFrame, type SectionPlaneSettings } from "@/lib/sectionView";
 import * as THREE from "three";
+import { unwatchCachedGeometries, watchCachedGeometries } from "@/lib/cachedGeometryRelease";
 import { installSafariBufferUploads } from "@/lib/safariBufferUploads";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { cameraButtonsFor, leftButtonCameraAction } from "@/lib/cameraMouseButtons";
@@ -87,6 +88,7 @@ export function createThreeScene(host: HTMLDivElement): ThreeState {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#f8fbfc");
+  watchCachedGeometries(scene);
 
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, host.clientWidth / Math.max(1, host.clientHeight), 0.1, 6000);
   camera.layers.enable(RENDER_LAYER_SHAPES);
@@ -1257,15 +1259,20 @@ export function splitCutOutlinePoints(state: ThreeState, plane: ModelSplitPlane,
 
 /**
  * The middles of a split's connectors on the plane, in world space, and the radius of their holes (Discussion #832); for a
- * dovetail, the outlines of its tongues instead, each its foot and its wide top, four corners each.
+ * dovetail, the outlines of its tongues instead, each its foot and its wide top, four corners each, and `rise`, how far and
+ * which way the top stands out of the plane.
  */
 export type SplitConnectorMarks = {
   points: ReadonlyArray<readonly [number, number, number]>;
   radius: number;
-  tongues?: ReadonlyArray<{ foot: ReadonlyArray<readonly [number, number, number]>; top: ReadonlyArray<readonly [number, number, number]> }>;
+  /** The pin at each point as a see-through body (connectorPinGhost): its radius and how far it reaches along the plane's normal and against it. */
+  pin?: { radius: number; above: number; below: number } | null;
+  /** A lip's two edges on the plane, each a closed outline. */
+  lips?: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
+  tongues?: ReadonlyArray<{ foot: ReadonlyArray<readonly [number, number, number]>; top: ReadonlyArray<readonly [number, number, number]>; rise: readonly [number, number, number] }>;
 };
 
-export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane | null, handleActive = false, selectedIds: readonly string[] = [], connectorMarks: SplitConnectorMarks | null = null) {
+export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane | null, handleActive = false, selectedIds: readonly string[] = [], connectorMarks: SplitConnectorMarks | null = null, stretchLength: number | null = null) {
   if (!state) return;
   disposeChildren(state.splitLayer);
   if (!plane) {
@@ -1326,6 +1333,8 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
   cross.renderOrder = 902;
   root.add(cross);
 
+  // Into more pieces the planes stand where the count puts them (Discussion #2244): no arrow to drag them by.
+  const evenly = Boolean(plane.others?.length);
   const normalLength = Math.max(8, size * 0.18);
   const headLength = Math.max(2.5, normalLength * 0.18);
   const normalGuide = new THREE.ArrowHelper(
@@ -1342,7 +1351,7 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
     });
   });
   normalGuide.renderOrder = 903;
-  root.add(normalGuide);
+  if (!evenly) root.add(normalGuide);
 
   // The cone alone is a small target; this invisible ball around it takes the
   // pointer for dragging the plane along its normal.
@@ -1352,12 +1361,60 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
   );
   handleHit.position.set(0, 0, normalLength / 2 - headLength / 2);
   handleHit.userData.splitPlaneHandle = true;
-  root.add(handleHit);
+  if (!evenly) root.add(handleHit);
+
+  // Stretch (Discussion #2235): a second, dashed outline on the arrow's side, as far from the plane as the length. Made
+  // longer, the moved side's cut ends up there and the gap between the two is filled; made shorter, the slice between
+  // the two comes out. It moves with the length at once, before the stretched part itself is worked out.
+  if (stretchLength !== null && Math.abs(stretchLength) >= 0.001) {
+    const end = new THREE.Group();
+    end.name = "SplitStretchEnd";
+    end.position.set(0, 0, Math.abs(stretchLength));
+    const endFill = new THREE.Mesh(
+      surface.geometry,
+      new THREE.MeshBasicMaterial({ color: "#d07313", transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    endFill.raycast = () => {};
+    endFill.renderOrder = 900;
+    end.add(endFill);
+    const endBorder = new THREE.LineSegments(
+      borderGeometry,
+      new THREE.LineDashedMaterial({ color: "#b35f07", transparent: true, opacity: 0.95, dashSize: Math.max(1, size * 0.03), gapSize: Math.max(0.6, size * 0.02) }),
+    );
+    endBorder.computeLineDistances();
+    endBorder.raycast = () => {};
+    endBorder.renderOrder = 901;
+    end.add(endBorder);
+    root.add(end);
+  }
 
   root.traverse((child) => child.layers.set(RENDER_LAYER_PREVIEWS));
   state.splitLayer.add(root);
 
-  const outlinePoints = splitCutOutlinePoints(state, plane, selectedIds);
+  // The further planes of a cut into more pieces, each drawn as the first one, without the arrow.
+  plane.others?.forEach((other) => {
+    const { center: otherCenter, u: otherU, v: otherV, width: otherWidth, height: otherHeight } = other.preview;
+    const group = new THREE.Group();
+    group.name = "SplitPiecePlane";
+    group.position.set(...otherCenter);
+    group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(...otherU),
+      new THREE.Vector3(...otherV),
+      new THREE.Vector3(...other.normal).normalize(),
+    ));
+    const otherSurface = new THREE.Mesh(new THREE.PlaneGeometry(otherWidth, otherHeight), surface.material);
+    otherSurface.renderOrder = 900;
+    const otherBorderGeometry = new THREE.EdgesGeometry(otherSurface.geometry);
+    const otherBorderBehind = new THREE.LineSegments(otherBorderGeometry, borderBehind.material);
+    otherBorderBehind.renderOrder = 900;
+    const otherBorder = new THREE.LineSegments(otherBorderGeometry, border.material);
+    otherBorder.renderOrder = 901;
+    group.add(otherSurface, otherBorderBehind, otherBorder);
+    group.traverse((child) => child.layers.set(RENDER_LAYER_PREVIEWS));
+    state.splitLayer.add(group);
+  });
+
+  const outlinePoints = [plane, ...(plane.others ?? [])].flatMap((each) => splitCutOutlinePoints(state, each, selectedIds));
   if (outlinePoints.length) {
     const outlineGeometry = new THREE.BufferGeometry();
     outlineGeometry.setAttribute("position", new THREE.Float32BufferAttribute(outlinePoints, 3));
@@ -1403,7 +1460,51 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
     });
     state.splitLayer.add(marks);
   }
-  // A dovetail's tongues as their outlines on the plane: the foot filled faintly like a dowel's ring, the wide top a fainter line about it.
+  /*
+   * Each dowel, piece of filament or peg also lies through the plane as the see-through body it will be, as a dovetail's
+   * tongue does (Discussion #2251): on a thin plate the cut face is seen from its edge and the rings on it are all but
+   * hidden, and a hole for filament is small. Its ends are outlined, so its length reads against the body.
+   */
+  const pin = connectorMarks?.pin;
+  if (connectorMarks?.points.length && pin && pin.radius > 0 && pin.above + pin.below > 0) {
+    const length = pin.above + pin.below;
+    // A cylinder is made along y: turned onto the normal, its middle moved to where the pin's middle lies.
+    const body = new THREE.CylinderGeometry(pin.radius, pin.radius, length, 32);
+    const bodyMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+    const bodyEdgeMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85, depthTest: false });
+    const bodyEdges = new THREE.EdgesGeometry(body);
+    const normal = new THREE.Vector3(...plane.normal).normalize();
+    const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    const ghosts = new THREE.Group();
+    ghosts.name = "SplitPinGhosts";
+    connectorMarks.points.forEach((point) => {
+      [new THREE.Mesh(body, bodyMaterial), new THREE.LineSegments(bodyEdges, bodyEdgeMaterial)].forEach((ghost) => {
+        ghost.position.set(point[0], point[1], point[2]).addScaledVector(normal, (pin.above - pin.below) / 2);
+        ghost.quaternion.copy(along);
+        ghost.renderOrder = 906;
+        ghost.layers.set(RENDER_LAYER_PREVIEWS);
+        ghosts.add(ghost);
+      });
+    });
+    state.splitLayer.add(ghosts);
+  }
+  if (connectorMarks?.lips?.length) {
+    const lipMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 1, depthTest: false });
+    const marks = new THREE.Group();
+    marks.name = "SplitLipMarks";
+    connectorMarks.lips.forEach((outline) => {
+      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(outline.map(([x, y, z]) => new THREE.Vector3(x, y, z))), lipMaterial);
+      line.renderOrder = 906;
+      line.layers.set(RENDER_LAYER_PREVIEWS);
+      marks.add(line);
+    });
+    state.splitLayer.add(marks);
+  }
+  /*
+   * A dovetail's tongues as their outlines on the plane: the foot filled faintly like a dowel's ring, the wide top a
+   * fainter line about it. Each also stands out of the plane as the see-through body it will be, and an arrow at each end
+   * shows the way the halves slide together along it (Discussion #2129).
+   */
   if (connectorMarks?.tongues?.length) {
     const footMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 1, depthTest: false });
     const topMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.6, depthTest: false });
@@ -1411,16 +1512,50 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
     const marks = new THREE.Group();
     marks.name = "SplitTongueMarks";
     const corners = (points: ReadonlyArray<readonly [number, number, number]>) => points.map((point) => new THREE.Vector3(point[0], point[1], point[2]));
-    connectorMarks.tongues.forEach(({ foot, top }) => {
+    const bodyMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+    const bodyEdgeMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85, depthTest: false });
+    const arrowColor = new THREE.Color("#ffffff");
+    connectorMarks.tongues.forEach(({ foot, top, rise }) => {
       const fill = new THREE.BufferGeometry().setFromPoints(corners(foot));
       fill.setIndex([0, 1, 2, 0, 2, 3]);
-      [
+      // The body: its foot on the plane, its wide top lifted out of it by the tongue's depth.
+      const lifted = top.map(([x, y, z]) => [x + rise[0], y + rise[1], z + rise[2]] as const);
+      const body = new THREE.BufferGeometry().setFromPoints(corners([...foot, ...lifted]));
+      body.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6, 2, 7, 3, 2, 6, 7, 3, 4, 0, 3, 7, 4]);
+      const bodyEdges = new THREE.LineSegments(new THREE.EdgesGeometry(body), bodyEdgeMaterial);
+      const marksOfTongue: THREE.Object3D[] = [
         new THREE.Mesh(fill, fillMaterial),
         new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners(foot)), footMaterial),
         new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners(top)), topMaterial),
-      ].forEach((mark) => {
-        mark.renderOrder = 906;
-        mark.layers.set(RENDER_LAYER_PREVIEWS);
+        new THREE.Mesh(body, bodyMaterial),
+        bodyEdges,
+      ];
+      // An arrow out of each end along the tongue, at half its depth, as long as a quarter of it (5 to 20 mm).
+      const [start, end] = [corners([foot[0], foot[3]]), corners([foot[1], foot[2]])].map(([a, b]) => a.add(b).multiplyScalar(0.5));
+      const along = end.clone().sub(start);
+      const length = along.length();
+      if (length > 1e-6) {
+        along.normalize();
+        const lift = new THREE.Vector3(rise[0], rise[1], rise[2]).multiplyScalar(0.5);
+        const arrowLength = Math.min(20, Math.max(5, length / 4));
+        const gap = Math.min(2, arrowLength / 4);
+        [[end, along], [start, along.clone().negate()]].forEach(([from, way]) => {
+          const arrow = new THREE.ArrowHelper(way, from.clone().add(lift).addScaledVector(way, gap), arrowLength, arrowColor, arrowLength * 0.35, arrowLength * 0.25);
+          arrow.traverse((part) => {
+            const material = (part as THREE.Mesh).material as THREE.Material | undefined;
+            if (material) {
+              material.depthTest = false;
+              material.transparent = true;
+            }
+          });
+          marksOfTongue.push(arrow);
+        });
+      }
+      marksOfTongue.forEach((mark) => {
+        mark.traverse((part) => {
+          part.renderOrder = 906;
+          part.layers.set(RENDER_LAYER_PREVIEWS);
+        });
         marks.add(mark);
       });
     });
@@ -1428,4 +1563,22 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
   }
   state.splitLayer.visible = true;
   state.needsRender = true;
+}
+
+/**
+ * The view is going: whatever still hangs on the scene is disposed of, and the renderer gives its WebGL context back.
+ *
+ * The layers are emptied by the view itself; this takes the rest - marks, guides and highlights that were hung on the
+ * scene directly - so their shared materials and geometries are counted as free again. Without forceContextLoss the
+ * browser keeps the context, and all it holds on the graphics card, until the canvas is collected some time later; a
+ * view is made anew for every visit to the sketcher and for every design opened.
+ */
+export function disposeViewportScene(scene: THREE.Object3D, renderer: Pick<THREE.WebGLRenderer, "dispose" | "forceContextLoss">) {
+  [...scene.children].forEach((child) => {
+    scene.remove(child);
+    disposeObject(child);
+  });
+  unwatchCachedGeometries(scene);
+  renderer.dispose();
+  renderer.forceContextLoss();
 }

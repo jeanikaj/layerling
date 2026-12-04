@@ -3,9 +3,12 @@ import type manifoldModule from "manifold-3d";
 import type { ManifoldToplevel } from "manifold-3d";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { EdgeTable } from "@/lib/edgeTable";
+import { weldFlatOnGrid } from "@/lib/gridWeld";
 import { numberLocale } from "@/lib/i18n";
 import { sphereTessellation } from "@/lib/sphereTessellation";
 import { torusTessellation } from "@/lib/torusTessellation";
+import { torusBaseGeometry } from "@/lib/torusGeometry";
 import { torusRadii, torusTubeRatio } from "@/lib/torusShape";
 import { createGearGeometry } from "@/lib/gearGeometry";
 import { createHirthGeometry } from "@/lib/hirthGeometry";
@@ -16,8 +19,10 @@ import { createStarGeometry } from "@/lib/starGeometry";
 import { createHeartGeometry } from "@/lib/heartGeometry";
 import { createCrescentGeometry } from "@/lib/crescentGeometry";
 import { createSectorGeometry } from "@/lib/sectorGeometry";
+import { createCoveGeometry } from "@/lib/coveGeometry";
 import { createSlotGeometry } from "@/lib/slotGeometry";
 import { createDovetailGeometry } from "@/lib/dovetailGeometry";
+import { createSkadisGeometry } from "@/lib/skadisGeometry";
 import { createLoftGeometry } from "@/lib/loftGeometry";
 import { createHingeGeometry } from "@/lib/hingeGeometry";
 import { createGridfinityGeometry, gridfinityLabelTextGiven } from "@/lib/gridfinityGeometry";
@@ -29,6 +34,7 @@ import { createTeardropGeometry } from "@/lib/teardropGeometry";
 import { createPortGeometry } from "@/lib/portGeometry";
 import { createScrewHoleGeometry } from "@/lib/screwHoleGeometry";
 import { shapeDrillPointAngle, shapeDrillPointLength } from "@/lib/drillPoint";
+import { createCornerReliefBoxGeometry, shapeCornerReliefDiameter } from "@/lib/cornerRelief";
 import { createHoneycombGeometry } from "@/lib/honeycombGeometry";
 import { createRoundedBoxGeometry } from "@/lib/roundedBoxGeometry";
 import { createBentTubeGeometry } from "@/lib/bentTubeGeometry";
@@ -40,6 +46,7 @@ import { createBooleanHalfSphereGeometry, createBooleanHollowCylinderGeometry, c
 import { createCurvedConeGeometry } from "@/lib/curvedCone";
 import { createScrewBossGeometry } from "@/lib/screwBoss";
 import { createSnapFitGeometry } from "@/lib/snapFit";
+import { createLatchGeometry } from "@/lib/latchShape";
 import { createRibGeometry } from "@/lib/rib";
 import { createPyramidGeometry } from "@/lib/pyramidGeometry";
 import { roundSideCount } from "@/lib/roundSideCount";
@@ -50,7 +57,7 @@ import { rememberManifoldRuntime, setManifoldLoader } from "@/lib/manifoldHandle
 import { meshForTwist, twistBandCount } from "@/lib/heightSlices";
 import { groupedContentScale, groupedPartSizeScale, scaleGroupedVertices } from "@/lib/groupScale";
 import { quaternionForShape } from "@/lib/geometryRotation";
-import { canonicalizeShape, deformsAboutOrigin, extrudeTwistPivot, meshYawDegrees, mirroredAxisCount, mirrorSign, resizedImportedMeshPositions, resizedShapeSize, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasTaper, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
+import { canonicalizeShape, deformsAboutOrigin, extrudeTwistPivot, meshYawDegrees, mirroredAxisCount, mirrorSign, preservesEdgeTreatmentSize, resizedImportedMeshPositions, resizedShapeSize, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasTaper, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
 import type { WorkplaneShape } from "@/types/layerling";
 
 export type Vec3 = [number, number, number];
@@ -405,8 +412,7 @@ function createBooleanWedgeGeometry(width: number, height: number, depth: number
 function createBooleanTorusGeometry(width: number, height: number, depth: number, shape: Pick<WorkplaneShape, "sides" | "steps" | "torusTubeRatio">) {
   const { tubeRadius, majorRadius, outerDiameter, verticalScale } = torusRadii(width, depth, height, torusTubeRatio({ ...shape, width, depth, height }));
   const { ringSides, tubeSteps } = torusTessellation(shape, width, depth, height);
-  const geometry = new THREE.TorusGeometry(majorRadius, tubeRadius, tubeSteps, ringSides);
-  geometry.rotateX(Math.PI / 2);
+  const geometry = torusBaseGeometry(majorRadius, tubeRadius, tubeSteps, ringSides);
   geometry.scale(width / Math.max(0.001, outerDiameter), verticalScale, depth / Math.max(0.001, outerDiameter));
   return geometry;
 }
@@ -426,7 +432,10 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
     case "box":
       geometry = shape.radius && shape.radius > 0
         ? new RoundedBoxGeometry(width, height, depth, Math.max(1, shape.steps ?? 10), shape.radius)
-        : new THREE.BoxGeometry(width, height, depth);
+        // A box hole with corner relief (Discussion #2296) is its outline pushed up, a circle on each corner.
+        : shapeCornerReliefDiameter(shape) > 0
+          ? createCornerReliefBoxGeometry(width, height, depth, shapeCornerReliefDiameter(shape))
+          : new THREE.BoxGeometry(width, height, depth);
       break;
     case "ruler":
       // Reines Messwerkzeug, keine echte Formgeometrie - derselbe schlichte
@@ -475,6 +484,9 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
       break;
     case "snapFit":
       geometry = createSnapFitGeometry({ ...shape, width, depth, height });
+      break;
+    case "latch":
+      geometry = createLatchGeometry({ ...shape, width, depth, height });
       break;
     case "rib":
       geometry = createRibGeometry({ ...shape, width, depth, height });
@@ -603,7 +615,9 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
         gridfinityHalfGrid: shape.gridfinityHalfGrid,
         gridfinityLargePlate: shape.gridfinityLargePlate,
         gridfinitySwallowtail: shape.gridfinitySwallowtail,
+        gridfinitySwallowtailCorners: shape.gridfinitySwallowtailCorners,
         gridfinityClipNotches: shape.gridfinityClipNotches,
+        gridfinityHalfCells: shape.gridfinityHalfCells,
         gridfinityPuzzle: shape.gridfinityPuzzle,
         gridfinityPuzzleSides: shape.gridfinityPuzzleSides,
         gridfinityPuzzleFit: shape.gridfinityPuzzleFit,
@@ -680,6 +694,9 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
         dovetailClearance: shape.dovetailClearance,
         hole: shape.hole,
       });
+      break;
+    case "skadis":
+      geometry = createSkadisGeometry({ width, depth, height, skadisClearance: shape.skadisClearance });
       break;
     case "gear":
       geometry = createGearGeometry({
@@ -795,6 +812,9 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
     case "wedge":
       geometry = createBooleanWedgeGeometry(width, height, depth);
       break;
+    case "cove":
+      geometry = createCoveGeometry(width, height, depth, shape.coveRadius, shape.coveLand);
+      break;
     case "polygon":
       geometry = (shape.cornerFillet ?? 0) > 0
         ? createRoundedPolygonGeometry(width, height, depth, shape.sides ?? 6, shape.cornerFillet ?? 0, Boolean(shape.polygonFlat))
@@ -865,7 +885,12 @@ export function meshForShape(shape: WorkplaneShape): MeshData {
   }
 
   if (shape.groupedShapes?.length) {
-    return transformMesh(groupedContentMesh(shape), shape);
+    // A bundle's holes are not part of its body (they cut nothing of it), but its taper or twist still runs over the
+    // whole bundle, holes included, as the view draws its parts.
+    const frame = bundleLeavesOutHoles(shape) && (shapeHasTaper(shape) || shapeHasExtrudeDeform(shape))
+      ? deformFrameOf(groupedContentMesh(shape, true).vertices)
+      : undefined;
+    return transformMesh(groupedContentMesh(shape), shape, frame);
   }
 
   const cached = cachedUnplacedMesh(shape);
@@ -887,18 +912,42 @@ export function meshForShape(shape: WorkplaneShape): MeshData {
   return transformMesh(raw, shape);
 }
 
-/** A group's parts in its own frame, stretched to its size, before its own taper, twist and placement (transformMesh). */
-export function groupedContentMesh(shape: WorkplaneShape): MeshData {
+/**
+ * Whether the body of a solid bundle leaves its holes out: they cut nothing of it (the export writes its parts on
+ * their own), so a cut, a hull or an intersection with the bundle must not take them for solid. A bundle that is a
+ * hole itself keeps its holes, and one of holes only keeps them too, rather than coming out as no body at all.
+ */
+function bundleLeavesOutHoles(shape: WorkplaneShape): boolean {
+  if (shape.hole || shape.groupOperation !== "bundle") return false;
+  const shown = (shape.groupedShapes ?? []).filter((child) => !child.hidden);
+  return shown.some((child) => child.hole) && shown.some((child) => !child.hole);
+}
+
+/**
+ * A body as its frame takes it: a bundle with its holes, a bundle inside it too, as its box and the selection frame
+ * show it. Aligning, dropping and snapping measure this, so a hole that reaches past a bundle's solids still counts.
+ */
+function framingMeshForShape(shape: WorkplaneShape): MeshData {
+  if (!(shape.kind === "mesh" && shape.importedMesh) && shape.groupedShapes?.length) return transformMesh(groupedContentMesh(shape, true), shape);
+  return meshForShape(shape);
+}
+
+/**
+ * A group's parts in its own frame, stretched to its size, before its own taper, twist and placement (transformMesh).
+ * A solid bundle's holes are left out, unless `withHoles` asks for the whole frame (its box, its taper's extent).
+ */
+export function groupedContentMesh(shape: WorkplaneShape, withHoles = false): MeshData {
   const vertices: Vec3[] = [];
   const faces: [number, number, number][] = [];
   const children = shape.groupedShapes ?? [];
   const stretch = groupedContentScale(shape, localGroupBounds(children));
+  const leaveOutHoles = !withHoles && bundleLeavesOutHoles(shape);
   // A thread is not stretched with the group: it is built again at the size the stretch gives it, as Ungroup builds
   // it, so its turns keep their shape instead of coming out squeezed or pulled (Discussion #1066).
   const rebuilt: MeshData[] = [];
-  children.filter((child) => !child.hidden).forEach((child) => {
+  children.filter((child) => !child.hidden && !(leaveOutHoles && child.hole)).forEach((child) => {
     if (child.kind === "thread") rebuilt.push(meshForShape(groupedThreadAtStretch(child, stretch)));
-    else appendMeshData(vertices, faces, meshForShape(child));
+    else appendMeshData(vertices, faces, withHoles ? framingMeshForShape(child) : meshForShape(child));
   });
   // Without the stretch, split, export and alignment would see a resized
   // group at the size it had when it was grouped.
@@ -974,6 +1023,200 @@ export function appendMeshData(vertices: Vec3[], faces: [number, number, number]
   }
 }
 
+/**
+ * How far from the plate's middle an imported mesh reaches, seen from above, read off its positions in one
+ * pass with nothing made per corner, or null for a body this short way does not know: one with a taper, a
+ * twist or a slope, which move its corners first (transformMesh). meshForShape gives the same number, but
+ * makes an array for every corner and every triangle on the way - ten million small arrays for a million
+ * triangles - only for the round plate to read one number off them (printBed.ts roundBedReach). The steps
+ * are those of importedMeshForShape and the end of transformMesh; printBed.test.ts holds the two together.
+ */
+export function importedMeshPlateReach(shape: WorkplaneShape): number | null {
+  const mesh = shape.importedMesh;
+  if (shape.kind !== "mesh" || !mesh || mesh.positions.length < 9) return null;
+  if (shapeHasTaper(shape) || shapeHasExtrudeDeform(shape) || shapeHasAlongDeform(shape)) return null;
+  const positions = resizedImportedMeshPositions(shape);
+  const e = new THREE.Matrix4().makeRotationFromEuler(
+    new THREE.Euler(
+      THREE.MathUtils.degToRad(shape.rotationX ?? 0),
+      THREE.MathUtils.degToRad(meshYawDegrees(shape)),
+      THREE.MathUtils.degToRad(shape.rotationZ ?? 0),
+      "XYZ",
+    ),
+  ).elements;
+  const mirrorX = mirrorSign(shape.mirrorX);
+  const mirrorY = mirrorSign(shape.mirrorY);
+  const mirrorZ = mirrorSign(shape.mirrorZ);
+  const centerY = shape.height / 2;
+  let reach = 0;
+  for (let index = 0; index + 2 < positions.length; index += 3) {
+    const x = positions[index] * mirrorX;
+    const y = (positions[index + 1] - centerY) * mirrorY;
+    const z = positions[index + 2] * mirrorZ;
+    const worldX = e[0] * x + e[4] * y + e[8] * z + shape.x;
+    const worldZ = e[2] * x + e[6] * y + e[10] * z + shape.z;
+    const distance = worldX * worldX + worldZ * worldZ;
+    if (distance > reach) reach = distance;
+  }
+  return Math.sqrt(reach);
+}
+
+/**
+ * An imported mesh's corners where they stand in the world, one after the other (x, y, z, ...), three corners a
+ * triangle, or null for a body this short way does not know (see importedMeshPlateReach). The same numbers as
+ * meshForShape's vertices, without an array for every corner and every triangle; a mirrored body's triangles keep
+ * their order here, which only matters to who reads which way they face.
+ */
+export function importedMeshWorldPositions(shape: WorkplaneShape): Float64Array | null {
+  const mesh = shape.importedMesh;
+  if (shape.kind !== "mesh" || !mesh || mesh.positions.length < 9) return null;
+  if (shapeHasTaper(shape) || shapeHasExtrudeDeform(shape) || shapeHasAlongDeform(shape)) return null;
+  const positions = resizedImportedMeshPositions(shape);
+  const matrix = new THREE.Matrix4().makeRotationFromEuler(
+    new THREE.Euler(
+      THREE.MathUtils.degToRad(shape.rotationX ?? 0),
+      THREE.MathUtils.degToRad(meshYawDegrees(shape)),
+      THREE.MathUtils.degToRad(shape.rotationZ ?? 0),
+      "XYZ",
+    ),
+  );
+  const mirrorX = mirrorSign(shape.mirrorX);
+  const mirrorY = mirrorSign(shape.mirrorY);
+  const mirrorZ = mirrorSign(shape.mirrorZ);
+  const centerY = shape.height / 2;
+  const count = Math.floor(positions.length / 9) * 9;
+  const world = new Float64Array(count);
+  const vertex = new THREE.Vector3();
+  for (let index = 0; index < count; index += 3) {
+    // The very steps of transformMesh, so the numbers are the same to the last bit.
+    vertex.set(positions[index] * mirrorX, (positions[index + 1] - centerY) * mirrorY, positions[index + 2] * mirrorZ).applyMatrix4(matrix);
+    world[index] = vertex.x + shape.x;
+    world[index + 1] = vertex.y + (shape.elevation ?? 0) + centerY;
+    world[index + 2] = vertex.z + shape.z;
+  }
+  return world;
+}
+
+/**
+ * Every corner of an imported mesh where it stands in the world, handed to `visit` one after the other with nothing
+ * made per corner; false, and nothing visited, for a body this short way does not know (importedMeshWorldPositions).
+ * The numbers are meshForShape's to the last bit.
+ */
+export function forEachImportedMeshWorldPoint(shape: WorkplaneShape, visit: (x: number, y: number, z: number) => void): boolean {
+  const mesh = shape.importedMesh;
+  if (shape.kind !== "mesh" || !mesh || mesh.positions.length < 9) return false;
+  if (shapeHasTaper(shape) || shapeHasExtrudeDeform(shape) || shapeHasAlongDeform(shape)) return false;
+  // Stretched to the body's size corner by corner, with resizedImportedCoordinates' own sums: its array of every
+  // corner (72 MB for a million triangles) is only made where the edges keep their size, which moves corners otherwise.
+  const preserve = preservesEdgeTreatmentSize(shape);
+  const positions = preserve ? resizedImportedMeshPositions(shape) : mesh.positions;
+  const width = shapeWidth(shape);
+  const depth = shapeDepth(shape);
+  const height = shape.height;
+  const baseWidth = Math.max(0.001, mesh.baseWidth);
+  const baseHeight = Math.max(0.001, mesh.baseHeight);
+  const baseDepth = Math.max(0.001, mesh.baseDepth);
+  const matrix = new THREE.Matrix4().makeRotationFromEuler(
+    new THREE.Euler(
+      THREE.MathUtils.degToRad(shape.rotationX ?? 0),
+      THREE.MathUtils.degToRad(meshYawDegrees(shape)),
+      THREE.MathUtils.degToRad(shape.rotationZ ?? 0),
+      "XYZ",
+    ),
+  );
+  const mirrorX = mirrorSign(shape.mirrorX);
+  const mirrorY = mirrorSign(shape.mirrorY);
+  const mirrorZ = mirrorSign(shape.mirrorZ);
+  const centerY = shape.height / 2;
+  const count = Math.floor(positions.length / 9) * 9;
+  const vertex = new THREE.Vector3();
+  for (let index = 0; index < count; index += 3) {
+    const x = preserve ? positions[index] : positions[index] * width / baseWidth;
+    const y = preserve ? positions[index + 1] : positions[index + 1] * height / baseHeight;
+    const z = preserve ? positions[index + 2] : positions[index + 2] * depth / baseDepth;
+    vertex.set(x * mirrorX, (y - centerY) * mirrorY, z * mirrorZ).applyMatrix4(matrix);
+    visit(vertex.x + shape.x, vertex.y + (shape.elevation ?? 0) + centerY, vertex.z + shape.z);
+  }
+  return true;
+}
+
+/** The box round an import's corners, stretched, mirrored and turned but not yet put in its place, and what it was read for. */
+type ImportedTurnedBox = {
+  width: number; depth: number; height: number;
+  rotationX: number; yaw: number; rotationZ: number;
+  mirrorX: number; mirrorY: number; mirrorZ: number;
+  box: Cuboid;
+};
+
+/** The last such box of every imported mesh: a body that is only moved, lifted or recoloured keeps it. */
+const importedTurnedBoxes = new WeakMap<object, ImportedTurnedBox>();
+
+/**
+ * The box round an import's corners before the body's place is added to them (forEachImportedMeshWorldPoint without
+ * its last sums), or null for a body that short way does not know or whose edges keep their size. Adding the place
+ * to its six numbers gives the box of the placed corners to the last bit, a sum being no smaller for a larger number;
+ * so one pass over the corners serves until the body is stretched, mirrored or turned: a million triangles took
+ * 160 ms for every step of a lift, with the body's position shown beside it.
+ */
+function importedMeshTurnedBox(shape: WorkplaneShape): Cuboid | null {
+  const mesh = shape.importedMesh;
+  if (shape.kind !== "mesh" || !mesh || mesh.positions.length < 9) return null;
+  if (shapeHasTaper(shape) || shapeHasExtrudeDeform(shape) || shapeHasAlongDeform(shape) || preservesEdgeTreatmentSize(shape)) return null;
+  const width = shapeWidth(shape);
+  const depth = shapeDepth(shape);
+  const height = shape.height;
+  const rotationX = shape.rotationX ?? 0;
+  const yaw = meshYawDegrees(shape);
+  const rotationZ = shape.rotationZ ?? 0;
+  const mirrorX = mirrorSign(shape.mirrorX);
+  const mirrorY = mirrorSign(shape.mirrorY);
+  const mirrorZ = mirrorSign(shape.mirrorZ);
+  const kept = importedTurnedBoxes.get(mesh);
+  if (
+    kept && kept.width === width && kept.depth === depth && kept.height === height
+    && kept.rotationX === rotationX && kept.yaw === yaw && kept.rotationZ === rotationZ
+    && kept.mirrorX === mirrorX && kept.mirrorY === mirrorY && kept.mirrorZ === mirrorZ
+  ) {
+    return kept.box;
+  }
+  const positions = mesh.positions;
+  const baseWidth = Math.max(0.001, mesh.baseWidth);
+  const baseHeight = Math.max(0.001, mesh.baseHeight);
+  const baseDepth = Math.max(0.001, mesh.baseDepth);
+  const matrix = new THREE.Matrix4().makeRotationFromEuler(
+    new THREE.Euler(THREE.MathUtils.degToRad(rotationX), THREE.MathUtils.degToRad(yaw), THREE.MathUtils.degToRad(rotationZ), "XYZ"),
+  );
+  const centerY = height / 2;
+  const count = Math.floor(positions.length / 9) * 9;
+  const vertex = new THREE.Vector3();
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let minZ = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let maxZ = Number.NEGATIVE_INFINITY;
+  for (let index = 0; index < count; index += 3) {
+    // The very steps of forEachImportedMeshWorldPoint.
+    vertex.set(positions[index] * width / baseWidth * mirrorX, (positions[index + 1] * height / baseHeight - centerY) * mirrorY, positions[index + 2] * depth / baseDepth * mirrorZ).applyMatrix4(matrix);
+    minX = Math.min(minX, vertex.x);
+    minY = Math.min(minY, vertex.y);
+    minZ = Math.min(minZ, vertex.z);
+    maxX = Math.max(maxX, vertex.x);
+    maxY = Math.max(maxY, vertex.y);
+    maxZ = Math.max(maxZ, vertex.z);
+  }
+  const box = { minX, maxX, minY, maxY, minZ, maxZ };
+  importedTurnedBoxes.set(mesh, { width, depth, height, rotationX, yaw, rotationZ, mirrorX, mirrorY, mirrorZ, box });
+  return box;
+}
+
+/** Every corner of a body's mesh in the world: an import read in place, every other body through meshForShape. */
+export function forEachShapeWorldPoint(shape: WorkplaneShape, visit: (x: number, y: number, z: number) => void) {
+  if (forEachImportedMeshWorldPoint(shape, visit)) return;
+  const vertices = meshForShape(shape).vertices;
+  for (let index = 0; index < vertices.length; index += 1) visit(vertices[index][0], vertices[index][1], vertices[index][2]);
+}
+
 function importedMeshForShape(shape: WorkplaneShape): MeshData {
   const mesh = shape.importedMesh;
   if (!mesh || mesh.positions.length < 9) {
@@ -1044,10 +1287,6 @@ function aabbOfShape(shape: WorkplaneShape, ofVertices: boolean): Cuboid {
   // A wrapped body covers only an arc; its box around the cylinder's axis is what
   // makes "centre on the cylinder" put it on that cylinder's wall (#106).
   if (shape.cylinderWrap && shape.importedMesh && !ofVertices) return shapeAabb(shape);
-  const mesh = meshForShape(shape);
-  if (mesh.vertices.length === 0) {
-    return shapeAabb(shape);
-  }
 
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
@@ -1055,15 +1294,33 @@ function aabbOfShape(shape: WorkplaneShape, ofVertices: boolean): Cuboid {
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
   let maxZ = Number.NEGATIVE_INFINITY;
-
-  mesh.vertices.forEach(([x, y, z]) => {
+  const widen = (x: number, y: number, z: number) => {
     minX = Math.min(minX, x);
     minY = Math.min(minY, y);
     minZ = Math.min(minZ, z);
     maxX = Math.max(maxX, x);
     maxY = Math.max(maxY, y);
     maxZ = Math.max(maxZ, z);
-  });
+  };
+  // An import is read in place: as a mesh of corners and triangles, a million triangles made ten million small
+  // arrays for the six numbers of its box, at every alignment, drop and snap. Its box before it is put in its place
+  // is kept, and the place added with the sums the corners themselves take.
+  const turned = importedMeshTurnedBox(shape);
+  if (turned) {
+    const centerY = shape.height / 2;
+    minX = turned.minX + shape.x;
+    maxX = turned.maxX + shape.x;
+    minY = turned.minY + (shape.elevation ?? 0) + centerY;
+    maxY = turned.maxY + (shape.elevation ?? 0) + centerY;
+    minZ = turned.minZ + shape.z;
+    maxZ = turned.maxZ + shape.z;
+  } else if (!forEachImportedMeshWorldPoint(shape, widen)) {
+    const mesh = framingMeshForShape(shape);
+    if (mesh.vertices.length === 0) {
+      return shapeAabb(shape);
+    }
+    mesh.vertices.forEach(([x, y, z]) => widen(x, y, z));
+  }
 
   if (![minX, minY, minZ, maxX, maxY, maxZ].every(Number.isFinite)) {
     return shapeAabb(shape);
@@ -1211,37 +1468,52 @@ export function geometryDiffersFromMeshData(geometry: THREE.BufferGeometry, mesh
   return positionsDifferFromMeshData(positionsFromGeometryDrawRange(geometry), mesh, tolerance);
 }
 
-function sortedEdgeKey(a: Vec3, b: Vec3, tolerance: number) {
-  const ak = quantizedPointKey(a, tolerance);
-  const bk = quantizedPointKey(b, tolerance);
-  return ak < bk ? `${ak}|${bk}` : `${bk}|${ak}`;
-}
-
-function edgeMidpoint(a: Vec3, b: Vec3): Vec3 {
-  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-}
-
-function addBoundaryEdge(edges: Map<string, { count: number; midpoint: Vec3 }>, a: Vec3, b: Vec3, tolerance: number) {
-  const key = sortedEdgeKey(a, b, tolerance);
-  const existing = edges.get(key);
-  if (existing) {
-    existing.count += 1;
-  } else {
-    edges.set(key, { count: 1, midpoint: edgeMidpoint(a, b) });
+/**
+ * The edges only one triangle uses, each with its middle, in the order they first come: the open rim of a mesh given
+ * as triangle corners one after the other. Corners count as one point where `quantizedPointKey` gives them one text.
+ * The corners are numbered on the grid and the edges counted in flat lists; a text per corner and an entry per edge
+ * took 1.2 s for 300,000 triangles.
+ */
+export function positionsBoundaryEdges(positions: ArrayLike<number>, tolerance = 0.0005) {
+  const triangles = Math.floor(positions.length / 9);
+  const { ids } = weldFlatOnGrid(positions, tolerance);
+  const table = new EdgeTable(triangles * 3);
+  const uses = new Uint8Array(table.capacity);
+  // The two corners the edge had when it first came, and the edges in the order they came.
+  const from = new Int32Array(table.capacity);
+  const to = new Int32Array(table.capacity);
+  const order = new Int32Array(triangles * 3);
+  let edges = 0;
+  for (let triangle = 0; triangle < triangles; triangle += 1) {
+    const first = triangle * 3;
+    const a = ids[first], b = ids[first + 1], c = ids[first + 2];
+    // A triangle with two corners on one point covers nothing and closes nothing (Issue #2195): the kernel leaves one
+    // where three fillets meet in a corner, and its edge of no length counted as a gap, so the fillet was refused.
+    if (a === b || b === c || c === a) continue;
+    for (let corner = 0; corner < 3; corner += 1) {
+      const start = first + corner;
+      const end = first + (corner + 1) % 3;
+      const slot = table.slot(ids[start], ids[end]);
+      if (table.added) {
+        from[slot] = start;
+        to[slot] = end;
+        order[edges] = slot;
+        edges += 1;
+        uses[slot] = 1;
+      } else if (uses[slot] === 1) {
+        uses[slot] = 2;
+      }
+    }
   }
-}
-
-export function positionsBoundaryEdges(positions: number[], tolerance = 0.0005) {
-  const edges = new Map<string, { count: number; midpoint: Vec3 }>();
-  for (let i = 0; i + 8 < positions.length; i += 9) {
-    const a: Vec3 = [positions[i], positions[i + 1], positions[i + 2]];
-    const b: Vec3 = [positions[i + 3], positions[i + 4], positions[i + 5]];
-    const c: Vec3 = [positions[i + 6], positions[i + 7], positions[i + 8]];
-    addBoundaryEdge(edges, a, b, tolerance);
-    addBoundaryEdge(edges, b, c, tolerance);
-    addBoundaryEdge(edges, c, a, tolerance);
+  const open: Array<{ count: number; midpoint: Vec3 }> = [];
+  for (let edge = 0; edge < edges; edge += 1) {
+    const slot = order[edge];
+    if (uses[slot] !== 1) continue;
+    const a = from[slot] * 3;
+    const b = to[slot] * 3;
+    open.push({ count: 1, midpoint: [(positions[a] + positions[b]) / 2, (positions[a + 1] + positions[b + 1]) / 2, (positions[a + 2] + positions[b + 2]) / 2] });
   }
-  return Array.from(edges.values()).filter((edge) => edge.count === 1);
+  return open;
 }
 
 export function meshDataPositions(mesh: MeshData) {

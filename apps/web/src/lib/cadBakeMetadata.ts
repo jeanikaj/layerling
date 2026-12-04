@@ -4,6 +4,7 @@ import type { CadModifierPrimitivePart } from "@/lib/cadModifierTypes";
 import { meshYawDegrees, mirrorSign, preservesEdgeTreatmentSize, resizedImportedCoordinates, shapeDepth, shapeHasShapeDeform, shapeWidth } from "@/lib/workplaneShapes";
 import { drawnRound, ROUND_FROM_SIDES, ROUND_FROM_SPHERE_STEPS, ROUND_FROM_TORUS_SIDES, ROUND_FROM_TORUS_STEPS } from "@/lib/roundness";
 import { shapeDrillPointAngle } from "@/lib/drillPoint";
+import { shapeCornerReliefDiameter } from "@/lib/cornerRelief";
 import { torusTessellation } from "@/lib/torusTessellation";
 import { roundSideCount } from "@/lib/roundSideCount";
 import { sphereTessellation } from "@/lib/sphereTessellation";
@@ -115,6 +116,10 @@ export function cadModifierPrimitiveForAnalyticShape(shape: WorkplaneShape): Cad
   const finalTransform = isIdentityCadTransform(transform) ? undefined : transform;
 
   if (shape.kind === "box") {
+    // A box hole with corner relief (Discussion #2296) is its outline pushed up (cadProfileExtrusion.ts).
+    if (shapeCornerReliefDiameter(shape) > 0) return null;
+    // A box with a rounded radius (only older files carry one) is drawn round: it keeps its mesh.
+    if ((shape.radius ?? 0) > 0) return null;
     return {
       kind: "box",
       width,
@@ -152,10 +157,12 @@ export function cadModifierPrimitiveForAnalyticShape(shape: WorkplaneShape): Cad
     if (Math.abs(width - depth) > 1e-4) {
       return null;
     }
-    const baseRadius = width / 2;
+    // A base radius of 0 is a cone standing on its tip, as its mesh is drawn (THREE.CylinderGeometry(top, 0)): the
+    // top radius then counts in millimetres. Taken as "no base radius" it became a full cylinder of the width.
+    const baseRadius = shape.baseRadius === 0 ? 0 : width / 2;
     const topScale = shape.baseRadius ? (shape.topRadius ?? 0) / shape.baseRadius : 0;
     const topRadius = Math.max(0, shape.baseRadius ? baseRadius * topScale : (shape.topRadius ?? 0));
-    if (!Number.isFinite(baseRadius) || baseRadius <= 0 || !Number.isFinite(topRadius) || topRadius < 0) {
+    if (!Number.isFinite(baseRadius) || baseRadius < 0 || !Number.isFinite(topRadius) || topRadius < 0 || !(baseRadius > 0 || topRadius > 0)) {
       return null;
     }
     // Drawn with few sides it is a pyramid, and its display mesh already has the flat faces.
@@ -213,8 +220,9 @@ export function cadModifierPrimitiveForAnalyticShape(shape: WorkplaneShape): Cad
       return null;
     }
     const tubeRadius = height / 2;
-    const majorRadius = width / 2 - tubeRadius;
-    if (!Number.isFinite(tubeRadius) || tubeRadius <= 0 || !Number.isFinite(majorRadius) || majorRadius <= 0) {
+    // A tube wider than the ring is a spindle torus, and a ring of nothing a sphere (#2187).
+    const majorRadius = Math.max(0, width / 2 - tubeRadius);
+    if (!Number.isFinite(tubeRadius) || tubeRadius <= 0 || !Number.isFinite(majorRadius) || width / 2 - tubeRadius < -1e-6) {
       return null;
     }
     // Only a round tube is an exact torus; one the height squashes or stretches is drawn as a mesh (#981).

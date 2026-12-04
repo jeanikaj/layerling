@@ -46,7 +46,7 @@ Quelques règles empiriques pour la direction :
 
 Dans le menu à côté de l'œil ({{ui:editor.group.visibility}}), **Afficher les surplombs** active les surplombs. Chaque face qui pointe vers le bas à plus de 45° est alors hachurée en rouge et blanc - c'est là que l'imprimante aurait besoin de supports. Ce qui reste sur l'assiette reste clair. Ainsi, vous voyez en concevant si une sphère, un arc ou un trou horizontal s'imprime sans supports ; le [trou en forme de larme](chapter:threads-and-mechanics) est fait exactement pour cela. Tournez la pièce ou posez-la sur une autre face avec {{ui:editor.tool.layFlat}}, et les hachures suivent immédiatement.
 
-La pente que gère votre imprimante est définie dans les paramètres sous {{ui:workspace.appearance}} : de 30° (attention) à 70° (pour les imprimantes avec un bon refroidissement des pièces). Une face posée sur un autre corps est encore marquée – layerling ne regarde que la face elle-même.
+La pente que gère votre imprimante est définie dans les paramètres sous {{ui:workspace.appearance}} : de 30° (attention) à 70° (pour les imprimantes avec un bon refroidissement des pièces). Une face située à l’intérieur d’un autre corps ou posée sur lui peut rester hachurée, mais elle ne compte ni dans les chiffres sous la vue ni dans la vérification d’impression : elle s’imprime comme l’intérieur de ce corps.
 
 ## Nervures de support pour une pièce inclinée
 
@@ -102,7 +102,7 @@ Le papier ne montre pas les écarts de votre imprimante 3D : le plastique rétr�
 
 ![Un bac dont la paroi droite ne fait que 0,6 mm : Vérifier l'impression la peint en rouge et la signale dans la fenêtre.](shot:print-check)
 
-{{ui:printCheck.show}} sur une ligne y amène la caméra ; il sélectionne les pièces en l'air, celles qui reposent sur trop peu et les maillages ouverts, et pour les surplombs il active **Afficher les surplombs**. Les corps qui se chevauchent sont vérifiés réunis, comme le trancheur les réunit. Si vous modifiez le modèle pendant que la fenêtre est ouverte, elle affiche {{ui:printCheck.stale}} ; cliquez dessus ou sur {{ui:printCheck.checkAgain}}. [[Esc]] ferme la fenêtre. Rien ne change dans le modèle. Une IA fait la même vérification avec `layerling_check_print`. La fenêtre ne fait que vérifier, elle n'imprime ni n'enregistre rien : pour imprimer, exportez le modèle pour votre trancheur avec {{ui:editor.export}} dans le groupe {{ui:editor.group.file}}. {{ui:printCheck.openExport}} dans la fenêtre ferme la vérification et ouvre l'export.
+{{ui:printCheck.show}} sur une ligne y amène la caméra ; il sélectionne les pièces en l'air, celles qui reposent sur trop peu et les maillages ouverts, et pour les surplombs il active **Afficher les surplombs**, et le désactive à la fermeture de la fenêtre (activé à la main, il reste actif). Les corps qui se chevauchent sont vérifiés réunis, comme le trancheur les réunit. Si vous modifiez le modèle pendant que la fenêtre est ouverte, elle affiche {{ui:printCheck.stale}} ; cliquez dessus ou sur {{ui:printCheck.checkAgain}}. [[Esc]] ferme la fenêtre. Rien ne change dans le modèle. Une IA fait la même vérification avec `layerling_check_print`. La fenêtre ne fait que vérifier, elle n'imprime ni n'enregistre rien : pour imprimer, exportez le modèle pour votre trancheur avec {{ui:editor.export}} dans le groupe {{ui:editor.group.file}}. {{ui:printCheck.openExport}} dans la fenêtre ferme la vérification et ouvre l'export.
 
 ### Analyse d'impression et vue des couches
 
