@@ -1,36 +1,45 @@
 [
   {
-    "topic": {
-      "de": "Versetzen",
-      "en": "Offset"
-    },
     "title": {
-      "de": "Versetzen für mehrere Körper auf einmal",
-      "en": "Offset for several bodies at once"
+      "de": "Ein Entwurf ohne Inhalt geht nicht mehr leer auf",
+      "en": "A design without content no longer opens empty"
     },
     "body": {
-      "de": "Markiere mehrere Körper, und „Versetzen“ vergrößert oder verkleinert jeden für sich, um dieselbe Strecke und mit denselben Einstellungen. Jedes Ergebnis bleibt ein eigener Körper. Das ist praktisch bei vielen kleinen Bohrlöchern, die alle gleich viel Spiel bekommen sollen.\n\nLässt sich einer der Körper nicht versetzen, bleibt alles unverändert, und das Fenster nennt ihn.\n\nDank an Elkniwt für die Idee.",
-      "en": "Select several bodies and Offset grows or shrinks each of them on its own, by the same distance and with the same settings. Every result stays a body of its own. That is handy for many small drill holes that should all get the same room.\n\nIf one of the bodies cannot be offset, nothing is changed and the window names it.\n\nThanks to Elkniwt for the idea."
+      "de": "Hat der Browser den Inhalt eines Entwurfs verloren, während die Karte auf der Startseite noch steht, ging der Entwurf leer auf, und das erste Speichern schrieb den leeren Stand für immer darüber.\n\nJetzt bleibt er auf der Startseite, und eine Meldung sagt, dass du ihn mit „Sicherung wiederherstellen“ oder „Frühere Fassungen“ zurückholen kannst. Außerdem bittet layerling Chrome und Edge bei jedem Besuch wieder darum, deine Entwürfe auch bei knappem Speicherplatz zu behalten.",
+      "en": "When the browser had lost the content of a design while its card on the start page was still there, the design opened empty, and the first save wrote the empty state over it for good.\n\nNow it stays on the start page, and a message tells you to bring it back with \"Restore backup\" or \"Earlier versions\". layerling also asks Chrome and Edge again on every visit to keep your designs even when the disk is getting full."
     },
     "guide": {
-      "section": "offset"
+      "section": "backingUp"
     }
   },
   {
     "topic": {
-      "de": "Um einen Zylinder wickeln",
-      "en": "Wrap around a cylinder"
+      "de": "Gridfinity",
+      "en": "Gridfinity"
     },
     "title": {
-      "de": "Ganz herum: ein geschlossener Ring",
-      "en": "Full circle: a closed ring"
+      "de": "Gridfinity: versetzte Fugen beim Teilen",
+      "en": "Gridfinity: staggered seams when splitting"
     },
     "body": {
-      "de": "Beim Wickeln um einen Zylinder gibt es den neuen Schalter „Ganz herum (360°)“. Dann nimmt layerling den Durchmesser aus der Länge der Form, und die beiden Enden werden zu einem geschlossenen Ring, ohne Spalt an der Stoßstelle.\n\nDank an willi1955 für die Idee.",
-      "en": "Wrapping around a cylinder has a new switch, \"Full circle (360°)\". layerling then takes the diameter from the shape's length, and both ends join into one closed ring, with no slit where they meet.\n\nThanks to willi1955 for the idea."
+      "de": "„Passend zum Drucker teilen“ hat den neuen Schalter „Versetzte Fugen“ für eine Teilung, bei der sich vier Platten in einem Punkt treffen würden. Dann wird jede zweite Spalte von Platten so geteilt, dass keine ihrer Fugen mit einer Fuge der Spalten daneben fluchtet, wie Ziegel im Mauerwerk, sodass sich nie vier Platten treffen und keine Fuge über die ganze Breite läuft.\n\nOft bleibt es bei gleich vielen Platten; die Zeile über der Schaltfläche zählt sie. Swallowtail-Verbinder, Clips und das GridFlock-Puzzle verbinden die Platten wie bisher.",
+      "en": "Split to fit the printer has a new switch, \"Staggered seams\", for a split in which four plates would meet at a point. Every other column of plates is then divided with none of its seams in line with those of the columns beside it, as bricks are laid, so no four plates meet and no seam runs the whole width of the plate.\n\nOften it takes no more plates than before; the line above the button counts them. Swallowtail keys, clips and the GridFlock puzzle join the plates as before."
     },
     "guide": {
-      "section": "wrapCylinder"
+      "section": "gridfinity"
+    }
+  },
+  {
+    "title": {
+      "de": "Schloss und Auge: größer und gut zu erkennen",
+      "en": "Lock and eye: larger and easy to see"
+    },
+    "body": {
+      "de": "Die Knöpfe oben rechts im Eigenschaftenfenster (Schloss, Formschutz, Auge) sind größer. Ist eine Form gesperrt oder ausgeblendet, ist ihr Knopf orange gefüllt, auch bei hellem Farbschema und kleinem Bildschirm.",
+      "en": "The buttons at the top right of the properties window (padlock, shape lock, eye) are larger. When a shape is locked or hidden, its button is filled in orange, on a light colour scheme and a small screen too."
+    },
+    "guide": {
+      "chapter": "shapes"
     }
   }
 ]

@@ -16,7 +16,7 @@ Bővebben: [Hol vannak a terveid](chapter:files-and-saving#hol-vannak-a-terveid)
 
 ### Eltűntek a terveim. Mi történt?
 
-A tervek egy számítógép egyetlen böngészőjében vannak. Eltűnnek, ha a böngészőben törölték az oldal adatait, és másik böngészőben vagy másik számítógépen nem jelennek meg. A Safari Macen, iPhone-on és iPaden hét látogatás nélküli nap után törli egy oldal adatait, kivéve, ha a layerling alkalmazásként van telepítve. Ha van biztonsági mentésed, a kezdőlapon a {{ui:dashboard.restoreBackup}} visszahozza a terveket a mappáikkal és képeikkel együtt.
+A tervek egy számítógép egyetlen böngészőjében vannak. Eltűnnek, ha a böngészőben törölték az oldal adatait, és másik böngészőben vagy másik számítógépen nem jelennek meg. A Safari Macen, iPhone-on és iPaden hét látogatás nélküli nap után törli egy oldal adatait, kivéve, ha a layerling alkalmazásként van telepítve. Ha van biztonsági mentésed, a kezdőlapon a {{ui:dashboard.restoreBackup}} visszahozza a terveket a mappáikkal és képeikkel együtt. Ha egy terv kártyája még megvan, de a tartalma eltűnt, a layerling nem nyitja meg üresen, így semmi sem mentődik rá; hozza vissza a(z) {{ui:dashboard.restoreBackup}} vagy a(z) {{ui:backups.title}} segítségével.
 
 Bővebben: [A terveid, a te biztonsági mentésed](chapter:files-and-saving#a-terveid-a-te-biztonsagi-mentesed)
 
@@ -255,6 +255,12 @@ Bővebben: [Importálás](chapter:files-and-saving#importalas)
 A többszínű SVG színenként egy testként érkezik, ezért a kitöltése nem állítható be egyszerre mindegyiknek. Jelöld ki az összes részét, és kattints a nézetsávon erre: {{ui:camera.sketchFromOutline}}. A felülről látott közös körvonaluk új vázlat lesz, és ez testet készít belőle: {{ui:sketch.finishSketch}}. A tulajdonságaiban a(z) {{ui:prop.sketchSilhouette}} kihagyja a lyukakat, a(z) {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} pedig külső vonallá teszi. A színes részek változatlanok maradnak.
 
 Bővebben: [Importálás](chapter:files-and-saving#importalas)
+
+### Hogyan tehetek tömörré egy üreges importált modellt?
+
+A fallal és üres belsővel exportált modell két felületből áll: a külső és a belső héjból. Jelöld ki, és kattints a(z) {{ui:inspector.separateParts}} gombra (a jobb gombos menüben is megtalálod): a belső héj önálló testté válik. Jelöld ki és told ki: a külső héj tömör testként marad meg. Vágásra nincs szükség.
+
+Bővebben: [Részek szétválasztása](chapter:solids-and-holes#reszek-szetvalasztasa)
 
 ## Lekerekítések és letörések
 

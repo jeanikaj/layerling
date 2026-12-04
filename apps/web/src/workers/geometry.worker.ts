@@ -12,7 +12,7 @@ import { overhangFigures } from "@/lib/overhangFigures";
 import { checkLayers, type LayerCheckOptions } from "@/lib/layerCheck";
 import { buildGroupedShapeFromSelection, exportSolidVolume, faceReadPositions, previewSplitConnectors, splitShapeIfCrossed, splitShapeIntoHeightBands } from "@/lib/editorBooleans";
 import { getManifoldRuntime, setManifoldAssetBase } from "@/lib/editorMeshCore";
-import { packValue, packedTransfer, unpackValue } from "@/lib/geometryTransfer";
+import { packValue, packedTransfer, unpackValue, viewTransfer } from "@/lib/geometryTransfer";
 import { resultMeshes, type GeometryWorkerRequest, type GeometryWorkerResponse } from "@/lib/geometryWorkerTypes";
 import type { HeightColourPlan } from "@/lib/threemfImport";
 import { meshExportFile, type MeshExportFormat } from "@/lib/meshExportFile";
@@ -40,7 +40,18 @@ function post(message: GeometryWorkerResponse, transfer: Transferable[] = []) {
 // The first thing the page hears: which build this worker is from (lib/buildStamp.ts).
 self.postMessage(buildMessage());
 
-self.onmessage = async (event: MessageEvent<GeometryWorkerRequest>) => {
+/*
+ * One request after the other. The handler awaits (a runtime that loads, the STEP kernel), and a second request run in
+ * between would share the kernel's arena with the first: a STEP export's checkpoint and release could take the import's
+ * shapes along, and forgetting a kept mould master could delete it under a check still reading it.
+ */
+let queue: Promise<void> = Promise.resolve();
+self.onmessage = (event: MessageEvent<GeometryWorkerRequest>) => {
+  // A request that fails past its own catch (an answer that cannot be sent) must not stop the ones after it.
+  queue = queue.then(() => handleRequest(event)).catch(() => undefined);
+};
+
+async function handleRequest(event: MessageEvent<GeometryWorkerRequest>) {
   const request = event.data;
   try {
     setManifoldAssetBase(request.assetBase);
@@ -163,6 +174,9 @@ self.onmessage = async (event: MessageEvent<GeometryWorkerRequest>) => {
       transfer.push(...prepared.transfer);
       return prepared.display;
     });
+    // A file's bytes or a face read's positions are handed over, not copied: made for this answer and kept nowhere here,
+    // unlike what other tasks give back (a simplified mesh stays kept under its key for the next count).
+    if (request.task === "meshExport" || request.task === "face") transfer.push(...viewTransfer(result, transfer));
     post({ requestId: request.requestId, ok: true, payload: packed.value, buffers: packed.buffers, displays }, transfer);
   } catch (error) {
     post({
@@ -172,4 +186,4 @@ self.onmessage = async (event: MessageEvent<GeometryWorkerRequest>) => {
       name: error instanceof Error ? error.name : "Error",
     });
   }
-};
+}

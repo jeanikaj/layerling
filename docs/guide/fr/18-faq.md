@@ -16,7 +16,7 @@ Pour en savoir plus : [Où vivent vos créations](chapter:files-and-saving#ou-vi
 
 ### Mes designs ont disparu. Que s'est-il passé ?
 
-Les designs se trouvent dans un seul navigateur, sur un seul ordinateur. Ils disparaissent quand les données que le navigateur gardait pour la page ont été effacées, et ils n'apparaissent pas dans un autre navigateur ni sur un autre ordinateur. Safari sur Mac, iPhone et iPad supprime les données d'une page après sept jours sans visite, sauf si layerling est installé comme application. Si vous avez une sauvegarde, {{ui:dashboard.restoreBackup}} sur la page d'accueil ramène les designs, avec leurs dossiers et leurs images.
+Les designs se trouvent dans un seul navigateur, sur un seul ordinateur. Ils disparaissent quand les données que le navigateur gardait pour la page ont été effacées, et ils n'apparaissent pas dans un autre navigateur ni sur un autre ordinateur. Safari sur Mac, iPhone et iPad supprime les données d'une page après sept jours sans visite, sauf si layerling est installé comme application. Si vous avez une sauvegarde, {{ui:dashboard.restoreBackup}} sur la page d'accueil ramène les designs, avec leurs dossiers et leurs images. Si la carte d'un projet est toujours là mais que son contenu a disparu, layerling ne l'ouvre pas vide, afin que rien ne soit enregistré par-dessus ; récupérez-le avec {{ui:dashboard.restoreBackup}} ou {{ui:backups.title}}.
 
 Pour en savoir plus : [Vos dessins, votre sauvegarde](chapter:files-and-saving#vos-dessins-votre-sauvegarde)
 
@@ -255,6 +255,12 @@ Pour en savoir plus : [Importation](chapter:files-and-saving#importation)
 Un SVG en plusieurs couleurs arrive en un corps par couleur, son remplissage ne peut donc pas être réglé pour tous à la fois. Sélectionnez toutes ses parties et cliquez sur {{ui:camera.sketchFromOutline}} dans la barre de vue : leur contour commun vu du dessus devient une nouvelle esquisse, et {{ui:sketch.finishSketch}} en fait un corps. Dans ses propriétés, {{ui:prop.sketchSilhouette}} laisse les trous de côté et {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} en fait une ligne extérieure. Les parties en couleur restent telles quelles.
 
 Pour en savoir plus : [Importation](chapter:files-and-saving#importation)
+
+### Comment rendre plein un modèle importé creux ?
+
+Un modèle exporté avec une paroi et un intérieur vide se compose de deux surfaces : la coque extérieure et la coque intérieure. Sélectionne-le et clique sur {{ui:inspector.separateParts}} (aussi dans le menu du clic droit) : la coque intérieure devient un corps à part. Sélectionne-la et supprime-la, la coque extérieure reste comme corps plein. Aucune coupe n'est nécessaire.
+
+Pour en savoir plus : [Séparation des pièces](chapter:solids-and-holes#separation-des-pieces)
 
 ## Congés et chanfreins
 

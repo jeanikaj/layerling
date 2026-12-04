@@ -541,15 +541,24 @@ function projectResourceRecordId(projectId: string, kind: ProjectShapeResourceRe
 /** The kernel's worker is only loaded for a design that has a body to mesh lighter (lib/cadMeshRelief.ts). */
 const remeshCadBrepLater: RemeshCadBrep = (brep, deflection, capped) => import("@/lib/editorSketchCad").then(({ remeshCadBrep }) => remeshCadBrep(brep, deflection, capped));
 
+/** A read that fails closes the database it came through: a connection left open blocks the next upgrade of it. */
+function closingOnFailure<T>(database: IDBDatabase, pending: Promise<T>) {
+  return pending.catch((error: unknown) => {
+    database.close();
+    throw error;
+  });
+}
+
 async function loadProjectShapes(projectId: string, options: { currentStateOnly?: boolean } = {}) {
   const database = await openProjectShapesDb();
-  const record = await new Promise<ProjectShapeRecord | null>((resolve, reject) => {
+  const record = await closingOnFailure(database, new Promise<ProjectShapeRecord | null>((resolve, reject) => {
     const transaction = database.transaction(PROJECT_SHAPES_STORE_NAME, "readonly");
     const request = transaction.objectStore(PROJECT_SHAPES_STORE_NAME).get(projectId);
     request.onerror = () => reject(request.error ?? new Error("Could not load project shapes"));
     request.onsuccess = () => resolve((request.result as ProjectShapeRecord | undefined) ?? null);
     transaction.onerror = () => reject(transaction.error ?? new Error("Could not load project shapes"));
-  });
+    transaction.onabort = () => reject(transaction.error ?? new Error("Could not load project shapes"));
+  }));
   if (!record) {
     database.close();
     return null;
@@ -580,7 +589,7 @@ async function loadProjectShapes(projectId: string, options: { currentStateOnly?
     };
   }
 
-  const resourceRecords = await new Promise<ProjectShapeResourceRecord[]>((resolve, reject) => {
+  const resourceRecords = await closingOnFailure(database, new Promise<ProjectShapeResourceRecord[]>((resolve, reject) => {
     const transaction = database.transaction(PROJECT_SHAPE_RESOURCES_STORE_NAME, "readonly");
     const store = transaction.objectStore(PROJECT_SHAPE_RESOURCES_STORE_NAME);
     const records: ProjectShapeResourceRecord[] = [];
@@ -599,7 +608,7 @@ async function loadProjectShapes(projectId: string, options: { currentStateOnly?
     transaction.oncomplete = () => resolve(records);
     transaction.onerror = () => reject(transaction.error ?? new Error("Could not load project shape resources"));
     transaction.onabort = () => reject(transaction.error ?? new Error("Could not load project shape resources"));
-  });
+  }));
   database.close();
 
   const meshResources = new Map<string, ImportedMeshResource>();
@@ -700,20 +709,22 @@ async function projectThumbnailDataUrl(thumbnailUrl: string | null | undefined):
  */
 async function loadProjectPackage(projectId: string): Promise<Uint8Array | null> {
   const database = await openProjectShapesDb();
-  const record = await new Promise<ProjectShapeRecord | null>((resolve, reject) => {
+  const record = await closingOnFailure(database, new Promise<ProjectShapeRecord | null>((resolve, reject) => {
     const transaction = database.transaction(PROJECT_SHAPES_STORE_NAME, "readonly");
     const request = transaction.objectStore(PROJECT_SHAPES_STORE_NAME).get(projectId);
     request.onerror = () => reject(request.error ?? new Error("Could not load project shapes"));
     request.onsuccess = () => resolve((request.result as ProjectShapeRecord | undefined) ?? null);
     transaction.onerror = () => reject(transaction.error ?? new Error("Could not load project shapes"));
-  });
+    transaction.onabort = () => reject(transaction.error ?? new Error("Could not load project shapes"));
+  }));
   database.close();
   const stored = record?.lylPackage ?? record?.skfPackage ?? null;
   return stored ? new Uint8Array(stored) : null;
 }
 
 /** What a save did besides saving: the stored copy keeps a part of the history only, because the whole one was too big (#475). */
-type ProjectShapesSaveResult = { historyTrimmed?: { kept: number; total: number } };
+/** `skipped`: not written, because a newer state of the same design was already waiting to be saved. */
+type ProjectShapesSaveResult = { historyTrimmed?: { kept: number; total: number }; skipped?: true };
 
 async function saveProjectShapes(projectId: string, entry: ProjectShapeCacheEntry, context: ProjectShapeSaveContext): Promise<ProjectShapesSaveResult> {
   // Too big with the whole history, out of memory packing it (#1652), or refused by the browser (#1728): the newest
@@ -728,7 +739,8 @@ async function saveProjectShapes(projectId: string, entry: ProjectShapeCacheEntr
 
 async function writeProjectPackage(projectId: string, revision: number, lylPackage: Awaited<ReturnType<typeof exportLylProject>>): Promise<void> {
   const database = await openProjectShapesDb();
-  return new Promise<void>((resolve, reject) => {
+  // A transaction the browser refuses outright throws: the database is closed then as well (Antigravity, 04.12.2026).
+  return closingOnFailure(database, new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(PROJECT_SHAPES_STORE_NAME, "readwrite");
     const store = transaction.objectStore(PROJECT_SHAPES_STORE_NAME);
     const existingRequest = store.get(projectId);
@@ -759,7 +771,7 @@ async function writeProjectPackage(projectId: string, revision: number, lylPacka
       database.close();
       reject(transaction.error ?? new Error("Could not save project shapes"));
     };
-  });
+  }));
 }
 
 /** The newest revision of each project that the editor has asked to be saved. */
@@ -774,13 +786,13 @@ function saveProjectShapesWhenIdle(projectId: string, entry: ProjectShapeCacheEn
   return new Promise<ProjectShapesSaveResult | void>((resolve, reject) => {
     const save = () => {
       if (superseded()) {
-        resolve();
+        resolve({ skipped: true });
         return;
       }
       void saveProjectShapes(projectId, entry, context).then(resolve, reject);
     };
     if (superseded()) {
-      resolve();
+      resolve({ skipped: true });
       return;
     }
     // A hidden window may be frozen or closed before it is ever idle again.
@@ -808,7 +820,7 @@ function saveProjectShapesWhenIdle(projectId: string, entry: ProjectShapeCacheEn
 
 async function deleteProjectShapes(projectId: string) {
   const database = await openProjectShapesDb();
-  return new Promise<void>((resolve, reject) => {
+  return closingOnFailure(database, new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(PROJECT_SHAPES_STORE_NAME, "readwrite");
     transaction.objectStore(PROJECT_SHAPES_STORE_NAME).delete(projectId);
     transaction.oncomplete = () => {
@@ -819,7 +831,11 @@ async function deleteProjectShapes(projectId: string) {
       database.close();
       reject(transaction.error ?? new Error("Could not delete project shapes"));
     };
-  });
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error ?? new Error("Could not delete project shapes"));
+    };
+  }));
 }
 
 /** The ids of every design whose shapes are kept in this browser. */
@@ -831,6 +847,8 @@ async function storedProjectShapeIds(): Promise<string[]> {
       const request = transaction.objectStore(PROJECT_SHAPES_STORE_NAME).getAllKeys();
       request.onsuccess = () => resolve(request.result.filter((key): key is string => typeof key === "string"));
       request.onerror = () => reject(request.error ?? new Error("Could not list project shapes"));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not list project shapes"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not list project shapes"));
     });
   } finally {
     database.close();
@@ -845,6 +863,8 @@ async function loadProjectShapeRecord(projectId: string): Promise<ProjectShapeRe
       const request = transaction.objectStore(PROJECT_SHAPES_STORE_NAME).get(projectId);
       request.onsuccess = () => resolve((request.result as ProjectShapeRecord | undefined) ?? null);
       request.onerror = () => reject(request.error ?? new Error("Could not load project shapes"));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not load project shapes"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not load project shapes"));
     });
   } finally {
     database.close();
@@ -1130,8 +1150,16 @@ export default function Home() {
   // One backup at a time: a second tap on Back up while the first is packing or its share sheet is open would ask for a
   // second sheet, which iOS refuses.
   const backupBusyRef = useRef(false);
+  // The hourly backup into the folder (backupAllIntoFolder below) while it packs or writes. A backup by hand does not
+  // start beside it: the two together would hold every design twice in memory (#887; review of #2396). It is not
+  // made to wait either, as a save dialog or share sheet may only open soon after the tap: it says so instead.
+  const autoBackupRunningRef = useRef(false);
   const oneBackupAtATime = useCallback(async (run: () => Promise<void>) => {
     if (backupBusyRef.current) return;
+    if (autoBackupRunningRef.current) {
+      setDashboardNotice(t("notice.autoBackupRunning"));
+      return;
+    }
     backupBusyRef.current = true;
     try {
       await run();
@@ -1195,7 +1223,22 @@ export default function Home() {
   // The backup folder (Chrome and Edge): with one the page may write to, all designs are backed up by themselves.
   const [backupFolder, setBackupFolder] = useState<BackupFolderState>(null);
   useEffect(() => {
-    const read = () => void backupFolderState().then(setBackupFolder).catch(() => setBackupFolder(null));
+    let folderName: string | null | undefined;
+    const read = (event?: Event) => {
+      // Told by the folder choice itself: a folder of the same name elsewhere is another folder all the same.
+      const folderChanged = (event as CustomEvent<{ folderChanged?: boolean } | null> | undefined)?.detail?.folderChanged === true;
+      void backupFolderState()
+        .then((state) => {
+          setBackupFolder(state);
+          // A folder chosen or forgotten in the editor's settings starts without a last backup: the next one is due
+          // at once, not an hour after the last try into the old folder.
+          const name = state?.name ?? null;
+          if (folderChanged || (folderName !== undefined && name !== folderName)) autoBackupTriedRef.current = 0;
+          folderName = name;
+          setLastFolderBackup(readLastFolderBackup());
+        })
+        .catch(() => setBackupFolder(null));
+    };
     read();
     window.addEventListener(FILE_BACKUPS_CHANGED_EVENT, read);
     return () => window.removeEventListener(FILE_BACKUPS_CHANGED_EVENT, read);
@@ -1229,6 +1272,8 @@ export default function Home() {
    * to it. Only such an entry may leave memory (releaseIdleProjectShapes); one that is not yet stored stays.
    */
   const storedShapeEntriesRef = useRef(new WeakSet<ProjectShapeCacheEntry>());
+  // Designs whose card counts shapes but whose content the browser no longer holds, already said so this visit (#2411).
+  const contentMissingShownRef = useRef(new Set<string>());
   const projectsJsonRef = useRef("");
   const sharedPathRef = useRef("");
   // Where a new design goes is known only once the server has answered: its defaults (LAYERLING_NEW_DESIGNS_ON_SERVER)
@@ -1556,7 +1601,7 @@ export default function Home() {
     }
   }, [mounted, projects]);
 
-  // With a design to keep, ask the browser once not to clear the storage first (lib/persistentStorage.ts).
+  // With a design to keep, ask the browser not to clear the storage first (lib/persistentStorage.ts).
   useEffect(() => {
     if (mounted && projects.length > 0) void requestPersistentStorage();
   }, [mounted, projects.length]);
@@ -1647,8 +1692,29 @@ export default function Home() {
     markDesignOpening(window.localStorage, activeProjectId);
     void loadProjectShapes(activeProjectId)
       .then((record) => {
-        window.setTimeout(() => clearDesignOpening(window.localStorage, activeProjectId), DESIGN_OPENED_AFTER_MS);
+        // A newer run of this effect (the list written back, the design switched) owns the opening mark and its timer;
+        // this one arms none, or it would clear the mark of a later opening (Antigravity, #2411).
         if (canceled) return;
+        // The card counts shapes, but the browser holds nothing for the design: its content was lost (the browser
+        // cleared its storage, #2411). Opened empty, the first save would write the empty design over the card for
+        // good. It stays on the start page instead, with a word on where the design can come back from; opening it a
+        // second time starts it empty, so a card that cannot come back is not stuck.
+        // Its opening mark goes at once, as for a design that could not be read: left for the usual 10 s, it would
+        // greet the next opening with "did not open last time" and clear the mark of a design opened meanwhile.
+        if (!record && activeProject.shapes > 0 && !projectShapesByIdRef.current[activeProjectId]
+          && !contentMissingShownRef.current.has(activeProjectId)) {
+          clearDesignOpening(window.localStorage, activeProjectId);
+          contentMissingShownRef.current.add(activeProjectId);
+          setDashboardNotice(t("notice.designContentMissing", { name: activeProject.name }));
+          setActiveProjectId(null);
+          // No empty editor is left behind the start page (with its canvas and its place in the AI bridge).
+          setEditorStarted(false);
+          setEditorLoading(false);
+          setView("dashboard");
+          window.history.replaceState(null, "", "/");
+          return;
+        }
+        window.setTimeout(() => clearDesignOpening(window.localStorage, activeProjectId), DESIGN_OPENED_AFTER_MS);
         const loadedRevision = record?.revision ?? 0;
         const revision = Math.max(activeProject.revision ?? 0, loadedRevision, 1);
         const loadedEntry = projectShapeCacheEntry(Math.max(loadedRevision, 1), record?.shapes ?? [], record?.history, record?.historyIndex, record?.assets, record?.attachments);
@@ -1695,6 +1761,7 @@ export default function Home() {
         const reason = error instanceof Error ? localizedError(error.message) : t("notice.projectShapesLoadFailed");
         setDashboardNotice(t("notice.designNotOpened", { name: activeProject.name, reason }));
         setActiveProjectId(null);
+        setEditorStarted(false);
         setEditorLoading(false);
         setView("dashboard");
         window.history.replaceState(null, "", "/");
@@ -1955,6 +2022,8 @@ export default function Home() {
 
     void queuedSave
       .then((result) => {
+        // Skipped for a newer state: nothing was written, so nothing is known to be saved yet. The newer save says it.
+        if (result?.skipped) return;
         setProjectSaveFailure(null);
         // Stored with the whole history only: a copy stored with fewer steps is not what memory holds.
         if (!result?.historyTrimmed) storedShapeEntriesRef.current.add(entry);
@@ -2536,7 +2605,10 @@ export default function Home() {
   /** Puts a project into a folder of the store as a file that is not there yet. */
   const putProjectOnServer = useCallback(async (project: DashboardProject, targetPath: string) => {
     // The file carries the card's picture, for other programs to show (#1226).
-    const bytes = await withLylThumbnail((await projectPackageBytes(project)).bytes, await projectThumbnailPngBytes(project.thumbnailUrl).catch(() => null));
+    const packed = await projectPackageBytes(project);
+    // A design whose content the browser lost goes up empty and its card is bound to that empty file (#2411).
+    if (packed.missing && project.shapes > 0) throw new Error(t("notice.designContentMissing", { name: project.name }));
+    const bytes = await withLylThumbnail(packed.bytes, await projectThumbnailPngBytes(project.thumbnailUrl).catch(() => null));
     const { fileName } = sharedProjectSaveTarget({ projectName: project.name, exportName: project.name, binding: undefined });
     const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     const projectBlob = new Blob([body], { type: LYL_MEDIA_TYPE });
@@ -2966,21 +3038,35 @@ export default function Home() {
   const autoBackupDesignsRef = useRef(localDesigns);
   autoBackupDesignsRef.current = localDesigns;
   const autoBackupTriedRef = useRef(0);
-  const autoBackupRunningRef = useRef(false);
+  // The timer's call is under way (it may still be waiting for a pause in the input); autoBackupRunningRef is true only from
+  // when it packs, so a backup by hand is held back only while the two could really hold every design twice (#887).
+  const autoBackupEnteredRef = useRef(false);
   const backupAllIntoFolder = useCallback(async () => {
-    if (autoBackupRunningRef.current || backupBusyRef.current) return;
+    if (autoBackupEnteredRef.current || backupBusyRef.current) return;
     const designs = autoBackupDesignsRef.current;
     const last = Math.max(readLastFolderBackup() ?? 0, autoBackupTriedRef.current) || null;
     if (!fullBackupDue({ lastFullBackup: last, designs, now: Date.now() })) return;
-    autoBackupRunningRef.current = true;
+    autoBackupEnteredRef.current = true;
     try {
       if (!(await backupFolderWritable())) return;
+      // Packing every design takes a while on the main thread: not in the middle of a drag or while typing.
+      watchUserInput();
+      await waitForInputPause();
+      // A backup started by hand meanwhile goes first; this one tries again in a minute.
+      if (backupBusyRef.current) return;
+      // The designs as they are now, after the wait: one made, imported or deleted meanwhile counts as it is.
+      const current = autoBackupDesignsRef.current;
+      if (current.length === 0) return;
+      autoBackupRunningRef.current = true;
       // Counted from when it began, and tried once an hour even when a design could not be read.
       const startedAt = Date.now();
       autoBackupTriedRef.current = startedAt;
       const shapeEntries = await customShapesBackupEntries().catch(() => []);
-      const { zip, skipped } = await packBackup(designs, null, shapeEntries);
-      if ((await writeFullBackupIntoFolder(zip, new Date(startedAt))) === "written" && skipped.length === 0) {
+      const { zip, skipped } = await packBackup(current, null, shapeEntries);
+      // Only whole backups go into the folder: the folder keeps the last three, and a backup that left a design out
+      // would push a whole one out each hour, until none had that design any more.
+      if (skipped.length > 0) return;
+      if ((await writeFullBackupIntoFolder(zip, new Date(startedAt))) === "written") {
         rememberFolderBackup(startedAt);
         setLastFolderBackup(startedAt);
         // It is a full backup too, so the reminders for "Back up all" stay quiet.
@@ -2991,6 +3077,7 @@ export default function Home() {
       // The next hour tries again; the designs stay where they are.
     } finally {
       autoBackupRunningRef.current = false;
+      autoBackupEnteredRef.current = false;
     }
   }, [packBackup]);
   useEffect(() => {
@@ -3007,7 +3094,6 @@ export default function Home() {
     try {
       // A new folder holds nothing yet: the first copy goes there at once.
       if (await chooseBackupFolder()) {
-        rememberFolderBackup(null);
         setLastFolderBackup(null);
         autoBackupTriedRef.current = 0;
       }
@@ -3499,7 +3585,13 @@ export default function Home() {
         .catch(() => {
           setDashboardNotice(t("notice.projectShapesDeleteFailed"));
         });
+      // A sketch left half drawn, and the files on disk the design was linked to in this tab, as removeWorkingCopies.
+      void deleteSketchDraft(projectId).catch(() => undefined);
+      forgetLylFile(projectId);
+      (["stl", "3mf"] as const).forEach((format) => forgetExportFile(projectId, format));
     });
+    // What the browser kept beside the designs (views, named selections, measurements) goes with them.
+    removeDesignStorage(deleted.map((project) => project.id));
     if (deleted.length > 1) setDashboardNotice(t("notice.deletedDesigns", { count: deleted.length }));
   };
 

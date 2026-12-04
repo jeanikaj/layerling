@@ -16,7 +16,7 @@ Meer: [Waar je ontwerpen staan](chapter:bestanden-en-opslaan#waar-je-ontwerpen-s
 
 ### Mijn ontwerpen zijn weg. Wat is er gebeurd?
 
-Ontwerpen staan in één browser op één computer. Ze zijn weg als de browsergegevens van de pagina zijn gewist, en ze verschijnen niet in een andere browser of op een andere computer. Safari op Mac, iPhone en iPad wist de gegevens van een pagina na zeven dagen zonder bezoek, tenzij layerling als app is geïnstalleerd. Heb je een back-up, dan haalt {{ui:dashboard.restoreBackup}} op de startpagina de ontwerpen terug, met hun mappen en afbeeldingen.
+Ontwerpen staan in één browser op één computer. Ze zijn weg als de browsergegevens van de pagina zijn gewist, en ze verschijnen niet in een andere browser of op een andere computer. Safari op Mac, iPhone en iPad wist de gegevens van een pagina na zeven dagen zonder bezoek, tenzij layerling als app is geïnstalleerd. Heb je een back-up, dan haalt {{ui:dashboard.restoreBackup}} op de startpagina de ontwerpen terug, met hun mappen en afbeeldingen. Staat de kaart van een ontwerp er nog, maar is de inhoud weg, dan opent layerling het niet leeg, zodat er niets overheen wordt opgeslagen; haal het terug met {{ui:dashboard.restoreBackup}} of {{ui:backups.title}}.
 
 Meer: [Jouw ontwerpen, jouw back-up](chapter:bestanden-en-opslaan#jouw-ontwerpen-jouw-back-up)
 
@@ -255,6 +255,12 @@ Meer: [Importeren](chapter:bestanden-en-opslaan#importeren)
 Een SVG met meerdere kleuren komt binnen als één lichaam per kleur, dus de vulling is niet voor allemaal tegelijk in te stellen. Selecteer alle delen en klik op {{ui:camera.sketchFromOutline}} in de weergavebalk: hun gezamenlijke omtrek van bovenaf wordt een nieuwe schets, en {{ui:sketch.finishSketch}} maakt er een lichaam van. In de eigenschappen laat {{ui:prop.sketchSilhouette}} de gaten weg en maakt {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} er een buitenlijn van. De gekleurde delen blijven zoals ze zijn.
 
 Meer: [Importeren](chapter:bestanden-en-opslaan#importeren)
+
+### Hoe maak ik een hol geïmporteerd model massief?
+
+Een model dat met een wand en een lege binnenkant is geëxporteerd, bestaat uit twee oppervlakken: de buitenste en de binnenste schil. Selecteer het en klik op {{ui:inspector.separateParts}} (ook in het menu met de rechtermuisknop): de binnenste schil wordt een eigen lichaam. Selecteer die en verwijder hem, dan blijft de buitenste schil over als massief lichaam. Een snede is niet nodig.
+
+Meer: [Onderdelen scheiden](chapter:lichamen-en-gaten#onderdelen-scheiden)
 
 ## Afrondingen en afschuiningen
 

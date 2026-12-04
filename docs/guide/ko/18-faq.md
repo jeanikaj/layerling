@@ -16,7 +16,7 @@ contents: questions
 
 ### 디자인이 사라졌습니다. 어떻게 된 건가요?
 
-디자인은 한 컴퓨터의 한 브라우저 안에 보관됩니다. 해당 페이지의 브라우저 데이터가 삭제되면 디자인도 함께 사라지며, 다른 브라우저나 다른 컴퓨터에서는 보이지 않습니다. Mac, iPhone, iPad의 Safari는 layerling을 앱으로 설치하지 않은 상태에서 7일 동안 방문하지 않으면 페이지 데이터를 삭제합니다. 백업 파일이 있다면 시작 페이지의 {{ui:dashboard.restoreBackup}} 버튼으로 폴더 및 사진과 함께 디자인을 복원할 수 있습니다.
+디자인은 한 컴퓨터의 한 브라우저 안에 보관됩니다. 해당 페이지의 브라우저 데이터가 삭제되면 디자인도 함께 사라지며, 다른 브라우저나 다른 컴퓨터에서는 보이지 않습니다. Mac, iPhone, iPad의 Safari는 layerling을 앱으로 설치하지 않은 상태에서 7일 동안 방문하지 않으면 페이지 데이터를 삭제합니다. 백업 파일이 있다면 시작 페이지의 {{ui:dashboard.restoreBackup}} 버튼으로 폴더 및 사진과 함께 디자인을 복원할 수 있습니다. 디자인 카드는 남아 있는데 내용이 사라졌다면, layerling은 그 위에 아무것도 저장되지 않도록 빈 상태로 열지 않습니다. {{ui:dashboard.restoreBackup}} 또는 {{ui:backups.title}}로 되돌리세요.
 
 자세히 보기: [내 디자인, 직접 백업하기](chapter:files-and-saving#your-designs-your-backup)
 
@@ -255,6 +255,12 @@ SVG는 높이 4 mm의 스케치 바디로 불러와지며 스케치 모드에서
 여러 색상으로 된 SVG는 색상마다 별도의 바디로 불러와지므로 한 번에 전체 채우기를 설정할 수 없습니다. 모든 부품을 선택한 뒤 보기 막대의 {{ui:camera.sketchFromOutline}} 버튼을 클릭하세요. 위에서 바라본 전체 합쳐진 윤곽선이 하나의 새 스케치가 되며, {{ui:sketch.finishSketch}} 버튼을 누르면 바디가 만들어집니다. 속성에서 {{ui:prop.sketchSilhouette}} 옵션을 켜면 안쪽 구멍을 제외하고, {{ui:prop.sketchFill}} 설정을 {{ui:prop.sketchFill.outside}} 옵션으로 두면 바깥쪽 테두리 선으로 바뀝니다. 기존 색상 부품들은 그대로 남습니다.
 
 자세히 보기: [채우기 및 실루엣](chapter:sketches#fill-and-silhouette)
+
+### 속이 빈 가져온 모델을 꽉 찬 모델로 바꾸려면 어떻게 하나요?
+
+벽이 있고 안쪽이 빈 채로 내보낸 모델은 바깥 셸과 안쪽 셸, 두 개의 표면으로 이루어져 있습니다. 모델을 선택하고 {{ui:inspector.separateParts}}을(를) 클릭하세요(오른쪽 클릭 메뉴에도 있습니다). 안쪽 셸이 독립된 바디가 됩니다. 그것을 선택해 삭제하면 바깥 셸이 꽉 찬 바디로 남습니다. 자를 필요는 없습니다.
+
+자세히 보기: [부품 분리하기](chapter:solids-and-holes#separating-parts)
 
 ## 모깎기와 모따기
 

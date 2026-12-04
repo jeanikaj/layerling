@@ -16,7 +16,7 @@ Več: [Kje ležijo tvoji načrti](chapter:datoteke-in-shranjevanje#kje-lezijo-tv
 
 ### Mojih načrtov ni več. Kaj se je zgodilo?
 
-Načrti so shranjeni v enem brskalniku na enem računalniku. Izginejo, če se podatki brskalnika za to stran izbrišejo, in v drugem brskalniku ali na drugem računalniku jih ne vidiš. Safari na Macu, iPhonu in iPadu izbriše podatke strani po sedmih dneh brez obiska, razen če je layerling nameščen kot aplikacija. Če imaš varnostno kopijo, jih {{ui:dashboard.restoreBackup}} na začetni strani vrne skupaj z mapami in slikami.
+Načrti so shranjeni v enem brskalniku na enem računalniku. Izginejo, če se podatki brskalnika za to stran izbrišejo, in v drugem brskalniku ali na drugem računalniku jih ne vidiš. Safari na Macu, iPhonu in iPadu izbriše podatke strani po sedmih dneh brez obiska, razen če je layerling nameščen kot aplikacija. Če imaš varnostno kopijo, jih {{ui:dashboard.restoreBackup}} na začetni strani vrne skupaj z mapami in slikami. Če je kartica načrta še tam, njegova vsebina pa je izginila, ga layerling ne odpre praznega, da se čezenj nič ne shrani; vrnite ga z {{ui:dashboard.restoreBackup}} ali {{ui:backups.title}}.
 
 Več: [Vaši projekti, vaša varnostna kopija](chapter:datoteke-in-shranjevanje#vasi-projekti-vasa-varnostna-kopija)
 
@@ -255,6 +255,12 @@ Več: [Uvoz](chapter:datoteke-in-shranjevanje#uvoz)
 Večbarvni SVG pride kot eno telo za vsako barvo, zato njegovega polnila ni mogoče nastaviti vsem hkrati. Izberite vse njegove dele in kliknite {{ui:camera.sketchFromOutline}} v vrstici pogleda: njihov skupni obris, gledan od zgoraj, postane nova skica, {{ui:sketch.finishSketch}} pa iz nje naredi telo. V njegovih lastnostih {{ui:prop.sketchSilhouette}} izpusti luknje, {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} pa iz njega naredi zunanjo črto. Barvni deli ostanejo, kot so.
 
 Več: [Uvoz](chapter:datoteke-in-shranjevanje#uvoz)
+
+### Kako votel uvožen model naredim poln?
+
+Model, izvožen s steno in praznim notranjim delom, je sestavljen iz dveh površin: zunanje in notranje lupine. Izberi ga in klikni {{ui:inspector.separateParts}} (je tudi v meniju z desnim klikom): notranja lupina postane samostojno telo. Izberi jo in jo izbriši, zunanja lupina pa ostane kot polno telo. Rezanje ni potrebno.
+
+Več: [Ločevanje delov](chapter:telesa-in-luknje#locevanje-delov)
 
 ## Zaokrožitve in posnetja
 

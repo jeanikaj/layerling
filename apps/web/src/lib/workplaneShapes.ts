@@ -12,6 +12,7 @@ import { qrSettingsEqual } from "@/lib/qrCode";
 import { pattiesSettingsEqual } from "@/lib/pattiesPattern";
 import { torusTubeRatio } from "@/lib/torusShape";
 import { shapeHasAlongDeform } from "@/lib/slopeAlong";
+import { shapeCylinderSlice } from "@/lib/cylinderAngle";
 import type { EdgeTreatmentHistoryEntry, GroupResizeMode, SketchStroke, WorkplaneShape } from "@/types/layerling";
 
 /** Bauwerte der Wabengitter, die es nur noch in alten Entwuerfen gibt: Die Form wird nicht mehr angeboten (#223), bleibt aber bearbeitbar. */
@@ -66,9 +67,22 @@ export function shapeTransformShouldRemainEditable(_shape: WorkplaneShape) {
  * Netzes. Geaendert wird ueber denselben Weg: der Editor baut den Koerper neu
  * und dreht ihn wieder.
  */
+// The same body gives the same object back: the inspector, drawn again with every frame the view turns, keeps what it
+// worked out for the body (its memos go by the object) instead of starting over each frame.
+const withParametricSource = new WeakMap<WorkplaneShape, WorkplaneShape>();
+
 export function shapeWithParametricSource(shape: WorkplaneShape): WorkplaneShape {
-  const source = shape.parametricSource;
-  if (!source) return shape;
+  if (!shape.parametricSource) return shape;
+  let made = withParametricSource.get(shape);
+  if (!made) {
+    made = shapeWithParametricSourceNew(shape);
+    withParametricSource.set(shape, made);
+  }
+  return made;
+}
+
+function shapeWithParametricSourceNew(shape: WorkplaneShape): WorkplaneShape {
+  const source = shape.parametricSource!;
   return {
     ...shape,
     kind: source.kind,
@@ -320,6 +334,8 @@ export function meshYawDegrees(shape: WorkplaneShape) {
   if (!isRoundPrimitive || !isCircular) {
     return shape.rotation;
   }
+  // A slice of a cylinder is no longer the same turned about its axis: its yaw is the way it points.
+  if (shapeCylinderSlice(shape) !== undefined) return shape.rotation;
   // The yaw only turns a round body about its own axis while that axis stands up. The Euler order
   // (XYZ) applies the tilt about Z before the yaw, so a body tipped about Z lies on its side and
   // the yaw decides where it points (forum 617836: pins laid round a ring all faced one way once
@@ -728,6 +744,14 @@ function canonicalEdgeTreatmentHistory(history: readonly EdgeTreatmentHistoryEnt
   return next;
 }
 
+/** Two revolve settings alike: canonicalizeShape builds the object anew each time, so an unchanged revolve is not the same object. */
+function sketchRevolveEqual(a: WorkplaneShape["sketchRevolve"], b: WorkplaneShape["sketchRevolve"]) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.startAngle === b.startAngle && a.sweepAngle === b.sweepAngle && a.sides === b.sides && a.quality === b.quality
+    && (a.pitch || 0) === (b.pitch || 0) && (a.smoothness ?? "standard") === (b.smoothness ?? "standard");
+}
+
 /** Two strokes (#154/#215) with the same width, position, corners and ends. */
 export function sketchStrokesEqual(a: SketchStroke | undefined, b: SketchStroke | undefined) {
   if (a === b) return true;
@@ -1017,6 +1041,15 @@ export function workplaneShapesEqual(a: WorkplaneShape, b: WorkplaneShape) {
     a.coveRadius === b.coveRadius &&
     a.coveLand === b.coveLand &&
     a.torusTubeRatio === b.torusTubeRatio &&
+    a.torusAngle === b.torusAngle &&
+    a.torusRingAngle === b.torusRingAngle &&
+    a.cylinderAngle === b.cylinderAngle &&
+    a.boxFrame === b.boxFrame &&
+    a.boxFrameX === b.boxFrameX &&
+    a.boxFrameY === b.boxFrameY &&
+    a.boxFrameZ === b.boxFrameZ &&
+    a.torusHollow === b.torusHollow &&
+    a.torusWall === b.torusWall &&
     a.loftTiltX === b.loftTiltX &&
     a.loftTiltZ === b.loftTiltZ &&
     a.screwHoleShaft === b.screwHoleShaft &&
@@ -1097,7 +1130,7 @@ export function workplaneShapesEqual(a: WorkplaneShape, b: WorkplaneShape) {
     a.imagePlate === b.imagePlate &&
     a.sketchProfile === b.sketchProfile &&
     a.sketchOperation === b.sketchOperation &&
-    a.sketchRevolve === b.sketchRevolve &&
+    sketchRevolveEqual(a.sketchRevolve, b.sketchRevolve) &&
     a.edgeTreatments === b.edgeTreatments &&
     a.edgeTreatmentHistory === b.edgeTreatmentHistory &&
     a.cadDisplayEdges === b.cadDisplayEdges &&

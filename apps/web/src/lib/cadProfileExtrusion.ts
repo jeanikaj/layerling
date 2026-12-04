@@ -27,6 +27,7 @@ import { isPolygonPortProfile, normalizePortCorner, portChamfer, portPolygonCorn
 import { normalizePyramidTop, pyramidOutline } from "@/lib/pyramidGeometry";
 import { screwHoleProfile, screwHoleSlotMeasures } from "@/lib/screwHoleGeometry";
 import { shapeDrillPointAngle, shapeDrillPointLength } from "@/lib/drillPoint";
+import { shapeCylinderSlice } from "@/lib/cylinderAngle";
 import { cornerReliefArcs, shapeCornerReliefDiameter } from "@/lib/cornerRelief";
 import { curvedConeSection } from "@/lib/curvedCone";
 import { vaseExactSection } from "@/lib/vaseExact";
@@ -1141,6 +1142,15 @@ export function cadProfileForShapeKind(shape: WorkplaneShape, designedRound = fa
       // display prism, corner for corner, like the polygon - a hexagon bar
       // stays one. Otherwise a round cylinder is an analytic primitive, and
       // only an oval one, or the ellipse, comes here.
+      // A slice of a cylinder, from twelve o'clock clockwise seen from above: the arc of its round side and two
+      // straight sides to the middle, like the sector it is drawn as. Twelve o'clock is -z, three o'clock +x.
+      const slice = shape.kind === "cylinder" ? shapeCylinderSlice(shape) : undefined;
+      if (slice !== undefined) {
+        const sweep = (slice * Math.PI) / 180;
+        const arc: Arc = { cx: 0, cz: 0, rx: width / 2, rz: depth / 2, start: -Math.PI / 2, end: -Math.PI / 2 + sweep };
+        const middle = { x: 0, z: 0 };
+        return { loops: [loopFromCorners([{ start: profileArcPoint(arc, arc.start), end: profileArcPoint(arc, arc.end), arc }, { start: middle, end: middle }])] };
+      }
       const count = Math.max(3, Math.round(roundSideCount(shape.sides, width, depth)));
       // A drilled hole (Discussion #621): the wall and the cone of its drill point below it, turned around the axis
       // as the screw holes are. Drawn with few sides it is a prism on a pyramid and keeps its display mesh.
@@ -1410,7 +1420,7 @@ function deformedLoftProfile(shape: WorkplaneShape, width: number, depth: number
   } else {
     // A round cylinder has no outline of its own (it is an analytic
     // primitive); as an ellipse it gets the same circle, or its drawn polygon.
-    const base = cadProfileForShapeKind(shape.kind === "cylinder" ? { ...shape, kind: "ellipse" } : shape);
+    const base = cadProfileForShapeKind(shape.kind === "cylinder" && shapeCylinderSlice(shape) === undefined ? { ...shape, kind: "ellipse" } : shape);
     if (!base || base.frame || base.capFillet || base.capFilletBottom !== undefined) return null;
     loops = base.loops;
     capChamfer = base.capChamfer;
@@ -1493,8 +1503,10 @@ function slopedProfile(shape: WorkplaneShape, width: number, depth: number, desi
  * the top exactly on that line: the same body.
  */
 function trimmedUprightProfile(shape: WorkplaneShape, width: number, depth: number, designedRound?: boolean): CadModifierProfilePart | null {
+  // The display slopes a cylinder slice across the slice's own extent, not the whole circle's: the display mesh stays (PR #2410 review).
+  if (shape.kind === "cylinder" && shapeCylinderSlice(shape) !== undefined) return null;
   // A round cylinder is an analytic primitive without an outline of its own: as an ellipse it gets the circle.
-  const base = cadProfileForShapeKind(shape.kind === "cylinder" ? { ...shape, kind: "ellipse" } : shape, designedRound);
+  const base = cadProfileForShapeKind(shape.kind === "cylinder" && shapeCylinderSlice(shape) === undefined ? { ...shape, kind: "ellipse" } : shape, designedRound);
   if (!base || base.frame || base.capChamfer || base.grow) return null;
   const side = normalizeSlopeSide(shape.kind, shape.slopeSide);
   const curve = slopeCurveForShape(shape);

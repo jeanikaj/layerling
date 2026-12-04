@@ -16,7 +16,7 @@ More: [Where your designs live](chapter:files-and-saving#where-your-designs-live
 
 ### My designs are gone. What happened?
 
-Designs live in one browser on one computer. They are gone when the browser's data for the page was cleared, and they do not show in another browser or on another computer. Safari on Mac, iPhone and iPad deletes a page's data after seven days without a visit, unless layerling is installed as an app. If you have a backup, {{ui:dashboard.restoreBackup}} on the start page brings the designs back, with their folders and pictures.
+Designs live in one browser on one computer. They are gone when the browser's data for the page was cleared, and they do not show in another browser or on another computer. Safari on Mac, iPhone and iPad deletes a page's data after seven days without a visit, unless layerling is installed as an app. If you have a backup, {{ui:dashboard.restoreBackup}} on the start page brings the designs back, with their folders and pictures. If a design's card is still there but its content is gone, layerling does not open it empty, so nothing is saved over it; bring it back with {{ui:dashboard.restoreBackup}} or {{ui:backups.title}}.
 
 More: [Your designs, your backup](chapter:files-and-saving#your-designs-your-backup)
 
@@ -196,7 +196,7 @@ More: [Backing up and passing on](chapter:files-and-saving#backing-up-and-passin
 
 ### My design is too large to save. What now?
 
-Its history and its meshes take too much room together. layerling has already tried with fewer history steps before it says so. Delete the history in the history view, simplify the heaviest imported meshes, or save a .lyl with the current state only. The red note about it in the editor has the button {{ui:historyView.delete}}, so you need not open the history view for it. If the message says that one object is too big, a single mesh or an imported file is more than a project file can hold: then the history is not in the way, and only simplifying that mesh or taking the object out helps.
+Its history and its meshes take too much room together. The limit is 64 MB for the project's data as plain text, before it is packed; it is not the size of the file on disk, which can be up to 512 MB packed. The text has to be read into the browser tab in one piece and turned into objects, which takes a multiple of its size in memory, and a tab only gets a few GB however much RAM the computer has. layerling has already tried with fewer history steps before it says so. Delete the history in the history view, simplify the heaviest imported meshes, or save a .lyl with the current state only. The red note about it in the editor has the button {{ui:historyView.delete}}, so you need not open the history view for it. If the message says that one object is too big, a single mesh or an imported file is more than a project file can hold: then the history is not in the way, and only simplifying that mesh or taking the object out helps.
 
 More: [Backing up and passing on](chapter:files-and-saving#backing-up-and-passing-on) and [Simplifying an imported mesh](chapter:files-and-saving#simplifying-an-imported-mesh)
 
@@ -255,6 +255,12 @@ More: [Importing](chapter:files-and-saving#importing)
 An SVG in several colours comes in as one body per colour, so its fill cannot be set for all of them at once. Select all its parts and click {{ui:camera.sketchFromOutline}} in the view bar: their joined outline seen from above becomes one new sketch, and {{ui:sketch.finishSketch}} makes it a body. In its properties, {{ui:prop.sketchSilhouette}} leaves the holes out, and {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} turns it into an outer line. The colour parts stay as they are.
 
 More: [Fill and silhouette](chapter:sketches#fill-and-silhouette)
+
+### How do I make a hollow imported model solid?
+
+A model exported with a wall and an empty inside consists of two surfaces: the outer shell and the inner one. Select it and click {{ui:inspector.separateParts}} (also in the right-click menu): the inner shell becomes a body of its own. Select it and delete it, and the outer shell stays as a solid body. No cut is needed.
+
+More: [Separating parts](chapter:solids-and-holes#separating-parts)
 
 ## Fillets and chamfers
 

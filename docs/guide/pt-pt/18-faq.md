@@ -16,7 +16,7 @@ Mais informações: [Onde ficam os teus projetos](chapter:files-and-saving#where
 
 ### Os meus projetos desapareceram. O que aconteceu?
 
-Os projetos ficam num único navegador de um único computador. Desaparecem quando os dados que o navegador guardava da página são apagados, e não aparecem noutro navegador nem noutro computador. O Safari no Mac, no iPhone e no iPad elimina os dados de uma página ao fim de sete dias sem visitas, a não ser que o layerling esteja instalado como aplicação. Se tiveres uma cópia de segurança, {{ui:dashboard.restoreBackup}} na página inicial recupera os projetos, com as respetivas pastas e imagens.
+Os projetos ficam num único navegador de um único computador. Desaparecem quando os dados que o navegador guardava da página são apagados, e não aparecem noutro navegador nem noutro computador. O Safari no Mac, no iPhone e no iPad elimina os dados de uma página ao fim de sete dias sem visitas, a não ser que o layerling esteja instalado como aplicação. Se tiveres uma cópia de segurança, {{ui:dashboard.restoreBackup}} na página inicial recupera os projetos, com as respetivas pastas e imagens. Se o cartão de um projeto continua lá, mas o conteúdo desapareceu, o layerling não o abre vazio, para que nada seja guardado por cima; recupere-o com {{ui:dashboard.restoreBackup}} ou {{ui:backups.title}}.
 
 Mais informações: [Os teus projetos, a tua cópia de segurança](chapter:files-and-saving#your-designs-your-backup)
 
@@ -256,6 +256,12 @@ Um SVG com várias cores entra como um corpo por cor, por isso o preenchimento n
 
 Mais informações: [Importar](chapter:files-and-saving#importing)
 
+### Como torno maciço um modelo importado oco?
+
+Um modelo exportado com parede e interior vazio tem duas superfícies: a casca exterior e a interior. Seleciona-o e clica em {{ui:inspector.separateParts}} (também no menu do botão direito): a casca interior passa a ser um corpo próprio. Seleciona-a e apaga-a, e a casca exterior fica como corpo maciço. Não é preciso cortar.
+
+Mais informações: [Separating parts](chapter:solids-and-holes#separating-parts)
+
 ## Arredondamentos e chanfros
 
 ### Como arredondo os cantos de uma caixa ou placa?
@@ -287,6 +293,8 @@ Mais informações: [Converter uma malha importada em sólido exato](chapter:fil
 ### Porque ficam as cópias de um padrão circular tão afastadas?
 
 Um padrão circular roda as cópias em torno de um centro, e a distância da peça a esse centro é o raio. Se não definires um pivô de rotação, o centro é o meio da placa. Uma peça afastada do meio fica por isso com um círculo grande. Para um anel justo, põe {{ui:array.centerX}} e {{ui:array.centerY}} do padrão na posição da própria peça, ou clica numa face da peça com {{ui:editor.tool.rotationPivot}} antes de abrires o padrão.
+
+Mais informações: [Padrões: fileira e círculo](chapter:select-and-arrange#patterns-row-and-circle)
 
 ## Grupos, furos e medidas
 

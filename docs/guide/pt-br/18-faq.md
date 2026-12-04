@@ -16,7 +16,7 @@ Saiba mais: [Onde ficam os seus projetos](chapter:files-and-saving#where-your-de
 
 ### Meus projetos sumiram. O que aconteceu?
 
-Os projetos ficam em um único navegador de um único computador. Eles somem quando os dados que o navegador guardava da página são apagados, e não aparecem em outro navegador nem em outro computador. O Safari no Mac, no iPhone e no iPad apaga os dados de uma página depois de sete dias sem visita, a menos que o layerling esteja instalado como app. Se você tiver um backup, {{ui:dashboard.restoreBackup}} na página inicial traz os projetos de volta, com as pastas e as imagens.
+Os projetos ficam em um único navegador de um único computador. Eles somem quando os dados que o navegador guardava da página são apagados, e não aparecem em outro navegador nem em outro computador. O Safari no Mac, no iPhone e no iPad apaga os dados de uma página depois de sete dias sem visita, a menos que o layerling esteja instalado como app. Se você tiver um backup, {{ui:dashboard.restoreBackup}} na página inicial traz os projetos de volta, com as pastas e as imagens. Se o cartão de um design continua lá, mas o conteúdo sumiu, o layerling não o abre vazio, para que nada seja salvo por cima; recupere-o com {{ui:dashboard.restoreBackup}} ou {{ui:backups.title}}.
 
 Saiba mais: [Seus projetos, seu backup](chapter:files-and-saving#your-designs-your-backup)
 
@@ -255,6 +255,12 @@ Saiba mais: [Importando](chapter:files-and-saving#importing)
 Um SVG com várias cores entra como um corpo por cor, então o preenchimento não pode ser ajustado para todos de uma vez. Selecione todas as partes e clique em {{ui:camera.sketchFromOutline}} na barra de visualização: o contorno conjunto visto de cima vira um novo esboço, e {{ui:sketch.finishSketch}} o transforma em um corpo. Nas propriedades dele, {{ui:prop.sketchSilhouette}} deixa os furos de fora e {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} o transforma em uma linha externa. As partes coloridas ficam como estão.
 
 Saiba mais: [Importando](chapter:files-and-saving#importing)
+
+### Como deixo maciço um modelo importado oco?
+
+Um modelo exportado com parede e interior vazio tem duas superfícies: a casca externa e a interna. Selecione-o e clique em {{ui:inspector.separateParts}} (também no menu do botão direito): a casca interna vira um corpo próprio. Selecione-a e apague, e a casca externa fica como corpo maciço. Não é preciso cortar.
+
+Saiba mais: [Separando peças](chapter:solids-and-holes#separando-pecas)
 
 ## Arredondamentos e chanfros
 

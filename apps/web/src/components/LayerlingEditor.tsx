@@ -32,6 +32,7 @@ import { copyViaSelectionField, decodeClipboardPayload, encodeClipboardPayload, 
 import { bentTubeNaturalDimensions, normalizedBentTubeFields } from "@/lib/bentTubeGeometry";
 import { GRIDFINITY_SWALLOWTAIL_KEY_THICKNESS, gridfinityHasLabelText, gridfinityOutlineFit, gridfinityOutlineFromLoops, gridfinityOutlineToPlate, gridfinityPlan, gridfinityPlateFlat, gridfinityPlatePieceClips, gridfinityPlateSplitsWithClips, gridfinityPlateSplitsWithPuzzle, gridfinityPlatePieceKeys, gridfinityPlatePieces, gridfinityPlateSplit, gridfinityPlateToWorld, gridfinitySceneWithKeys, gridfinitySceneWithPieces, gridfinitySwallowtailKeyCount, gridfinitySwallowtailKeyProfile, gridfinitySwallowtailKeys, GRIDFINITY_CLIP_LENGTH, MAX_GRIDFINITY_CLIP_COUNT, gridfinityClipCount, gridfinityClipProfile, gridfinityClips, gridfinitySceneWithClips } from "@/lib/gridfinityGeometry";
 import { shellWallsSource } from "@/components/workplane/ShellWallsOverlay";
+import { forgetGroupDisplayMeshes } from "@/components/workplane/viewportShapeObjects";
 import { DEFAULT_THREAD_PROFILE, defaultThreadHeadHeight, normalizeThreadHeadHeight, threadCollarFields, threadCollarSettings, threadDriveFields, threadDriveSettings, threadNaturalFootprint, threadSettings } from "@/lib/threadGeometry";
 import { textOffsetAsFill } from "@/lib/textFillChoice";
 import { curvedTextCentredOn, curvedTextCircleCentre, curvedTextPatch, MAX_TEXT_LETTER_WIDTH, MAX_TEXT_SPACING, MIN_TEXT_LETTER_WIDTH, MIN_TEXT_SPACING } from "@/lib/textGeometry";
@@ -194,7 +195,7 @@ import { DEFAULT_INFILL_PERCENT, DEFAULT_WALLS, PRINT_MATERIAL_DENSITY, PRINT_MA
 import { matchingEdgeIds, sameNumberedEdgeIds } from "@/lib/edgeMatching";
 import { readEdgeModifierSettings, rememberEdgeModifierSetting, startingEdgeModifierAmount, type EdgeModifierSettings } from "@/lib/edgeModifierMemory";
 import { getEditorProfile, profileBooleanValue } from "@/lib/editorProfile";
-import { CAD_MODIFIER_MAX_SHARP_ANGLE, CAD_MODIFIER_REQUEST_TIMEOUT_MS, CAD_MODIFIER_PREPARE_TRIANGLE_LIMIT, cadModifierPrepareTimeoutMs, cadModifierTimeoutMessage, cadModifierSizeRefusal, cadModifierUserErrorMessage, cadModifierWorkerFailureMessage, cadModifierCandidateEdge, cadModifierPresetValues, cadModifierPreviewKey, defaultCadModifierTangentChain, rescueSharpAngleForEdges, selectableCadModifierEdge, type CadModifierRequestPhase } from "@/lib/cadModifierRuntime";
+import { CAD_MODIFIER_MAX_SHARP_ANGLE, CAD_WORKER_RESTARTED_MESSAGE, CAD_MODIFIER_REQUEST_TIMEOUT_MS, CAD_MODIFIER_PREPARE_TRIANGLE_LIMIT, cadModifierPrepareTimeoutMs, cadModifierTimeoutMessage, cadModifierSizeRefusal, cadModifierUserErrorMessage, cadModifierWorkerFailureMessage, cadModifierCandidateEdge, cadModifierPresetValues, cadModifierPreviewKey, defaultCadModifierTangentChain, rescueSharpAngleForEdges, selectableCadModifierEdge, type CadModifierRequestPhase } from "@/lib/cadModifierRuntime";
 import { cadFaceWall, toggledFaces } from "@/lib/cadFaceWall";
 import { isThinFace, thinFacesWith } from "@/lib/cadThinFaces";
 import { createCadPreviewQueue } from "@/lib/cadPreviewQueue";
@@ -261,7 +262,7 @@ import { finishingWasherFields, finishingWasherSizes, isFinishingWasherSize, isS
 import { NUT_POCKET_SIZE_ORDER, isNutPocketSize, nutPocketFields } from "@/lib/nutPocketSizes";
 import { importedShapeFromStl } from "@/lib/stlImport";
 import { THREE_MF_MEDIA_TYPE } from "@/lib/threemfExport";
-import { exportColorsAnswer, mergedColorTarget, shapesWithColorReplaced } from "@/lib/exportColors";
+import { exportColorScope, exportColorsAnswer, mergedColorTarget, shapesWithColorReplaced } from "@/lib/exportColors";
 import { importedShapeFromSvg, invalidSvgMeshReason } from "@/lib/svgImport";
 import { toSvgProjection, toSvgTopEdges, toSvgViewEdges, type SvgProjectionLayer } from "@/lib/svgExport";
 import { leaveGuardReleased } from "@/lib/leaveGuard";
@@ -277,6 +278,7 @@ import { createNoteId, normalizeNotes, NOTE_COUNT_LIMIT, NOTE_TEXT_LIMIT, refere
 import { findShapeInHistoryState } from "@/lib/historyRestore";
 import { noteAnchorFromWorld, notesAfterShapeChange, notesPinnedTo, notesPutBack } from "@/lib/noteAnchoring";
 import { noticeReportsLastChange, showsNotice } from "@/lib/noticeTiming";
+import { suppressHoverHints } from "@/lib/hoverHints";
 import { referencePointsForBox, unionReferenceBoxes, type ReferencePointSpot, type ReferencePosition } from "@/lib/referencePoints";
 import { normalizePlacementWorkplane, placementPatchForNewShape, restingPatchWithOwnTurn, placementWorkplaneCoordinates, placementWorkplaneFingerprint, placementWorkplaneHeight, placementWorkplaneFromSurface, placementWorkplaneIsBase, placementWorkplanePlateShift, placementWorkplanePoint, horizontalPlacementWorkplane, translationToWorkplaneOfPoints, type PlacementPoint, REVOLVE_REFERENCE_WORKPLANE, revolveBodyStandsUpright, revolveReferenceWorkplaneFor, type PlacementWorkplane } from "@/lib/placementWorkplane";
 import { localizedError } from "@/lib/userErrors";
@@ -3292,7 +3294,8 @@ async function withOpenWall(outer: WorkplaneShape, hollowed: WorkplaneShape, ope
   if ("tooMany" in cut) throw new Error(t("shell.openWallTooMany", { count: cut.tooMany, limit: SHELL_OPEN_WALL_MAX_CELLS }));
   const meshed = "positions" in cut ? splitShapeFromWorldPositions(hollowed, cut.positions, hollowed.id, hollowed.name) : null;
   if (!meshed) throw new Error(t("shell.openWallFailed"));
-  return canonicalizeShape({ ...meshed, ...(hollowed.transparent ? { transparent: true } : {}) });
+  // Its finish and its pivot go with it, as with the offset made as a mesh.
+  return canonicalizeShape(carryShapePivot(hollowed, { ...meshed, ...(hollowed.transparent ? { transparent: true } : {}), ...(hollowed.finish ? { finish: hollowed.finish } : {}) }));
 }
 
 export function LayerlingEditor({
@@ -3472,6 +3475,8 @@ export function LayerlingEditor({
       : Number.isFinite(initialPlacementElevation) ? initialPlacementElevation : 0;
   });
   const [workspaceSettings, setWorkspaceSettings] = useState<WorkplaneWorkspaceSettings>(() => normalizeWorkspaceSettings(initialWorkspace));
+  // Hover hints off (Discussion #2400): the browser's own title hints are taken away while the mouse is over them.
+  useEffect(() => (workspaceSettings.showHoverHints ? undefined : suppressHoverHints()), [workspaceSettings.showHoverHints]);
   const bedPrinter = printerPresetById(workspaceSettings.printer);
   const overhangs = useMemo(
     // Each body against the build plate it stands on (Discussion #456); with one plate, as before.
@@ -3594,6 +3599,8 @@ export function LayerlingEditor({
   // The pivot belongs to the selection it was set for; another selection
   // turns around its own centre again.
   const [rotationPivot, setRotationPivot] = useState<{ selectionKey: string; point: PivotPoint } | null>(null);
+  const rotationPivotStateRef = useRef(rotationPivot);
+  rotationPivotStateRef.current = rotationPivot;
   const [pivotPickMode, setPivotPickMode] = useState(false);
   const pivotPickModeRef = useRef(pivotPickMode);
   pivotPickModeRef.current = pivotPickMode;
@@ -3637,6 +3644,11 @@ export function LayerlingEditor({
   const [magnetPartner, setMagnetPartner] = useState<MagnetPartnerState>({ state: "none" });
   const magnetPartnerRunRef = useRef(0);
   const magnetPartnerTrianglesRef = useRef(new Map<string, { fingerprint: string; triangles: ArrayLike<number> }>());
+  const threadInsertOpen = threadInsertTool !== null;
+  useEffect(() => {
+    // The faces read for the magnet's partner are whole meshes: kept while the tool is open (clicking face after face), let go after.
+    if (!threadInsertOpen) magnetPartnerTrianglesRef.current.clear();
+  }, [threadInsertOpen]);
   const [threadInsertPreset, setThreadInsertPreset] = useState(THREAD_INSERT_DEFAULT);
   const [threadInsertDiameter, setThreadInsertDiameter] = useState("7");
   const [threadInsertLength, setThreadInsertLength] = useState("8");
@@ -3951,7 +3963,16 @@ export function LayerlingEditor({
   }, [sketchSelection, sketchTool, sketchActive]);
   const [edgeModifier, setEdgeModifier] = useState<EdgeModifierSession | null>(null);
   // `mode: "offset"` is the Offset tool (#919), which shares the hollow tool's state: `thickness` is then the distance.
+  /**
+   * Counts the times the Hollow or Offset panel opened, closed or turned into the other: a hollowing or offset that
+   * finishes after its panel was closed (another tool opened) is dropped, not laid into the design nobody waits on.
+   */
+  const shellRunRef = useRef(0);
   const [shellTool, setShellTool] = useState<{ mode?: "offset"; shrink?: boolean; sideways?: boolean; keepCopy?: boolean; thickness: number; openings: ShellOpenings; edges: ShellEdges; stack?: number; stackFoot?: ShellStackFoot | null; gridCells?: number; gridFit?: boolean; gridMagnets?: boolean; gridScrews?: boolean; gridColumns?: number; gridRows?: number; dividers?: ShellDividers | null; shelf?: number; shelfHeight?: number; shelfSlope?: boolean; shelfCount?: number; shelfSpacing?: number; openWall?: ShellOpenWall | null; busy: boolean; error: string | null } | null>(null);
+  const shellToolKind = shellTool ? (shellTool.mode ?? "hollow") : null;
+  useEffect(() => {
+    shellRunRef.current += 1;
+  }, [shellToolKind]);
   /**
    * The Hollow panel's preview (Discussion #1811): the body hollowed with the panel's settings, shown in the body's place
    * until Apply or Cancel. `fingerprint` is the body it was built from; a body changed since is shown as it is.
@@ -4103,6 +4124,9 @@ export function LayerlingEditor({
     };
     const createWorker = (warm: boolean) => {
       if (disposed) return null;
+      // What the old worker was still asked never answers now: said at once, or its caller (an AI command, a hollowing)
+      // would wait for ever, and the old request's time limit would later stop the new worker.
+      rejectPendingRequests(CAD_WORKER_RESTARTED_MESSAGE);
       cadModifierWorkerRef.current?.terminate();
       cadModifierKernelGateRef.current?.dispose();
       cadModifierKernelGateRef.current = null;
@@ -4427,6 +4451,9 @@ export function LayerlingEditor({
     projectInfoRef.current = { projectId: projectId ?? null, projectName, projectCreatedAt };
   }, [projectCreatedAt, projectId, projectName]);
 
+  // The editor closed: its merged group bodies go with it. (Another design opened lets go of them where it is loaded.)
+  useEffect(() => () => forgetGroupDisplayMeshes(), []);
+
   // The MCP bridge renames the project the way the pencil beside its name does (Discussion #1483).
   const onProjectNameChangeRef = useRef(onProjectNameChange);
   useEffect(() => {
@@ -4737,6 +4764,14 @@ export function LayerlingEditor({
   const exportHiddenCount = useMemo(() => exportTargetShapes.filter((shape) => shape.hidden).length, [exportTargetShapes]);
   // The colours of a 3MF in the order of the slicer's filaments, shown in the export window.
   const exportColors = useMemo(() => exportColorOrder(exportTargetShapes), [exportTargetShapes]);
+  // Only what changed is committed and told: a colour only locked or hidden bodies carry stays, and says why.
+  const commitExportColorChange = (next: WorkplaneShape[], from: string, to: string) => {
+    if (!next.some((shape, index) => shape !== shapesRef.current[index])) {
+      setNotice(t("status.objectLocked"));
+      return;
+    }
+    commitShapes(next, selectedIds, t("status.exportColorsMerged", { from, to }));
+  };
   const exportHolesOnly = useMemo(() => exportTargetShapes.length > 0 && exportTargetShapes.every((shape) => shape.hole), [exportTargetShapes]);
   const exportScopeLabel = exportSelectionScoped ? "selected" : "total";
   /**
@@ -5144,13 +5179,18 @@ export function LayerlingEditor({
     if (!projectId || !onProjectSnapshot || typeof window === "undefined") {
       return;
     }
-    const sceneKey = { projectId, fingerprint: projectShapesFingerprint(shapes) };
     // No picture on its card (never taken, or lost with a Docker container made again or a backup
     // brought back): count the open design as changed, so its picture is taken now.
     if (missingThumbnailProjectRef.current === projectId && !projectHydratingRef.current) {
       missingThumbnailProjectRef.current = null;
       lastProjectSnapshotRef.current = { projectId, fingerprint: "" };
     }
+    // Mid-drag in the same design no picture is taken whether the scene changed or not: the whole design is not written
+    // out for its fingerprint each frame of the drag only to be thrown away. The end of the drag runs this again.
+    if (projectInteractionActive && lastProjectSnapshotRef.current?.projectId === projectId && !projectHydratingRef.current) {
+      return;
+    }
+    const sceneKey = { projectId, fingerprint: projectShapesFingerprint(shapes) };
     if (lastProjectSnapshotRef.current?.projectId !== projectId || projectHydratingRef.current) {
       lastProjectSnapshotRef.current = sceneKey;
       return;
@@ -6274,6 +6314,7 @@ export function LayerlingEditor({
         revolve: sketchRevolveSettings,
         turn: sketchEditTurnRef.current,
         anchor: sketchEditAnchorRef.current,
+        switchedFrom: sketchOperationSwitchRef.current,
         savedAt: Date.now(),
       });
     };
@@ -6322,6 +6363,12 @@ export function LayerlingEditor({
     beginSketch(draft.operation, draft.profile, draft.editingId, draft.revolve as Partial<SketchRevolveSettings> | undefined, draft.workplane, null);
     sketchEditTurnRef.current = draft.turn;
     sketchEditAnchorRef.current = draft.anchor;
+    // A body's sketch switched to another kind stays switched (Antigravity, 04.12.2026): without it a flat body
+    // switched into a revolve was turned back on Finish and tilted. Drafts from before tell it by the body's own kind.
+    const editedBody = draft.editingId ? shapes.find((shape) => shape.id === draft.editingId) : undefined;
+    const ownOperation = editedBody ? sketchBodyOperation(editedBody) : null;
+    sketchOperationSwitchRef.current = draft.switchedFrom
+      ?? (ownOperation && ownOperation !== draft.operation ? { operation: ownOperation, workplane: draft.workplane } : null);
   }, [beginSketch, shapes, sketchActive, sketchDraftLoaded]);
 
   /**
@@ -7077,7 +7124,11 @@ export function LayerlingEditor({
 
   const finishSketch = useCallback(async () => {
     // Drawn on the plate for a turned body: back into the body's frame, which it keeps.
-    const turn = sketchEditTurnRef.current;
+    // A flat body switched to a revolve is not turned back: its turn lies in the plate, the revolve's profile stands up
+    // (radius and height), and turning that by the plate's angle tilts the body instead (Antigravity, 04.12.2026). The
+    // revolve is built as it was drawn and shown, and takes the old body's turn about its axis.
+    const intoRevolve = editingSketchShapeId !== null && sketchOperation === "revolve" && sketchOperationSwitchRef.current !== null && sketchOperationSwitchRef.current.operation !== "revolve";
+    const turn = intoRevolve ? null : sketchEditTurnRef.current;
     // The notes are not part of the body's sketch: they become the body's own.
     const { notes: sketchNotes, ...drawnProfile } = turn ? turnedSketchProfile(sketchProfile, turn, "toBody") : sketchProfile;
     const editedBody = editingSketchShapeId ? shapes.find((shape) => shape.id === editingSketchShapeId) ?? null : null;
@@ -7282,6 +7333,9 @@ export function LayerlingEditor({
       incomingNotes,
     );
     projectHydratingRef.current = true;
+    // Another design opened: the merged group bodies of the one before go, those of groups it has as well are kept.
+    // Here, before the new shapes are drawn, so no merge asked for by them is dropped.
+    if (projectChanged) forgetGroupDisplayMeshes(incoming);
     shapesRef.current = incoming;
     selectedIdsRef.current = [];
     notesRef.current = incomingNotes;
@@ -7813,6 +7867,42 @@ export function LayerlingEditor({
     commitShapes([...shapesRef.current, duplicate], [duplicate.id], t("status.duplicatedOne"));
   }, [commitShapes]);
 
+  /**
+   * A rotate handle dragged with Alt (#2403): the shapes go back to how they started, in the same step the copies
+   * are made from them with the turn the drag ended on, as Tinkercad does. The copies are selected.
+   */
+  const duplicateShapesRotated = useCallback((starts: WorkplaneShape[], rotated: Record<string, Partial<WorkplaneShape>>) => {
+    // Only the pose goes back, so what was changed on the shapes during the drag stays, and a shape deleted
+    // meanwhile stays gone.
+    const poseById = new Map(starts.map((shape) => [shape.id, {
+      x: shape.x, z: shape.z, elevation: shape.elevation, rotation: shape.rotation, rotationX: shape.rotationX, rotationZ: shape.rotationZ,
+    }]));
+    const current = shapesRef.current.map((shape) => {
+      const pose = poseById.get(shape.id);
+      return pose ? shapeWithInspectorPatch(shape, pose, false) : shape;
+    });
+    const takenNames = shapeNamesIn(current);
+    const duplicates = starts.flatMap((start) => {
+      const patch = rotated[start.id];
+      const base = current.find((entry) => entry.id === start.id);
+      if (!patch || !base) return [];
+      const copy = withCopyName(cloneWorkplaneShapeTreeWithFreshIds(base, "copy"), takenNames, copyNamePatterns());
+      return [shapeWithInspectorPatch(copy, patch, true)];
+    });
+    if (duplicates.length === 0) return;
+    smartDuplicateRef.current = null;
+    // The pivot set for several shapes goes with the copies, which are selected now (as for a pattern).
+    const pivotSet = rotationPivotStateRef.current;
+    if (pivotSet && pivotSet.selectionKey === selectedIdsRef.current.join("|")) {
+      setRotationPivot({ selectionKey: duplicates.map((shape) => shape.id).join("|"), point: pivotSet.point });
+    }
+    commitShapes(
+      [...current, ...duplicates],
+      duplicates.map((shape) => shape.id),
+      duplicates.length === 1 ? t("status.duplicatedOne") : t("status.duplicatedMany", { count: duplicates.length }),
+    );
+  }, [commitShapes]);
+
   /** Alt-drag: copies of the dragged shapes at the place they were dropped, selected like the drag was. */
   const duplicateShapesMoved = useCallback((
     ids: string[],
@@ -7958,7 +8048,8 @@ export function LayerlingEditor({
     setSelectedIds(nextSelection);
     setPlacementWorkplane(nextWorkplane);
     setPlacementElevation(nextElevation);
-    syncProjectShapes(nextShapes);
+    // Forced: a step that only took back a note or the workplane leaves the shapes as they were, and would not be saved.
+    syncProjectShapes(nextShapes, true);
     setNotice(modifierCancelled
       ? t("status.edgeCancelledUndo")
       : workplaneChanged ? t(placementWorkplaneIsBase(nextWorkplane) ? "status.undoWorkplaneBase" : "status.undoWorkplaneFace")
@@ -8004,7 +8095,8 @@ export function LayerlingEditor({
     setSelectedIds(nextSelection);
     setPlacementWorkplane(nextWorkplane);
     setPlacementElevation(nextElevation);
-    syncProjectShapes(nextShapes);
+    // Forced: a step that only took back a note or the workplane leaves the shapes as they were, and would not be saved.
+    syncProjectShapes(nextShapes, true);
     setNotice(modifierCancelled
       ? t("status.edgeCancelledRedo")
       : workplaneChanged ? t(placementWorkplaneIsBase(nextWorkplane) ? "status.redoWorkplaneBase" : "status.redoWorkplaneFace")
@@ -8631,10 +8723,12 @@ export function LayerlingEditor({
     cadModifierRequestRef.current = requestId;
     return new Promise<CadModifierWorkerResponse>((resolve, reject) => {
       const cancelTimer = cadModifierTimeout(() => {
-        if (!cadModifierPendingRef.current.has(requestId)) return;
+        // Answered, or the worker it went to was replaced meanwhile: this limit is not the new worker's.
+        if (!cadModifierPendingRef.current.has(requestId) || cadModifierWorkerRef.current !== worker) return;
         const pendingRequests = [...cadModifierPendingRef.current.values()];
         cadModifierPendingRef.current.clear();
         pendingRequests.forEach((pending) => pending.cancelTimer());
+        clearCadModifierWatchdog();
         cadModifierWorkerRef.current?.terminate();
         cadModifierWorkerRef.current = null;
         cadPreviewQueueRef.current.reset();
@@ -8658,7 +8752,7 @@ export function LayerlingEditor({
         reject(error instanceof Error ? error : new Error("The CAD worker rejected the request"));
       }
     });
-  }, [cadModifierTimeout]);
+  }, [cadModifierTimeout, clearCadModifierWatchdog]);
 
   const cancelEdgeModifier = useCallback(() => {
     invalidateCadModifierSession();
@@ -9327,7 +9421,8 @@ export function LayerlingEditor({
       if (projectInfoRef.current.projectId !== sourceProjectId || !current || projectShapesFingerprint([current]) !== sourceFingerprint) {
         throw new Error("The object or project changed while it was being hollowed; try again");
       }
-      return meshed ? canonicalizeShape({ ...meshed, ...(source.transparent ? { transparent: true } : {}) }) : null;
+      // The mesh keeps how the body looks and the point it turns about, as the kernel's way does.
+      return meshed ? canonicalizeShape(carryShapePivot(source, { ...meshed, ...(source.transparent ? { transparent: true } : {}), ...(source.finish ? { finish: source.finish } : {}) })) : null;
     };
     // A surface texture is a relief of triangles with no exact body behind it: the kernel spent 3 to 8 s on one of a few
     // hundred triangles before it gave up, so it goes the mesh way at once.
@@ -10957,6 +11052,7 @@ export function LayerlingEditor({
     }
     const { thickness, openings, edges } = shellTool;
     setShellTool((current) => current ? { ...current, busy: true, error: null } : current);
+    const run = shellRunRef.current;
     if (shellTool.mode === "offset") {
       const shrink = shellTool.shrink === true;
       const keepCopy = shellTool.keepCopy === true;
@@ -10967,6 +11063,8 @@ export function LayerlingEditor({
       void (async () => {
         const made: { target: WorkplaneShape; offset: WorkplaneShape; asMesh: boolean }[] = [];
         for (const one of targets) {
+          // The panel closed or another tool opened: the bodies still to come are not offset for nobody.
+          if (shellRunRef.current !== run) return made;
           try {
             const { shape: offset, asMesh } = await offsetShape(one, thickness, shrink, edges, keepCopy, shellTool.sideways === true);
             made.push({ target: one, offset, asMesh });
@@ -10980,6 +11078,8 @@ export function LayerlingEditor({
         return made;
       })()
         .then((results) => {
+          // The panel was closed (another tool opened) while the kernel worked: the offset nobody waits for is not laid in.
+          if (shellRunRef.current !== run) return;
           // A body changed, moved or removed while the others were being offset: nothing is replaced (all or nothing).
           const changedMeanwhile = results.some((entry) => {
             const now = shapesRef.current.find((candidate) => candidate.id === entry.target.id);
@@ -11007,6 +11107,8 @@ export function LayerlingEditor({
           setShellTool(null);
         })
         .catch((error: unknown) => {
+          // A run given up meanwhile says nothing in the panel opened since.
+          if (shellRunRef.current !== run) return;
           const message = error instanceof Error ? error.message : String(error);
           setShellTool((current) => current ? { ...current, busy: false, error: message } : current);
         });
@@ -11016,12 +11118,14 @@ export function LayerlingEditor({
     const key = shellPreviewKey(projectShapesFingerprint([target]), shellTool);
     void shellPreviewRunnerRef.current.request(key, () => hollowedWithTool(target, shellTool), { retryFailed: true })
       .then(async (modifiedShape) => {
+        if (shellRunRef.current !== run) return;
         if (!modifiedShape) {
           setShellTool((current) => current ? { ...current, busy: false } : current);
           return;
         }
         // A lid made for this body follows it: made again for the box as it is now, in the same step.
         const next = await withPartsRemade(shapesRef.current.map((candidate) => candidate.id === target.id ? modifiedShape : candidate), modifiedShape);
+        if (shellRunRef.current !== run) return;
         commitShapes(
           next.shapes,
           modifiedShape.id,
@@ -11031,6 +11135,7 @@ export function LayerlingEditor({
         setShellTool(null);
       })
       .catch((error: unknown) => {
+        if (shellRunRef.current !== run) return;
         const message = shellToolErrorText(error, target);
         setShellTool((current) => current ? { ...current, busy: false, error: message } : current);
       });
@@ -11186,17 +11291,19 @@ export function LayerlingEditor({
     const lidStillThere = () => projectInfoRef.current.projectId === sourceProjectId && shapesRef.current.some((candidate) => candidate.id === lid.id);
     commitShapes(placed, lid.id);
     setShellTool((current) => current ? { ...current, busy: true, error: null } : current);
+    // The lid is in the design and gets its walls whatever the panel does; only a panel opened since is left alone.
+    const run = shellRunRef.current;
     // A preview still at work comes back first: the CAD worker holds one body at a time.
     void shellPreviewRunnerRef.current.settled()
       .then(() => shellShape(lid, wall, "top", shellTool.edges, lid, undefined, { stack }))
       .then((made) => {
         if (lidStillThere()) commitShapes(shapesRef.current.map((candidate) => candidate.id === lid.id ? made : candidate), made.id, t("status.shelled", { size: Number(wall.toFixed(2)) }));
-        setShellTool(null);
+        if (shellRunRef.current === run) setShellTool(null);
       })
       .catch((error: unknown) => {
         const message = error instanceof Error ? localizedError(error.message) : String(error);
         if (lidStillThere()) commitShapes(shapesRef.current.filter((candidate) => candidate.id !== lid.id), shapesRef.current.some((candidate) => candidate.id === target.id) ? target.id : null);
-        setShellTool((current) => current ? { ...current, busy: false, error: message } : current);
+        if (shellRunRef.current === run) setShellTool((current) => current ? { ...current, busy: false, error: message } : current);
       });
   }, [commitShapes, selectedShape, selectedShapes.length, shellShape, shellTool]);
 
@@ -11813,6 +11920,10 @@ export function LayerlingEditor({
       stopSearching();
       // The tool is already opening again after a crash of the kernel and says so itself (#1970).
       if (edgeToolReopenedRef.current) return;
+      // Cancelled, opened anew or changed meanwhile (the worker restarted for that): the search nobody waits for any more
+      // does not put its error over what the tool says now.
+      const current = edgeModifierRef.current;
+      if (!current || cadModifierPrepareRef.current !== prepareId || searchKey(current) !== key) return;
       const raw = error instanceof Error ? error.message : String(error ?? "");
       setNotice(cadModifierUserErrorMessage(raw) ?? raw);
       return;
@@ -12608,6 +12719,8 @@ export function LayerlingEditor({
           let kept = magnetPartnerTrianglesRef.current.get(shape.id);
           if (!kept || kept.fingerprint !== fingerprint) {
             kept = { fingerprint, triangles: await faceReadPositionsOffThread(shape, controller.signal) };
+            // The tool closed meanwhile (a read on the page does not stop when asked): its faces are not kept.
+            if (controller.signal.aborted || run !== magnetPartnerRunRef.current) return;
             magnetPartnerTrianglesRef.current.set(shape.id, kept);
           }
           if (controller.signal.aborted || run !== magnetPartnerRunRef.current) return;
@@ -15616,9 +15729,10 @@ export function LayerlingEditor({
    * in front of it; its keys from before give way. A plate with clip notches keeps Swallowtail as it has it, its pieces
    * carry the notches on their cut sides too, and a clip for each pair of notches across a seam is laid out (behind the
    * keys, when it has Swallowtail as well). A plate with the GridFlock puzzle keeps Swallowtail as it has it, and its
-   * pieces join by the puzzle on their cut sides, with no clips. One undo step. The same code the MCP's gridfinitySplit uses.
+   * pieces join by the puzzle on their cut sides, with no clips. With `staggered` no seam of every other column lies in
+   * line with those of the columns beside it (Discussion #2242). One undo step. The same code the MCP's gridfinitySplit uses.
    */
-  const splitGridfinityPlate = useCallback(async (plateId: string) => {
+  const splitGridfinityPlate = useCallback(async (plateId: string, staggered: boolean) => {
     const fail = (message: string) => {
       setNotice(message, true);
       return { ok: false as const, message };
@@ -15628,7 +15742,7 @@ export function LayerlingEditor({
     if (plate.locked) return fail(t("status.objectLocked"));
     if (holdsShapeLock(plate)) return fail(t("status.shapeLockHeld", { name: displayShapeName(plate) }));
     const printer = printerPresetById(workspaceSettingsRef.current.printer);
-    const split = gridfinityPlateSplit({ ...plate, depth: shapeDepth(plate) }, printer);
+    const split = gridfinityPlateSplit({ ...plate, depth: shapeDepth(plate) }, printer, staggered);
     if (!printer || !split) return { ok: false as const, message: MCP_GRIDFINITY_SPLIT_NEEDS };
     const sourceFingerprint = projectShapesFingerprint(shapesRef.current);
     const sourceProjectId = projectInfoRef.current.projectId;
@@ -17509,7 +17623,7 @@ export function LayerlingEditor({
         }
         // The plate is gone after a split (#1388): its pieces come back as objects, their keys as parts.
         if (params.gridfinitySplit === true) {
-          const made = await splitGridfinityPlate(updated.id);
+          const made = await splitGridfinityPlate(updated.id, params.gridfinitySplitStaggered === true);
           return made.ok ? { objects: made.pieces.map(mcpShapeSummary), parts: [...made.keys, ...made.clips].map(mcpShapeSummary) } : { object: mcpShapeSummary(updated), parts: [], notPossible: [made.message] };
         }
         if (params.gridfinityKeys === true || params.gridfinityClips === true) {
@@ -18461,7 +18575,9 @@ export function LayerlingEditor({
         const requestedIds = mcpObjectIds(params.ids);
         const ids = requestedIds.length ? requestedIds : selectedIdsRef.current;
         const selectedForAlign = currentShapes().filter((shape) => ids.includes(shape.id));
-        if (selectedForAlign.length < 2) throw new Error("Select at least two objects to align");
+        // With the plate as the reference one object is enough, as in the align tool: the plate is the second.
+        const toPlate = params.anchorId === "plate";
+        if (selectedForAlign.length < (toPlate ? 1 : 2)) throw new Error(toPlate ? "Select at least one object to align to the plate" : "Select at least two objects to align");
         const validIds = selectedForAlign.map((shape) => shape.id);
         const requestedAnchorId = params.anchorId === "plate" ? ALIGN_PLATE_ID : typeof params.anchorId === "string" ? params.anchorId : null;
         const anchorId = effectiveAlignmentAnchorId(selectedForAlign, requestedAnchorId);
@@ -22095,6 +22211,9 @@ export function LayerlingEditor({
       placementElevation,
       placementWorkplane,
       sketchPlacementWorkplane: placementWorkplane,
+      // As the autosave packs it: its deflated meshes are kept by level, so the snapshot takes them as they are instead of
+      // deflating each again and pushing the autosave's out of the kept ones. Level 1 is about 1 % larger than 6.
+      compressionLevel: 1,
     }), async (bytes) => {
       packed.bytes = bytes;
     });
@@ -24135,7 +24254,7 @@ export function LayerlingEditor({
           onGridfinityKeys={selectedShapes.length === 1 && selectedShape?.kind === "gridfinity" && selectedShape.gridfinitySwallowtail === true && !historyViewState ? () => void makeSwallowtailKeys(selectedShape.id) : undefined}
           onPattiesSvg={selectedShapes.length === 1 && selectedShape?.kind === "patties" ? () => void downloadTextFile(projectExportFileName(selectedShape.name, "svg"), pattiesSvg(pattiesPlanOfShape(selectedShape, shapeWidth(selectedShape), shapeDepth(selectedShape))), "image/svg+xml;charset=utf-8") : undefined}
           onBoltSplit={selectedShapes.length === 1 && selectedShape && boltSplitFits(selectedShape) && !historyViewState ? (pins, filament) => void splitBoltForPrint(selectedShape.id, { pins, filament }) : undefined}
-          onGridfinitySplit={selectedShapes.length === 1 && selectedShape?.kind === "gridfinity" && !historyViewState ? () => void splitGridfinityPlate(selectedShape.id) : undefined}
+          onGridfinitySplit={selectedShapes.length === 1 && selectedShape?.kind === "gridfinity" && !historyViewState ? (staggered) => void splitGridfinityPlate(selectedShape.id, staggered) : undefined}
           onGridfinityClips={selectedShapes.length === 1 && selectedShape?.kind === "gridfinity" && selectedShape.gridfinityClipNotches === true && !historyViewState ? (count: number) => void makeGridfinityClips(selectedShape.id, count) : undefined}
           onLayerText={selectedShapes.length === 1 && offersTextLayers(selectedShape) ? layerSelectedText : undefined}
           onTextTags={selectedShapes.length === 1 && offersTextLayers(selectedShape) ? makeTextTags : undefined}
@@ -24155,6 +24274,7 @@ export function LayerlingEditor({
           onUpdateShape={updateShape}
           onDuplicateShapeAt={duplicateShapeAt}
           onDuplicateShapesMoved={duplicateShapesMoved}
+          onDuplicateShapesRotated={duplicateShapesRotated}
           notes={historyViewState ? historyViewState.notes : notes}
           notesVisible={notesVisible}
           noteCount={notes.length}
@@ -24272,7 +24392,7 @@ export function LayerlingEditor({
           onClose={closeShapeContextMenu}
         />
       ) : null}
-      <AppFooter variant="editor" version={LYL_CREATED_WITH_VERSION} onBugReport={() => void saveBugReport()} />
+      <AppFooter variant="editor" showHoverHints={workspaceSettings.showHoverHints} version={LYL_CREATED_WITH_VERSION} onBugReport={() => void saveBugReport()} />
       {historyViewState && toolbarMode === "geometry" ? (
         <HistoryViewOverlay
           index={historyViewState.index}
@@ -25097,12 +25217,14 @@ export function LayerlingEditor({
           exportColors={exportColors}
           onMergeExportColors={historyViewState ? undefined : (a, b) => {
             // Two colours nearly alike become the one more bodies and strokes carry: one filament instead of two.
-            const { from, to } = mergedColorTarget(shapesRef.current, a, b);
-            commitShapes(shapesWithColorReplaced(shapesRef.current, from, to), selectedIds, t("status.exportColorsMerged", { from, to }));
+            // Only in the bodies the export takes (the selection, when it is scoped to it), none locked or hidden.
+            const scope = exportColorScope(exportTargetShapes);
+            const { from, to } = mergedColorTarget(exportTargetShapes, a, b, shapesRef.current.filter(scope));
+            commitExportColorChange(shapesWithColorReplaced(shapesRef.current, from, to, scope), from, to);
           }}
           onReplaceExportColor={historyViewState ? undefined : (from, to) => {
             // Any two colours as one, the first given up for the second (Discussion #2210).
-            commitShapes(shapesWithColorReplaced(shapesRef.current, from, to), selectedIds, t("status.exportColorsMerged", { from, to }));
+            commitExportColorChange(shapesWithColorReplaced(shapesRef.current, from, to, exportColorScope(exportTargetShapes)), from, to);
           }}
           estimateShapes={exportTargetShapes}
           onEstimatePrint={exportSolidVolumeOffThread}

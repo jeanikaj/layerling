@@ -85,6 +85,7 @@ import { displayShapeName, libraryAssetCustomization, libraryAssetTurnX, makeSha
 import { getPrinterPlay, withPrinterPlay } from "@/lib/printerPlay";
 import { planarFaceCentre } from "@/lib/faceCentre";
 import { footprintFollowerPatch, scaledHorizontalShapePatch } from "@/lib/scaleByPercent";
+import { boxFrameHeightFollowerPatch } from "@/lib/boxFrame";
 import { displayYTurn, insideZ } from "@/lib/displayAxes";
 import { boundsInsideRect, marqueeMode } from "@/lib/marqueeSelection";
 import { slicerLeftTurn } from "@/lib/cameraMouseButtons";
@@ -317,8 +318,8 @@ type WorkplaneViewportProps = {
    */
   shellWalls?: { source: ShellWallsSource; onWallsChange: (walls: ShellWallsSource["walls"]) => void; onScoopsChange: (scoops: ShellWallsSource["scoops"]) => void } | null;
   onPattiesSvg?: () => void;
-  /** Splits the selected baseplate into plates that fit the printer (#1388). */
-  onGridfinitySplit?: () => void;
+  /** Splits the selected baseplate into plates that fit the printer (#1388), the seams staggered or not (Discussion #2242). */
+  onGridfinitySplit?: (staggered: boolean) => void;
   onBoltSplit?: (pins: boolean, filament: boolean) => void;
   /** Lays so many clips out in front of the selected baseplate, for its clip notches; 0 takes them away. */
   onGridfinityClips?: (count: number) => void;
@@ -368,6 +369,11 @@ type WorkplaneViewportProps = {
     delta: { dx: number; dz: number; delevation: number },
     origins?: Record<string, { x: number; z: number; elevation: number }>,
   ) => void;
+  /**
+   * A rotate handle dragged with Alt (#2403): the shapes stood in for the copies, so they go back to `starts` and
+   * the copies are made from them with the turn in `rotated`.
+   */
+  onDuplicateShapesRotated?: (starts: WorkplaneShape[], rotated: Record<string, Partial<WorkplaneShape>>) => void;
   notes?: WorkplaneNote[];
   notesVisible?: boolean;
   /** The note buttons of the camera bar: put a note, show or hide them all (Stefan, 31.10.2026: they moved here from Manage). */
@@ -581,7 +587,7 @@ function patchWithKeptProportions(
   const depthStep = factor * shapeDepth(shape) / Math.max(MIN_SHAPE_SIZE, shapeDepth(draft));
   const heightStep = factor * shape.height / Math.max(MIN_SHAPE_SIZE, draft.height);
   // A cone's top radius, a pyramid's top face and a lean the typed measure left as they were follow by the same factor.
-  const followers = Object.fromEntries(Object.entries(footprintFollowerPatch(shape, factor, factor)).filter(([key]) => !(key in patch)));
+  const followers = Object.fromEntries(Object.entries({ ...footprintFollowerPatch(shape, factor, factor), ...boxFrameHeightFollowerPatch(shape, draft.height) }).filter(([key]) => !(key in patch)));
   const horizontal = Math.abs(widthStep - 1) > 1e-6 || Math.abs(depthStep - 1) > 1e-6
     ? { ...patch, ...scaledHorizontalShapePatch(draft, widthStep, depthStep), ...followers }
     : Object.keys(followers).length ? { ...patch, ...followers } : patch;
@@ -2020,6 +2026,7 @@ export function WorkplaneViewport({
   onUpdateShape,
   onDuplicateShapeAt,
   onDuplicateShapesMoved,
+  onDuplicateShapesRotated,
   notes = EMPTY_NOTES,
   notesVisible = true,
   onNoteTool,
@@ -2615,6 +2622,14 @@ export function WorkplaneViewport({
   const paintCursorRef = useRef<THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null>(null);
   const paintCursorAtRef = useRef<{ x: number; y: number; pressure: number | null } | null>(null);
   const paintCursorFrameRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      // A frame still asked for when the view goes would place the cursor in a scene already let go.
+      if (paintCursorFrameRef.current !== null) cancelAnimationFrame(paintCursorFrameRef.current);
+      paintCursorFrameRef.current = null;
+    },
+    [],
+  );
   // The height band shows as a see-through ring round the body at the pointer's height, as tall as the band.
   const paintBandRef = useRef<THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial> | null>(null);
   const placePaintCursor = useCallback((at: { x: number; y: number; pressure: number | null } | null) => {
@@ -5527,7 +5542,7 @@ export function WorkplaneViewport({
         liftHandlePoint,
         liftStartValue,
         // Alt copies with the lift arrow (#865) and with the arrows that slide sideways (#2302), as a drag of the body does.
-        duplicate: (kind === "lift" || kind === "slide") && event.altKey && state ? beginLiftDuplicate(state, frame.ids) : undefined,
+        duplicate: (kind === "lift" || kind === "slide" || kind === "rotate") && event.altKey && state ? beginLiftDuplicate(state, frame.ids) : undefined,
         slideSnap,
         resizeSnap,
         rotationAxisVector: kind === "rotate" ? axisVector : undefined,
@@ -6045,6 +6060,7 @@ export function WorkplaneViewport({
           fine: shiftKey && insideSnapWheel,
         });
       }
+      if (transform.duplicate && Math.abs(delta) <= 0.0005) transform.duplicate.rotated = undefined;
       transform.items.forEach((item) => {
         const nextQuaternion = rotationDelta.clone().multiply(item.startQuaternion);
         const patch: Partial<WorkplaneShape> = rotationPatchFromQuaternion(nextQuaternion);
@@ -6063,6 +6079,8 @@ export function WorkplaneViewport({
           patch.z = nextCenter.z;
           patch.elevation = clamp(nextCenter.y - item.startShape.height / 2, MIN_ELEVATION, MAX_ELEVATION);
         }
+        // A turn that ends back at 0° makes no copy, as a body drag that ends where it began (#2403).
+        if (transform.duplicate && Math.abs(delta) > 0.0005) (transform.duplicate.rotated ??= {})[item.id] = patch;
         onUpdateShape(item.id, patch);
       });
       return true;
@@ -6139,6 +6157,16 @@ export function WorkplaneViewport({
   const settleTransformDuplicate = useCallback((transform: TransformDragState) => {
     if (!transform.duplicate) return;
     transform.duplicate.standIns.forEach((standIn) => standIn.removeFromParent());
+    if (transform.kind === "rotate") {
+      // The turned shapes stood in for the copies (#2403): they go back, the copies keep the turn.
+      const rotated = transform.duplicate.rotated;
+      // Without a turn left the shapes already stand as they began, so nothing is written back: a full write
+      // would rebuild a sketch body or be refused on a locked shape.
+      if (rotated && Object.keys(rotated).length > 0 && onDuplicateShapesRotated) {
+        onDuplicateShapesRotated(transform.items.map((item) => item.startShape), rotated);
+      }
+      return;
+    }
     // The way shown belongs to the shapes, which go back; typing it would move the original, so it goes, as
     // after a copy dragged by the body.
     clearMoveDimensions();
@@ -6157,7 +6185,7 @@ export function WorkplaneViewport({
     }
     // Back where it started: no copy, and the shapes stand where they were.
     transform.items.forEach((item) => onUpdateShape(item.id, origins[item.id]));
-  }, [clearMoveDimensions, onDuplicateShapesMoved, onUpdateShape]);
+  }, [clearMoveDimensions, onDuplicateShapesMoved, onDuplicateShapesRotated, onUpdateShape]);
 
   const finishTransform = useCallback((event: ReactPointerEvent<Element>) => {
     const transform = transformRef.current;
@@ -6167,7 +6195,13 @@ export function WorkplaneViewport({
     if (event.currentTarget.hasPointerCapture(transform.pointerId)) {
       event.currentTarget.releasePointerCapture(transform.pointerId);
     }
-    const bakeRotatedShapes = transform.kind === "rotate" && transform.hasMoved ? transform.ids : [];
+    // A cancelled Alt drag makes no copy (#2403).
+    if (event.type === "pointercancel" && transform.duplicate) {
+      cancelActiveDragRef.current();
+      return;
+    }
+    // A turn with Alt is made on the copies, which the editor bakes itself (#2403).
+    const bakeRotatedShapes = transform.kind === "rotate" && transform.hasMoved && !transform.duplicate ? transform.ids : [];
     settleTransformDuplicate(transform);
     if (transform.kind === "lift") {
       setPinnedMeasureKey(getElevationMeasureKey(transformOverlayRef.current));
@@ -6371,10 +6405,11 @@ export function WorkplaneViewport({
         const deltaY = (shape.height - nextValue) / 2;
         return {
           height: nextValue,
+          ...boxFrameHeightFollowerPatch(shape, nextValue),
           elevation: cleanNearZero(clamp((shape.elevation ?? 0) + deltaY, MIN_ELEVATION, MAX_ELEVATION), 0.0005),
         };
       } else {
-        return patchWithResizeAnchor(shape, kept({ height: nextValue }, axis), axis, anchor);
+        return patchWithResizeAnchor(shape, kept({ height: nextValue, ...boxFrameHeightFollowerPatch(shape, nextValue) }, axis), axis, anchor);
       }
     }
   }, []);
@@ -9237,6 +9272,17 @@ export function WorkplaneViewport({
         if (event.currentTarget.hasPointerCapture(transform.pointerId)) {
           event.currentTarget.releasePointerCapture(transform.pointerId);
         }
+        // The overlay is gone (Delete, ungroup) and no copy is made: the stand-in pictures go (#2403).
+        transform.duplicate?.standIns.forEach((standIn) => standIn.removeFromParent());
+        if (transform.duplicate && transform.hasMoved) {
+          // The shapes that are left stood in for the copies: back to where they began (#2403).
+          clearMoveDimensions();
+          transform.items.forEach((item) => onUpdateShape(item.id, {
+            x: item.startShape.x, z: item.startShape.z, elevation: item.startShape.elevation,
+            rotation: item.startShape.rotation, rotationX: item.startShape.rotationX, rotationZ: item.startShape.rotationZ,
+          }));
+        }
+        setPinnedRotationWheelView(null);
         if (transform.kind === "lift") {
           setPinnedMeasureKey(getElevationMeasureKey(transformOverlayRef.current));
           settleLiftMoveDimension();
@@ -10597,7 +10643,7 @@ export function WorkplaneViewport({
       {viewScrollbarsOn && !pickOnly ? <ViewScrollbars threeRef={threeRef} /> : null}
       {/* An empty design says where to start, and that a tool can be found by its name (31.10.2026). */}
       {shapes.length === 0 && !pickOnly ? <p className="workplane-empty-hint">{t("editor.emptyHint")}</p> : null}
-      {secondViewWindow ? <SecondViewWindow popup={secondViewWindow} threeRef={threeRef} projectId={projectId} getSelectedIds={getSelectedIds} onClosed={closeSecondView} /> : null}
+      {secondViewWindow ? <SecondViewWindow popup={secondViewWindow} showHoverHints={workspace.showHoverHints} threeRef={threeRef} projectId={projectId} getSelectedIds={getSelectedIds} onClosed={closeSecondView} /> : null}
 
       {viewBars.viewBar ? (
       <div

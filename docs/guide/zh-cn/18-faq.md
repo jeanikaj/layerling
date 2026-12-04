@@ -16,7 +16,7 @@ contents: questions
 
 ### 我的设计不见了。怎么回事？
 
-设计只存在于一台电脑上的一个浏览器里。如果浏览器中该页面的数据被清除，设计就没有了；在另一个浏览器或另一台电脑上也看不到它们。Mac、iPhone 和 iPad 上的 Safari 会在七天未访问页面后删除其数据，除非 layerling 已安装为应用。如果你有备份，起始页上的 {{ui:dashboard.restoreBackup}} 可以把设计连同文件夹和图片一起找回来。
+设计只存在于一台电脑上的一个浏览器里。如果浏览器中该页面的数据被清除，设计就没有了；在另一个浏览器或另一台电脑上也看不到它们。Mac、iPhone 和 iPad 上的 Safari 会在七天未访问页面后删除其数据，除非 layerling 已安装为应用。如果你有备份，起始页上的 {{ui:dashboard.restoreBackup}} 可以把设计连同文件夹和图片一起找回来。 如果设计的卡片还在，但内容已经不见了，layerling 不会把它作为空白设计打开，这样就不会有空白内容覆盖保存；请用 {{ui:dashboard.restoreBackup}} 或 {{ui:backups.title}} 找回。
 
 更多：[你的设计，你的备份](chapter:files-and-saving#your-designs-your-backup)
 
@@ -255,6 +255,12 @@ SVG 导入后是一个高 4 mm 的草图实体，它的点可以在草图模式�
 多色 SVG 导入后每种颜色是一个实体，所以无法一次为所有实体设置填充。选中它的所有部分，点击视图栏中的 {{ui:camera.sketchFromOutline}}：从上方看到的整体轮廓会成为一个新草图，{{ui:sketch.finishSketch}} 将它变成实体。在它的属性中，{{ui:prop.sketchSilhouette}} 去掉孔，{{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} 把它变成外轮廓线。彩色部分保持不变。
 
 更多：[导入](chapter:files-and-saving#importing)
+
+### 怎样把导入的空心模型变成实心？
+
+带壁厚、内部为空导出的模型由两层表面组成：外壳和内壳。选中模型，点击 {{ui:inspector.separateParts}}（右键菜单里也有）：内壳就会变成一个独立的实体。选中它并删除，外壳就作为实心实体保留下来。不需要做切割。
+
+更多：[分离部件](chapter:solids-and-holes#separating-parts)
 
 ## 圆角与倒角
 

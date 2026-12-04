@@ -18,6 +18,7 @@ import { SHELF_NEEDS_TOP_MESSAGE, shellShelvesSolid, shellSideShelvesSolid } fro
 import { DEFAULT_SHELL_SHELF_HEIGHT, clampShellShelfHeight, shellShelfEntry, shellShelfLevels } from "@/lib/shellShelfLimits";
 import { shellOpenSides } from "@/lib/shellLimits";
 import { offsetTorusRadii, torusSolid } from "@/lib/cadTorus";
+import { boxFrameSolid } from "@/lib/cadBoxFrame";
 import { CANNOT_OFFSET_MESSAGE, offsetSolid, offsetSolidSideways, orientedFaceNormal, shellLoftByCavity, shellSolid, shellThreadByCore, threadShellCoreOf, type ThreadShellCore } from "@/lib/cadShell";
 import { chamfilletSolid } from "@/lib/cadChamfillet";
 import { chamferDistAngleFromSharedFaces } from "@/lib/cadChamferReference";
@@ -233,10 +234,12 @@ function reconstructPrimitiveSolid(cad: OcctKernel, primitive: CadModifierPrimit
     if (![width, depth, height].every((value) => Number.isFinite(value) && value > 0)) {
       throw new Error("The selected primitive has invalid dimensions");
     }
-    solid = cad.makeBoxFromCorners(
-      { x: -width / 2, y: 0, z: -depth / 2 },
-      { x: width / 2, y: height, z: depth / 2 },
-    );
+    solid = primitive.frame
+      ? boxFrameSolid(cad, width, depth, height, primitive.frame)
+      : cad.makeBoxFromCorners(
+        { x: -width / 2, y: 0, z: -depth / 2 },
+        { x: width / 2, y: height, z: depth / 2 },
+      );
   } else if (primitive.kind === "cylinder") {
     const radius = primitive.radius;
     const height = primitive.height;
@@ -265,7 +268,7 @@ function reconstructPrimitiveSolid(cad: OcctKernel, primitive: CadModifierPrimit
     }
     solid = cad.makeSphere(radius);
   } else if (primitive.kind === "torus") {
-    solid = torusSolid(cad, primitive.majorRadius, primitive.minorRadius);
+    solid = torusSolid(cad, primitive.majorRadius, primitive.minorRadius, primitive.sectionAngle, primitive.cavityRadius, primitive.ringAngle);
   } else {
     throw new Error(`Unsupported CAD primitive: ${(primitive as { kind: string }).kind}`);
   }
@@ -334,6 +337,8 @@ function plainTorusOf(parts: CadModifierMeshPart[]) {
   if (parts.length !== 1) return null;
   const primitive = parts[0].primitive;
   if (primitive?.kind !== "torus" || parts[0].profile) return null;
+  // Part of a tube or a hollow tube is no plain torus: its offset is left to the kernel's own offset.
+  if (primitive.sectionAngle !== undefined || primitive.ringAngle !== undefined || primitive.cavityRadius !== undefined) return null;
   const transform = primitive.transform;
   if (transform && (transform.length !== 12 || cadTransformRequiresGeneralTransform(transform))) return null;
   const scale = transform ? Math.hypot(transform[0], transform[4], transform[8]) : 1;
@@ -629,28 +634,39 @@ function flatRebuiltMeshSolid(cad: OcctKernel, part: CadModifierMeshPart) {
   if (part.positions && part.indices && part.indices.length / 3 <= PLANAR_FACE_TRIANGLE_LIMIT) {
     try {
       const flat = planarMeshFaces(cad, part.positions, part.indices);
-      // The face counts are handles too: counted and let go, the session keeps only the solid it goes on with.
-      const plainFaces = flat && plain !== null ? faceCount(cad, plain) : 0;
-      if (flat && (plain === null || plainFaces > flat.faceCount)) {
+      if (flat) {
         try {
-          for (const tolerance of [1e-6, 1e-5, 1e-4]) {
-            let candidate = cad.sewAndSolidify(flat.faces, tolerance);
-            candidate = cad.fixShape(candidate);
-            if (cad.isSolid(candidate)) candidate = cad.healSolid(candidate, tolerance);
-            candidate = cad.fixFaceOrientations(candidate);
-            candidate = cad.removeDegenerateEdges(candidate);
-            candidate = cad.unifySameDomain(candidate);
-            if (cad.isSolid(candidate) && cadShapeIsValid(cad, candidate) && (plain === null || faceCount(cad, candidate) < plainFaces)) {
-              if (plain !== null) releaseHandles(cad, [plain]);
-              return candidate;
+          // The face counts are handles too: counted and let go, the session keeps only the solid it goes on with.
+          const plainFaces = plain !== null ? faceCount(cad, plain) : 0;
+          if (plain === null || plainFaces > flat.faceCount) {
+            for (const tolerance of [1e-6, 1e-5, 1e-4]) {
+              let candidate: ShapeHandle | null = cad.sewAndSolidify(flat.faces, tolerance);
+              try {
+                // Each step gives a new handle: the one before is let go, or up to fifteen bodies stay for the session.
+                const step = (next: ShapeHandle) => {
+                  if (next !== candidate && candidate !== null) releaseHandles(cad, [candidate]);
+                  candidate = next;
+                };
+                step(cad.fixShape(candidate));
+                if (cad.isSolid(candidate)) step(cad.healSolid(candidate, tolerance));
+                step(cad.fixFaceOrientations(candidate));
+                step(cad.removeDegenerateEdges(candidate));
+                step(cad.unifySameDomain(candidate));
+                if (cad.isSolid(candidate) && cadShapeIsValid(cad, candidate) && (plain === null || faceCount(cad, candidate) < plainFaces)) {
+                  const made: ShapeHandle = candidate;
+                  candidate = null;
+                  if (plain !== null) releaseHandles(cad, [plain]);
+                  return made;
+                }
+              } finally {
+                // Refused, or a step that threw (the plain solid stays then): this tolerance's body goes.
+                if (candidate !== null) releaseHandles(cad, [candidate]);
+              }
             }
-            releaseHandles(cad, [candidate]);
           }
         } finally {
           releaseHandles(cad, flat.faces);
         }
-      } else if (flat) {
-        releaseHandles(cad, flat.faces);
       }
     } catch (error) {
       if (isFatalKernelFault(error)) throw error;
@@ -1042,6 +1058,10 @@ function verwirfKernel(cad: OcctKernel | null) {
   edgeInfos = [];
   faceHandles = [];
   faceOwners = [];
+  threadShellCore = null;
+  offsetTorus = null;
+  // The body's meshes go with the kernel: only a size search that restarts it keeps them, and puts them back.
+  lastPrepare = null;
 }
 
 // Testing each edge alone costs one kernel call per edge, on a heavy body a
@@ -1293,6 +1313,7 @@ async function largestWorkingAmount(request: Extract<CadModifierWorkerRequest, {
       const fresh = await kernel();
       halter.cad = fresh;
       prepareSession(fresh, prepared);
+      lastPrepare = prepared;
       if (edgeHandles.length !== edgeCount) throw new Error("The body came back with other edges");
     },
   );
@@ -1602,13 +1623,34 @@ async function bearbeiteAnfrage(request: CadModifierWorkerRequest, halter: { cad
       ])],
     );
   } finally {
-    componentResults.forEach((component) => activeCad.release(component));
-    if (result !== null && componentResults.length > 1) activeCad.release(result);
+    // One let go already (a mesh treatment frees its copies before it fails) must not hide the error, nor keep the rest.
+    for (const component of componentResults) {
+      try {
+        activeCad.release(component);
+      } catch {
+        // Let go before.
+      }
+    }
+    try {
+      if (result !== null && componentResults.length > 1) activeCad.release(result);
+    } catch {
+      // Let go before.
+    }
     releaseSince(activeCad, mark);
   }
 }
 
-self.onmessage = async (event: MessageEvent<CadModifierWorkerRequest>) => {
+// One request after the other: while one waits (for a fresh kernel after a crash in the size search) the next would
+// prepare another body under it, and the waiting one would then put its old body back over that.
+let requestChain: Promise<void> = Promise.resolve();
+
+self.onmessage = (event: MessageEvent<CadModifierWorkerRequest>) => {
+  requestChain = requestChain.then(() => handleMessage(event)).catch(() => undefined);
+  // Handed back, so a caller that awaits the message (the perf and e2e tests) waits for its answer.
+  return requestChain;
+};
+
+async function handleMessage(event: MessageEvent<CadModifierWorkerRequest>) {
   // Loaded ahead, so the first tool does not wait for the 21 MB download (#1612).
   if (isWarmKernelMessage(event.data)) {
     try {
@@ -1683,6 +1725,6 @@ self.onmessage = async (event: MessageEvent<CadModifierWorkerRequest>) => {
   // A scoop keeps the kernel's own words, which the panel translates, and marks the edges that refuse alone as well.
   const failedEdgeIds = (kernelRefused || rawMessage.includes("filletConcave:")) && error instanceof EdgeTreatmentError ? error.failedEdgeIds : undefined;
   post({ type: "error", requestId: request.requestId, message, ...(failedEdgeIds ? { failedEdgeIds } : {}) });
-};
+}
 
 export {};

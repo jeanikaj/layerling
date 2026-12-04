@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PATTIES, PATTIES_PRESETS, normalizePatties, pattiesPlan, pattiesSettingsProblem, type PattiesLoop, type PattiesPoint } from "@/lib/pattiesPattern";
-import { PATTIES_MOTIFS, PATTIES_READY_MOTIFS, pattiesMotifOutlines } from "@/lib/pattiesMotifShapes";
+import { PATTIES_MOTIFS, PATTIES_READY_MOTIFS, pattiesMotifFromRings, pattiesMotifOutlines } from "@/lib/pattiesMotifShapes";
 
 /**
  * Discussion #2055: the motif pattern offers a hexagon and a star as ready figures, so a plate of hexagons or stars
@@ -16,6 +16,24 @@ function pointToEdge(p: PattiesPoint, a: PattiesPoint, b: PattiesPoint) {
 
 /** The least distance between two loops that do not cross. */
 function loopDistance(first: PattiesLoop, second: PattiesLoop) {
+  // Loops that cross, or lie one inside the other, are no distance apart.
+  const side = (a: PattiesPoint, b: PattiesPoint, p: PattiesPoint) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  const inside = (p: PattiesPoint, loop: PattiesLoop) => {
+    let in_ = false;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i, i += 1) {
+      const a = loop[i], b = loop[j];
+      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) in_ = !in_;
+    }
+    return in_;
+  };
+  for (let i = 0; i < first.length; i += 1) {
+    const a = first[i], b = first[(i + 1) % first.length];
+    for (let j = 0; j < second.length; j += 1) {
+      const c = second[j], d = second[(j + 1) % second.length];
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return 0;
+    }
+  }
+  if (inside(first[0], second) || inside(second[0], first)) return 0;
   let least = Infinity;
   for (let i = 0; i < first.length; i += 1) {
     const a = first[i], b = first[(i + 1) % first.length];
@@ -74,6 +92,57 @@ describe("Patties: the hexagon and the star as ready motifs (Discussion #2055)",
         }
       }
     }
+  });
+
+  it("stand exactly a bar from their neighbours at the closest point, as the diamonds do (#2415)", () => {
+    // A ready figure used to be fitted into a circle, so a hexagon at the thinnest bar left a gap of about 1.7 mm
+    // along its flat sides. Now the closest distance between two figures is the bar, whatever the figure.
+    for (const motif of ["hexagon", "star"] as const) {
+      for (const gap of [0.4, 1.6]) {
+        const { figures } = plan(motif, { layout: "straight", gap });
+        let closest = Infinity;
+        for (let i = 0; i < figures.length; i += 1) {
+          for (let j = i + 1; j < figures.length; j += 1) closest = Math.min(closest, loopDistance(figures[i], figures[j]));
+        }
+        expect(closest, `${motif} ${gap}`).toBeGreaterThan(gap - 1e-6);
+        expect(closest, `${motif} ${gap}`).toBeLessThan(gap + 1e-3);
+      }
+    }
+    // Neighbours in a row of hexagons touch along flat sides: every pair of neighbours is a bar apart, not only the
+    // closest pair on the plate.
+    const { figures } = plan("hexagon", { layout: "straight", gap: 0.4 });
+    const near = figures.flatMap((a, i) => figures.slice(i + 1).map((b) => loopDistance(a, b))).filter((d) => d < 2);
+    for (const d of near) expect(d).toBeCloseTo(0.4, 3);
+  });
+
+  it("keep the bar for long figures, two separate parts and a figure in a figure, and are quick (Antigravity on #2415)", () => {
+    const ring = (points: [number, number][]) => points.map(([x, y]) => ({ x, y }));
+    const rect = (x0: number, y0: number, x1: number, y1: number) => ring([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+    const motifs = {
+      // A tall bar reaches past the first ring of neighbours.
+      bar: pattiesMotifFromRings([rect(-8, -100, 8, 100)], false)!,
+      // Two parts that pass each other at a larger size.
+      dots: pattiesMotifFromRings([rect(-95, -10, -75, 10), rect(75, -10, 95, 10)], false)!,
+      // A small part that would land inside the neighbour's large one.
+      disc: pattiesMotifFromRings([rect(-80, -50, 20, 50), rect(70, -8, 90, 8)], false)!,
+    };
+    for (const [name, motifLoops] of Object.entries(motifs)) {
+      for (const [turn, bulge, cutEdge] of [[0, 0, false], [60, 0, false], [0, 40, false], [60, 0, true]] as const) {
+        const { figures } = pattiesPlan(normalizePatties({ pattern: "motif", motif: "custom", motifLoops, count: 6, gap: 0.4, bulge, turn, cutEdge }), 80, 80);
+        expect(figures.length, name).toBeGreaterThan(2);
+        // Every two loops are compared, the parts of one figure too: they stay more than a bar apart here, and the
+        // plate's edge may drop single parts, so no fixed count of parts can tell the figures apart.
+        for (let i = 0; i < figures.length; i += 1) {
+          for (let j = i + 1; j < figures.length; j += 1) {
+            expect(loopDistance(figures[i], figures[j]), `${name} ${turn} ${bulge} ${cutEdge}`).toBeGreaterThan(0.4 - 1e-4);
+          }
+        }
+      }
+    }
+    // The heart is a ready figure with many points: the fit must not make a plate slow.
+    const started = performance.now();
+    pattiesPlan(normalizePatties({ pattern: "motif", motif: "heart", count: 6, gap: 0.4, bulge: 0 }), 80, 80);
+    expect(performance.now() - started).toBeLessThan(400);
   });
 
   it("stay figures of their own kind on a round plate, as raised and as sunk", () => {

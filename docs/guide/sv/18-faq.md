@@ -16,7 +16,7 @@ Mer: [Var dina designer bor](chapter:files-and-saving#var-dina-designer-bor)
 
 ### Mina designer är borta. Vad har hänt?
 
-Designer finns i en webbläsare på en dator. De är borta om webbläsarens data för sidan har rensats, och de syns inte i en annan webbläsare eller på en annan dator. Safari på Mac, iPhone och iPad raderar en sidas data efter sju dagar utan besök, om inte layerling är installerat som app. Har du en säkerhetskopia hämtar {{ui:dashboard.restoreBackup}} på startsidan tillbaka designerna, med deras mappar och bilder.
+Designer finns i en webbläsare på en dator. De är borta om webbläsarens data för sidan har rensats, och de syns inte i en annan webbläsare eller på en annan dator. Safari på Mac, iPhone och iPad raderar en sidas data efter sju dagar utan besök, om inte layerling är installerat som app. Har du en säkerhetskopia hämtar {{ui:dashboard.restoreBackup}} på startsidan tillbaka designerna, med deras mappar och bilder. Om ett designs kort finns kvar men innehållet är borta öppnar layerling det inte tomt, så att inget sparas över det; hämta tillbaka det med {{ui:dashboard.restoreBackup}} eller {{ui:backups.title}}.
 
 Mer: [Dina designer, din säkerhetskopia](chapter:files-and-saving#dina-designer-din-saekerhetskopia)
 
@@ -255,6 +255,12 @@ Mer: [Importera](chapter:files-and-saving#importera)
 En SVG i flera färger kommer in som en kropp per färg, så dess fyllning går inte att ställa in för alla på en gång. Markera alla dess delar och klicka på {{ui:camera.sketchFromOutline}} i vyfältet: deras gemensamma kontur sedd ovanifrån blir en ny skiss, och {{ui:sketch.finishSketch}} gör den till en kropp. I dess egenskaper utelämnar {{ui:prop.sketchSilhouette}} hålen, och {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} gör den till en yttre linje. De färgade delarna förblir som de är.
 
 Mer: [Importera](chapter:files-and-saving#importera)
+
+### Hur gör jag en ihålig importerad modell massiv?
+
+En modell som exporterats med vägg och tomt inre består av två ytor: det yttre och det inre skalet. Markera den och klicka på {{ui:inspector.separateParts}} (finns också i menyn med högerklick): det inre skalet blir en egen kropp. Markera det och radera det, så finns det yttre skalet kvar som en massiv kropp. Du behöver inte skära.
+
+Mer: [Dela upp delar](chapter:solids-and-holes#dela-upp-delar)
 
 ## Avrundningar och fasningar
 

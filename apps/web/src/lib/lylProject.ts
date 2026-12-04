@@ -82,7 +82,7 @@ export const LYL_FILE_TYPES_FORMAT_VERSION = 4;
 export const LYL_SETTING_PICTURES_FORMAT_VERSION = 5;
 export const LYL_NEWEST_READABLE_FORMAT_VERSION = LYL_SETTING_PICTURES_FORMAT_VERSION;
 export const LYL_OLDEST_READABLE_FORMAT_VERSION = 1;
-export const LYL_CREATED_WITH_VERSION = "1.191.0";
+export const LYL_CREATED_WITH_VERSION = "1.192.0";
 export const LYL_MEDIA_TYPE = "application/vnd.layerling.project+zip";
 
 export const LYL_LIMITS = {
@@ -2216,6 +2216,32 @@ function validateShapeDefinition(definition: Record<string, unknown>, label: str
     // Up to 1, not 0.5: a design from before #981 carries its height as the tube, and that may have been taller than the hole allowed.
     const ratio = finiteNumber(definition.torusTubeRatio, `${label}.torusTubeRatio`);
     if (ratio <= 0 || ratio > 1) throw new Error(`${label}.torusTubeRatio is outside the supported range`);
+  }
+  if (kind === "torus" && definition.torusAngle !== undefined) {
+    const angle = finiteNumber(definition.torusAngle, `${label}.torusAngle`);
+    if (angle < 1 || angle > 360) throw new Error(`${label}.torusAngle is outside the supported range`);
+  }
+  if (kind === "cylinder" && definition.cylinderAngle !== undefined) {
+    const angle = finiteNumber(definition.cylinderAngle, `${label}.cylinderAngle`);
+    if (angle < 1 || angle > 360) throw new Error(`${label}.cylinderAngle is outside the supported range`);
+  }
+  if (kind === "box" && definition.boxFrame !== undefined && typeof definition.boxFrame !== "boolean") {
+    throw new Error(`${label}.boxFrame must be true or false`);
+  }
+  for (const field of ["boxFrameX", "boxFrameY", "boxFrameZ"] as const) {
+    if (kind === "box" && definition[field] !== undefined && finiteNumber(definition[field], `${label}.${field}`) <= 0) {
+      throw new Error(`${label}.${field} must be above 0`);
+    }
+  }
+  if (kind === "torus" && definition.torusRingAngle !== undefined) {
+    const angle = finiteNumber(definition.torusRingAngle, `${label}.torusRingAngle`);
+    if (angle < 1 || angle > 360) throw new Error(`${label}.torusRingAngle is outside the supported range`);
+  }
+  if (kind === "torus" && definition.torusWall !== undefined && finiteNumber(definition.torusWall, `${label}.torusWall`) < 0) {
+    throw new Error(`${label}.torusWall must not be below 0`);
+  }
+  if (kind === "torus" && definition.torusHollow !== undefined && typeof definition.torusHollow !== "boolean") {
+    throw new Error(`${label}.torusHollow must be true or false`);
   }
   // A cove's radius (lib/coveGeometry): any size above 0; one the sides do not allow is brought within them when the body is built.
   if (kind === "cove" && definition.coveRadius !== undefined && finiteNumber(definition.coveRadius, `${label}.coveRadius`) <= 0) {

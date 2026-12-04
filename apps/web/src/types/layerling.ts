@@ -530,6 +530,22 @@ export type ShapeCustomization = {
   coveLand?: number;
   /** Torus: how thick the tube is seen from above, as a share of the outer size; the height only squashes it (#981). */
   torusTubeRatio?: number;
+  /** Torus: how far the tube's cut runs round its own middle, centred on its bottom, the gap opening at the top, in degrees (1 to 360; 180 is the lower half with a flat top). */
+  torusAngle?: number;
+  /** Torus: how far the ring runs round from twelve o'clock, clockwise seen from above, in degrees (1 to 360). */
+  torusRingAngle?: number;
+  /** Cylinder: how far it runs round from twelve o'clock, clockwise seen from above, in degrees (1 to 360; less is a slice). */
+  cylinderAngle?: number;
+  /** Box: an open frame, only its edges, with an opening cut through it in all three directions. */
+  boxFrame?: boolean;
+  /** Box frame: the opening across (x, the width), along (y, the length) and up (z, the height), in mm. */
+  boxFrameX?: number;
+  boxFrameY?: number;
+  boxFrameZ?: number;
+  /** Torus: a hollow tube, like a swim ring. */
+  torusHollow?: boolean;
+  /** Torus: the hollow tube's wall in mm. */
+  torusWall?: number;
   /** Transition: degrees the top end tilts about the x axis and about the z axis (#205). */
   loftTiltX?: number;
   loftTiltZ?: number;
@@ -685,6 +701,8 @@ export type WorkplaneWorkspaceSettings = {
   showRotationAngles: boolean;
   /** The red X and green Y arrows round the top of a selection that move it along one axis (Discussion #1434); on by default. */
   showSlideArrows: boolean;
+  /** The browser's own hover hints on buttons and handles (Discussion #2400); on by default, off removes them everywhere. */
+  showHoverHints: boolean;
   /** The editor opens a design with the view's scrollbars shown (Discussion #1241); the view bar still switches them. */
   startWithScrollbars: boolean;
   /** A folded view bar opens while the mouse is over its arrow and folds again once the mouse has left it (Discussion #1552). */
@@ -1131,6 +1149,10 @@ export type CadPrimitiveFrame = {
   topRadius?: number;
   majorRadius?: number;
   minorRadius?: number;
+  sectionAngle?: number;
+  ringAngle?: number;
+  boxFrame?: { x: number; y: number; z: number };
+  cavityRadius?: number;
   frame: CadBrepFrame;
 };
 
@@ -1634,6 +1656,22 @@ export type WorkplaneShape = {
   coveLand?: number;
   /** Torus: how thick the tube is seen from above, as a share of the outer size; the height only squashes it (#981). */
   torusTubeRatio?: number;
+  /** Torus: how far the tube's cut runs round its own middle, centred on its bottom, the gap opening at the top, in degrees (1 to 360; 180 is the lower half with a flat top). */
+  torusAngle?: number;
+  /** Torus: how far the ring runs round from twelve o'clock, clockwise seen from above, in degrees (1 to 360). */
+  torusRingAngle?: number;
+  /** Cylinder: how far it runs round from twelve o'clock, clockwise seen from above, in degrees (1 to 360; less is a slice). */
+  cylinderAngle?: number;
+  /** Box: an open frame, only its edges, with an opening cut through it in all three directions. */
+  boxFrame?: boolean;
+  /** Box frame: the opening across (x, the width), along (y, the length) and up (z, the height), in mm. */
+  boxFrameX?: number;
+  boxFrameY?: number;
+  boxFrameZ?: number;
+  /** Torus: a hollow tube, like a swim ring. */
+  torusHollow?: boolean;
+  /** Torus: the hollow tube's wall in mm. */
+  torusWall?: number;
   /** Transition: degrees the top end tilts about the x axis and about the z axis (#205). */
   loftTiltX?: number;
   loftTiltZ?: number;

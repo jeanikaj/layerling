@@ -16,7 +16,7 @@ Per saperne di più: [Dove si trovano i progetti](chapter:files-and-saving#dove-
 
 ### I miei progetti sono spariti. Che cosa è successo?
 
-I progetti si trovano in un solo browser su un solo computer. Spariscono se sono stati cancellati i dati che il browser conservava per la pagina, e non compaiono in un altro browser o su un altro computer. Safari su Mac, iPhone e iPad elimina i dati di una pagina dopo sette giorni senza visite, a meno che layerling non sia installato come app. Se hai un backup, {{ui:dashboard.restoreBackup}} nella pagina iniziale riporta i progetti, con le loro cartelle e immagini.
+I progetti si trovano in un solo browser su un solo computer. Spariscono se sono stati cancellati i dati che il browser conservava per la pagina, e non compaiono in un altro browser o su un altro computer. Safari su Mac, iPhone e iPad elimina i dati di una pagina dopo sette giorni senza visite, a meno che layerling non sia installato come app. Se hai un backup, {{ui:dashboard.restoreBackup}} nella pagina iniziale riporta i progetti, con le loro cartelle e immagini. Se la scheda di un progetto c'è ancora ma il suo contenuto è sparito, layerling non lo apre vuoto, così sopra non viene salvato nulla; recuperalo con {{ui:dashboard.restoreBackup}} o {{ui:backups.title}}.
 
 Per saperne di più: [I tuoi progetti, il tuo backup](chapter:files-and-saving#i-tuoi-progetti-il-tuo-backup)
 
@@ -255,6 +255,12 @@ Per saperne di più: [Importare](chapter:files-and-saving#importare)
 Un SVG a più colori entra come un corpo per colore, quindi il suo riempimento non si può impostare per tutti in una volta. Seleziona tutte le sue parti e fai clic su {{ui:camera.sketchFromOutline}} nella barra della vista: il loro contorno comune visto dall’alto diventa un nuovo schizzo e {{ui:sketch.finishSketch}} lo trasforma in un corpo. Nelle sue proprietà, {{ui:prop.sketchSilhouette}} lascia fuori i fori e {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} lo trasforma in una linea esterna. Le parti colorate restano come sono.
 
 Per saperne di più: [Importare](chapter:files-and-saving#importare)
+
+### Come rendo pieno un modello importato cavo?
+
+Un modello esportato con una parete e un interno vuoto è formato da due superfici: il guscio esterno e quello interno. Selezionalo e fai clic su {{ui:inspector.separateParts}} (c'è anche nel menu del clic destro): il guscio interno diventa un corpo a sé. Selezionalo ed eliminalo, e il guscio esterno resta come corpo pieno. Non serve alcun taglio.
+
+Per saperne di più: [Separare le parti](chapter:solids-and-holes#separare-le-parti)
 
 ## Raccordi e smussi
 

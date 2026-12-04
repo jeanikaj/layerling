@@ -16,7 +16,7 @@ Mai mult: [Unde se află proiectele tale](chapter:files-and-saving#where-your-de
 
 ### Proiectele mele au dispărut. Ce s-a întâmplat?
 
-Proiectele se află într-un singur browser, pe un singur calculator. Ele dispar când datele browserului pentru pagină au fost șterse și nu apar în alt browser sau pe alt calculator. Safari pe Mac, iPhone și iPad șterge datele unei pagini după șapte zile fără vreo vizită, dacă layerling nu este instalat ca aplicație. Dacă ai o copie de siguranță, {{ui:dashboard.restoreBackup}} din pagina de start readuce proiectele, cu dosarele și imaginile lor.
+Proiectele se află într-un singur browser, pe un singur calculator. Ele dispar când datele browserului pentru pagină au fost șterse și nu apar în alt browser sau pe alt calculator. Safari pe Mac, iPhone și iPad șterge datele unei pagini după șapte zile fără vreo vizită, dacă layerling nu este instalat ca aplicație. Dacă ai o copie de siguranță, {{ui:dashboard.restoreBackup}} din pagina de start readuce proiectele, cu dosarele și imaginile lor. Dacă fișa unui design este încă acolo, dar conținutul a dispărut, layerling nu îl deschide gol, ca să nu se salveze nimic peste el; adu-l înapoi cu {{ui:dashboard.restoreBackup}} sau {{ui:backups.title}}.
 
 Mai mult: [Proiectele tale, copia ta de siguranță](chapter:files-and-saving#your-designs-your-backup)
 
@@ -255,6 +255,12 @@ Mai mult: [Importul](chapter:files-and-saving#importing)
 Un SVG în mai multe culori intră ca un corp pentru fiecare culoare, deci umplerea lui nu poate fi setată pentru toate odată. Selectează toate piesele lui și fă clic pe {{ui:camera.sketchFromOutline}} în bara de vizualizare: conturul lor unit, văzut de sus, devine o schiță nouă, iar {{ui:sketch.finishSketch}} o face corp. În proprietățile ei, {{ui:prop.sketchSilhouette}} lasă găurile deoparte, iar {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} o transformă într-o linie exterioară. Piesele colorate rămân așa cum sunt.
 
 Mai mult: [Umplere și siluetă](chapter:sketches#fill-and-silhouette)
+
+### Cum fac plin un model importat gol pe dinăuntru?
+
+Un model exportat cu perete și interior gol are două suprafețe: învelișul exterior și cel interior. Selectează-l și fă clic pe {{ui:inspector.separateParts}} (se găsește și în meniul de la clic dreapta): învelișul interior devine un corp separat. Selectează-l și șterge-l, iar învelișul exterior rămâne ca un corp plin. Nu este nevoie de nicio tăietură.
+
+Mai mult: [Separarea pieselor](chapter:solids-and-holes#separarea-pieselor)
 
 ## Rotunjiri și teșituri
 

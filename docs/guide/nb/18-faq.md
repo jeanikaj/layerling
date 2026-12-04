@@ -16,7 +16,7 @@ Mer: [Hvor designene dine ligger](chapter:files-and-saving#where-your-designs-li
 
 ### Designene mine er borte. Hva skjedde?
 
-Designene ligger i én nettleser på én datamaskin. De blir borte hvis nettleserens data for siden er slettet, og de vises ikke i en annen nettleser eller på en annen datamaskin. Safari på Mac, iPhone og iPad sletter dataene til en side etter sju dager uten besøk, med mindre layerling er installert som en app. Hvis du har en sikkerhetskopi, henter knappen {{ui:dashboard.restoreBackup}} på startsiden designene tilbake, med mapper og bilder.
+Designene ligger i én nettleser på én datamaskin. De blir borte hvis nettleserens data for siden er slettet, og de vises ikke i en annen nettleser eller på en annen datamaskin. Safari på Mac, iPhone og iPad sletter dataene til en side etter sju dager uten besøk, med mindre layerling er installert som en app. Hvis du har en sikkerhetskopi, henter knappen {{ui:dashboard.restoreBackup}} på startsiden designene tilbake, med mapper og bilder. Står kortet til et design der fortsatt, men innholdet mangler, åpner ikke layerling det tomt, så ingenting lagres over det; hent det tilbake med {{ui:dashboard.restoreBackup}} eller {{ui:backups.title}}.
 
 Mer: [Dine design, din sikkerhetskopi](chapter:files-and-saving#your-designs-your-backup)
 
@@ -255,6 +255,12 @@ Mer: [Importere](chapter:files-and-saving#importing)
 En SVG i flere farger kommer inn som ett legeme per farge, så fyllet kan ikke stilles inn for alle på én gang. Velg alle delene og klikk på {{ui:camera.sketchFromOutline}} i visningslinjen: det felles omrisset sett ovenfra blir én ny skisse, og knappen {{ui:sketch.finishSketch}} gjør den til et legeme. I egenskapene utelater {{ui:prop.sketchSilhouette}} hullene, og {{ui:prop.sketchFill}} satt til {{ui:prop.sketchFill.outside}} gjør den til en ytterlinje. Fargedelene forblir som de er.
 
 Mer: [Fyll og silhuett](chapter:sketches#fill-and-silhouette)
+
+### Hvordan gjør jeg en hul importert modell massiv?
+
+En modell som er eksportert med vegg og tomt indre, består av to overflater: det ytre og det indre skallet. Marker den og klikk på {{ui:inspector.separateParts}} (finnes også i menyen med høyreklikk): Det indre skallet blir et eget legeme. Marker det og slett det, så står det ytre skallet igjen som et massivt legeme. Du trenger ikke å skjære.
+
+Mer: [Skille deler](chapter:solids-and-holes#skille-deler)
 
 ## Avrundinger og faser
 

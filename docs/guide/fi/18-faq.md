@@ -16,7 +16,7 @@ Lisätietoja: [Missä suunnitelmasi sijaitsevat](chapter:files-and-saving#where-
 
 ### Suunnitelmani ovat kadonneet. Mitä tapahtui?
 
-Suunnitelmat sijaitsevat yhden tietokoneen yhdessä selaimessa. Ne katoavat, jos selaimen sivustotiedot on tyhjennetty, eivätkä ne näy toisessa selaimessa tai toisella tietokoneella. Macin, iPhonen ja iPadin Safari poistaa sivuston tiedot seitsemän päivän kuluttua ilman käyntiä, ellei layerling ole asennettuna sovelluksena. Jos sinulla on varmuuskopio, aloitussivun toiminto {{ui:dashboard.restoreBackup}} tuo suunnitelmat takaisin kansioineen ja kuvineen.
+Suunnitelmat sijaitsevat yhden tietokoneen yhdessä selaimessa. Ne katoavat, jos selaimen sivustotiedot on tyhjennetty, eivätkä ne näy toisessa selaimessa tai toisella tietokoneella. Macin, iPhonen ja iPadin Safari poistaa sivuston tiedot seitsemän päivän kuluttua ilman käyntiä, ellei layerling ole asennettuna sovelluksena. Jos sinulla on varmuuskopio, aloitussivun toiminto {{ui:dashboard.restoreBackup}} tuo suunnitelmat takaisin kansioineen ja kuvineen. Jos suunnitelman kortti on yhä paikallaan mutta sen sisältö puuttuu, layerling ei avaa sitä tyhjänä, jotta mitään ei tallenneta sen päälle; palauta se toiminnolla {{ui:dashboard.restoreBackup}} tai {{ui:backups.title}}.
 
 Lisätietoja: [Omat suunnitelmat, oma varmuuskopio](chapter:files-and-saving#your-designs-your-backup)
 
@@ -255,6 +255,12 @@ Lisätietoja: [Tuonti](chapter:files-and-saving#importing)
 Monivärinen SVG tuodaan yhtenä kappaleena kutakin väriä kohden, joten sen täyttöä ei voi asettaa kaikille osille kerralla. Valitse kaikki osat ja napsauta näkymäpalkissa painiketta {{ui:camera.sketchFromOutline}}: niiden yhdistetystä ylhäältä nähdystä ääriviivasta syntyy yksi uusi luonnos, ja {{ui:sketch.finishSketch}} tekee siitä kappaleen. Ominaisuuksissa valinta {{ui:prop.sketchSilhouette}} jättää reiät pois, ja asetuksen {{ui:prop.sketchFill}} arvo {{ui:prop.sketchFill.outside}} muuttaa sen ulkoviivaksi. Väriosat pysyvät ennallaan.
 
 Lisätietoja: [Täyttö ja siluetti](chapter:sketches#fill-and-silhouette)
+
+### Miten teen ontosta tuodusta mallista umpinaisen?
+
+Malli, joka on viety seinämän ja tyhjän sisätilan kanssa, koostuu kahdesta pinnasta: ulommasta ja sisemmästä kuoresta. Valitse malli ja napsauta {{ui:inspector.separateParts}} (löytyy myös hiiren kakkospainikkeen valikosta): sisempi kuori muuttuu omaksi kappaleekseen. Valitse se ja poista se, jolloin ulompi kuori jää umpinaiseksi kappaleeksi. Leikkausta ei tarvita.
+
+Lisätietoja: [Osien erottaminen](chapter:solids-and-holes#osien-erottaminen)
 
 ## Pyöristykset ja viisteet
 

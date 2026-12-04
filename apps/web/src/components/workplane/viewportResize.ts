@@ -9,6 +9,7 @@ import { pulleyFootprint, pulleyFromSize, pulleySizedPatch } from "@/lib/pulleyG
 import { type SelectionFrame } from "@/lib/liftGeometry";
 import { edgeSnapGuide, snapResizeEdge, type EdgeSnapTarget, type MoveWallSnap, type ObjectSnapGuide, type SnapBox } from "@/lib/objectSnap";
 import { footprintFollowerPatch, scaledHorizontalShapePatch, worldBoxOfShapes } from "@/lib/scaleByPercent";
+import { boxFrameHeightFollowerPatch } from "@/lib/boxFrame";
 import { POSITION_TYPED_LIMIT } from "@/lib/workplaneSettings";
 import { heightPatchKeepingBase, shapeIsTurned } from "@/lib/rotationPivot";
 import { cleanNearZero, keepsRoundFootprint, proportionalResizeScale, resizedImportedMeshPositions, resizedShapeSize, shapeDepth, shapeHasTaper, shapeWidth } from "@/lib/workplaneShapes";
@@ -74,7 +75,12 @@ export type TransformDragState = {
    * `last` is where the move last put the first shape; the copy goes by it, not by the editor's shapes, which may
    * not have taken that move yet (#2302).
    */
-  duplicate?: { standIns: THREE.Object3D[]; last?: { x: number; z: number; elevation: number } };
+  duplicate?: {
+    standIns: THREE.Object3D[];
+    last?: { x: number; z: number; elevation: number };
+    /** A rotate handle dragged with Alt (#2403): what the last turn made of each shape, which the copy gets. */
+    rotated?: Record<string, Partial<WorkplaneShape>>;
+  };
   /**
    * An X or Y arrow on the flat workplane (Discussion #1434): the footprints and walls it snaps to, as a drag does;
    * guideY: where its lines are drawn.
@@ -433,6 +439,14 @@ function resizeShapeFromFrameHandleBox(
       dims[boxDimensions.y] = Math.max(MIN_SHAPE_SIZE, frame.height * uniformScale);
       if (!altKey) center.addScaledVector(frame.yAxis, (dims[boxDimensions.y] - frame.height) / 2);
     }
+    // An open box frame's openings follow the box's own sides (width, depth, height), whichever way they lie.
+    const frameFollow: Partial<WorkplaneShape> = shape.kind === "box" && shape.boxFrame
+      ? {
+          ...(shape.boxFrameX ? { boxFrameX: shape.boxFrameX * (dims.width / Math.max(MIN_SHAPE_SIZE, shapeWidth(shape))) } : {}),
+          ...(shape.boxFrameY ? { boxFrameY: shape.boxFrameY * (dims.depth / Math.max(MIN_SHAPE_SIZE, shapeDepth(shape))) } : {}),
+          ...boxFrameHeightFollowerPatch(shape, dims.height),
+        }
+      : {};
     return {
       x: cleanNearZero(center.x, 0.0005),
       z: cleanNearZero(center.z, 0.0005),
@@ -441,6 +455,7 @@ function resizeShapeFromFrameHandleBox(
       depth: dims.depth,
       height: dims.height,
       size: resizedShapeSize(dims.width, dims.depth),
+      ...frameFollow,
     };
   }
   // A body lying on its side on a level workplane (Discussion #1838): its handles stand upright on the workplane,
@@ -561,6 +576,14 @@ export function resizeImportedShapeAlongFrameNormal(
         height: primitive.height,
         ...(primitive.kind === "cylinder" ? { radius: primitive.radius } : {}),
         ...(primitive.kind === "cone" ? { baseRadius: primitive.baseRadius, topRadius: primitive.topRadius } : {}),
+        ...(primitive.kind === "box" && primitive.frame ? { boxFrame: primitive.frame } : {}),
+        ...(primitive.kind === "torus" ? {
+          majorRadius: primitive.majorRadius,
+          minorRadius: primitive.minorRadius,
+          ...(primitive.sectionAngle !== undefined ? { sectionAngle: primitive.sectionAngle } : {}),
+          ...(primitive.ringAngle !== undefined ? { ringAngle: primitive.ringAngle } : {}),
+          ...(primitive.cavityRadius !== undefined ? { cavityRadius: primitive.cavityRadius } : {}),
+        } : {}),
         frame: {
           x: centerX,
           z: centerZ,
@@ -683,6 +706,7 @@ function resizeShapeAlongFrameNormalBox(
     };
   }
   patch.height = Math.max(MIN_SHAPE_SIZE, shape.height * Math.abs(scale));
+  Object.assign(patch, boxFrameHeightFollowerPatch(shape, patch.height));
   patch.elevation = cleanNearZero(nextCenter.y - patch.height / 2, 0.0005);
   return patch;
 }
@@ -909,7 +933,7 @@ export function turnedItemScalePatch(
   // A GT2 pulley (Discussion #1319) takes the sizes as teeth and belt width; its bottom is set below from what they give.
   const patch: Partial<WorkplaneShape> = pulleySizedPatch(shape, {
     ...scaledHorizontalShapePatch(shape, width / Math.max(MIN_SHAPE_SIZE, shapeWidth(shape)), depth / Math.max(MIN_SHAPE_SIZE, shapeDepth(shape))),
-    ...(height !== shape.height ? { height } : {}),
+    ...(height !== shape.height ? { height, ...boxFrameHeightFollowerPatch(shape, height) } : {}),
     x: center.x,
     z: center.z,
     elevation: center.y - height / 2,

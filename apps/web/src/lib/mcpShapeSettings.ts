@@ -1,4 +1,5 @@
 import type { ThreadProfile, WorkplaneShape } from "@/types/layerling";
+import { boxFrameHeightFollowerPatch } from "@/lib/boxFrame";
 import { isThreadProfile } from "@/lib/threadProfiles";
 import { normalizeHexColor } from "@/lib/coloredImport";
 import { holdsShapeLock } from "@/lib/shapeLock";
@@ -51,7 +52,7 @@ export const MCP_SHAPE_SETTING_KEYS = [
   "knurlPattern", "knurlCount", "knurlDepth", "knurlAngle", "knurlChamfer",
   "dovetailNeckWidth", "dovetailClearance",
   "skadisClearance",
-  "loftBottomOutline", "loftTopOutline", "loftBottomWidth", "loftBottomDepth", "loftTopWidth", "loftTopDepth", "loftBottomCorner", "loftTopCorner", "loftBottomSides", "loftTopSides", "loftOffsetX", "loftOffsetZ", "loftWall", "loftTopWall", "loftTwist", "loftTiltX", "loftTiltZ", "loftSmooth", "loftSegments", "loftSections", "loftThrough", "slotEndRatio", "coveRadius", "coveLand", "torusTubeRatio",
+  "loftBottomOutline", "loftTopOutline", "loftBottomWidth", "loftBottomDepth", "loftTopWidth", "loftTopDepth", "loftBottomCorner", "loftTopCorner", "loftBottomSides", "loftTopSides", "loftOffsetX", "loftOffsetZ", "loftWall", "loftTopWall", "loftTwist", "loftTiltX", "loftTiltZ", "loftSmooth", "loftSegments", "loftSections", "loftThrough", "slotEndRatio", "coveRadius", "coveLand", "torusTubeRatio", "torusAngle", "torusRingAngle", "cylinderAngle", "boxFrame", "boxFrameX", "boxFrameY", "boxFrameZ", "torusHollow", "torusWall",
   "screwHoleShaft", "screwHoleHeadDepth", "screwHoleAngle", "drillPointAngle", "cornerRelief", "screwHoleSlot", "screwHoleRecess", "screwHoleChamfer", "portProfile", "portClearance",
   "cornerFillet", "polygonFlat", "polygonRoof", "topBottomFillet", "bottomFillet", "roundedBoxQuality",
   "bentTubeProfile", "bentTubeInnerProfile", "bentTubeSize", "bentTubeWall", "bentTubeQuality", "bentTubeSegments",
@@ -200,17 +201,20 @@ export function mcpGridfinityOutlinePatch(shape: WorkplaneShape, params: Record<
 }
 
 export const MCP_GRIDFINITY_SPLIT_NEEDS = "gridfinitySplit needs a Gridfinity baseplate (not a hole) of whole units (not fitted to an outline), lying flat, larger than the bed of the printer chosen in the design's workspace settings, whose single cells, with their padding, fit it";
+export const MCP_GRIDFINITY_SPLIT_STAGGERED_NEEDS = "gridfinitySplitStaggered needs gridfinitySplit, a split in which four plates would meet at a point, a division of every other column into plates that fit the bed with no seam in line with those of the columns beside it, and a plate that does not have both gridfinitySwallowtail and gridfinitySwallowtailCorners on";
 export const MCP_GRIDFINITY_SPLIT_ALONE = "gridfinitySplit goes without gridfinityKeys or gridfinityClips and without locking the plate: the split lays out its own keys and clips, and a locked plate is not split";
 
 /**
  * Refuses update_object's gridfinitySplit (#1388) before anything changes, for the plate as the call leaves it: asked for
  * together with gridfinityKeys or gridfinityClips, on a locked or shape-locked plate, or when `bed`, the chosen printer's, gives the plate no
- * split.
+ * split; gridfinitySplitStaggered (Discussion #2242) without gridfinitySplit, or where the split cannot be staggered.
  */
 export function mcpGridfinitySplitCheck(shape: WorkplaneShape, params: Record<string, unknown>, bed: { width: number; depth: number; round?: boolean } | null) {
+  if (params.gridfinitySplitStaggered === true && params.gridfinitySplit !== true) throw new Error(MCP_GRIDFINITY_SPLIT_STAGGERED_NEEDS);
   if (params.gridfinitySplit !== true) return;
   if (params.gridfinityKeys === true || params.gridfinityClips === true || shape.locked || holdsShapeLock(shape)) throw new Error(MCP_GRIDFINITY_SPLIT_ALONE);
   if (!gridfinityPlateSplit(shape, bed)) throw new Error(MCP_GRIDFINITY_SPLIT_NEEDS);
+  if (params.gridfinitySplitStaggered === true && !gridfinityPlateSplit(shape, bed, true)) throw new Error(MCP_GRIDFINITY_SPLIT_STAGGERED_NEEDS);
 }
 
 /**
@@ -304,7 +308,10 @@ export function mcpFootprintSizePatch(target: WorkplaneShape, patch: Partial<Wor
     const diameter = base > 0 ? base * 2 : top * 2;
     return diameter > 0 ? { width: diameter, depth: diameter, size: diameter } : {};
   }
-  if (patch.width === undefined && patch.depth === undefined) return {};
+  // An open box frame's opening up follows the height asked for; what the call gives itself wins.
+  const heightFollow = typeof patch.height === "number" ? boxFrameHeightFollowerPatch(target, patch.height) : {};
+  const own = (follow: Partial<WorkplaneShape>) => Object.fromEntries(Object.entries(follow).filter(([key, value]) => !given(key) && value !== (target as Record<string, unknown>)[key])) as Partial<WorkplaneShape>;
+  if (patch.width === undefined && patch.depth === undefined) return own(heightFollow);
   const oldWidth = shapeWidth(target);
   const oldDepth = shapeDepth(target);
   const round = keepsRoundFootprint(target);
@@ -312,8 +319,8 @@ export function mcpFootprintSizePatch(target: WorkplaneShape, patch: Partial<Wor
   const nextDepth = patch.depth ?? (round ? patch.width : undefined) ?? oldDepth;
   const scaleX = oldWidth > 1e-9 ? nextWidth / oldWidth : 1;
   const scaleZ = oldDepth > 1e-9 ? nextDepth / oldDepth : 1;
-  if (Math.abs(scaleX - 1) < 1e-9 && Math.abs(scaleZ - 1) < 1e-9) return {};
-  const out: Partial<WorkplaneShape> = { ...footprintFollowerPatch(target, scaleX, scaleZ) };
+  if (Math.abs(scaleX - 1) < 1e-9 && Math.abs(scaleZ - 1) < 1e-9) return own(heightFollow);
+  const out: Partial<WorkplaneShape> = { ...footprintFollowerPatch(target, scaleX, scaleZ), ...heightFollow };
   // A round body's width is its diameter and canonicalizeShape sets its depth from it: a depth given alone would be
   // undone there while its taper and lean had already grown, so the width comes along.
   if (round && patch.width === undefined) {

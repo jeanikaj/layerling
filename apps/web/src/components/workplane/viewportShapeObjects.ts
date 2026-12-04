@@ -43,6 +43,8 @@ import { createPrismGeometry } from "@/lib/prismGeometry";
 import { createHoneycombGeometry } from "@/lib/honeycombGeometry";
 import { createRoundedBoxGeometry } from "@/lib/roundedBoxGeometry";
 import { createCornerReliefBoxGeometry, shapeCornerReliefDiameter } from "@/lib/cornerRelief";
+import { createBoxFrameGeometry, shapeBoxFrame } from "@/lib/boxFrame";
+import { shapeCylinderSlice } from "@/lib/cylinderAngle";
 import { createBentTubeGeometry, createBentTubeSegmentGeometry } from "@/lib/bentTubeGeometry";
 import { createThreadGeometry } from "@/lib/threadGeometry";
 import { createSpringGeometry } from "@/lib/springGeometry";
@@ -75,8 +77,8 @@ import { DEFAULT_EDGE_LINE_COLOR } from "@/lib/workplaneGrid";
 import { deformsAboutOrigin, extrudeTwistPivot, mirroredAxisCount, mirrorSign, preservesEdgeTreatmentSize, resizedImportedCoordinates, resizedImportedMeshPositions, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasShapeDeform, shapeHasTaper, shapeSupportsTaper, shapeTaperDimensions, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
 import { sphereTessellation } from "@/lib/sphereTessellation";
 import { torusTessellation } from "@/lib/torusTessellation";
-import { torusBaseGeometry } from "@/lib/torusGeometry";
-import { torusRadii, torusTubeRatio } from "@/lib/torusShape";
+import { torusBaseGeometry, torusSectionGeometry } from "@/lib/torusGeometry";
+import { normalizeTorusAngle, torusCavityRadius, torusIsFullSolid, torusRadii, torusTubeRatio } from "@/lib/torusShape";
 import type { WorkplaneShape } from "@/types/layerling";
 import { OVERHANG_PLATE_TOLERANCE, overhangDownwardLimit } from "@/lib/overhangLimits";
 import type { CadModifierEdge } from "@/lib/cadModifierTypes";
@@ -173,6 +175,26 @@ function mergeNextGroup() {
     displayGroupMeshes.delete(oldest);
   }
   return true;
+}
+
+/**
+ * Lets go of the merged group bodies but those of the groups in `keepShapes` (the design opened now): a design that is
+ * closed or left for another keeps none of its groups' meshes (each up to megabytes, and through them the cached
+ * display geometry) for the rest of the session.
+ */
+export function forgetGroupDisplayMeshes(keepShapes: readonly WorkplaneShape[] = []) {
+  const keep = new Set<string>();
+  const walk = (list: readonly WorkplaneShape[]) => list.forEach((shape) => {
+    keep.add(shape.id);
+    if (shape.groupedShapes?.length) walk(shape.groupedShapes);
+  });
+  walk(keepShapes);
+  for (const id of [...pendingGroupMerges.keys()]) if (!keep.has(id)) pendingGroupMerges.delete(id);
+  for (const id of [...displayGroupMeshes.keys()]) if (!keep.has(id)) displayGroupMeshes.delete(id);
+  if (pendingGroupMerges.size === 0 && groupMergeTimer !== undefined) {
+    clearTimeout(groupMergeTimer);
+    groupMergeTimer = undefined;
+  }
 }
 
 /** Merges every group that waits, at once: for tests, which draw without waiting. */
@@ -304,6 +326,15 @@ export function tapeShapeTopologyKey(shape: WorkplaneShape): string {
     steps: shape.steps,
     sides: shape.sides,
     torusTubeRatio: shape.torusTubeRatio,
+    torusAngle: shape.torusAngle,
+    torusRingAngle: shape.torusRingAngle,
+    torusHollow: shape.torusHollow,
+    torusWall: shape.torusWall,
+    cylinderAngle: shape.cylinderAngle,
+    boxFrame: shape.boxFrame,
+    boxFrameX: shape.boxFrameX,
+    boxFrameY: shape.boxFrameY,
+    boxFrameZ: shape.boxFrameZ,
     bevel: shape.bevel,
     segments: shape.segments,
     topRadius: shape.topRadius,
@@ -761,11 +792,17 @@ export function shapeGeometrySignature(shape: WorkplaneShape): string {
     // Corner relief (Discussion #2296) is built at its size: the circles keep their diameter when the box is resized.
     const relief = shapeCornerReliefDiameter(shape);
     if (relief > 0) return JSON.stringify({ kind: "box", relief, size: [shapeWidth(shape), shapeDepth(shape), shape.height] });
+    // A frame is built at its size: its bars keep their thickness when the box is resized.
+    const frame = shapeBoxFrame(shape);
+    if (frame) return JSON.stringify({ kind: "box", frame, size: [shapeWidth(shape), shapeDepth(shape), shape.height] });
     return JSON.stringify({ kind: "box", taper, deform, size });
   }
   if (shape.kind === "cylinder" || shape.kind === "ellipse") {
     // A drilled hole is built at its size (Discussion #621): its tip follows the diameter, not the height.
     const drillPoint = shapeDrillPointAngle(shape);
+    // A slice of a cylinder is built at its size, like the sector it is drawn as.
+    const slice = shapeCylinderSlice(shape);
+    if (slice !== undefined) return JSON.stringify({ kind: "cylinder", slice, taper, deform, size: [shapeWidth(shape), shapeDepth(shape), shape.height] });
     return JSON.stringify({ kind: shape.kind, sides: polygonSidesForShape(shape), segments: shape.segments, taper, deform, size: drillPoint === undefined ? size : [shapeWidth(shape), shapeDepth(shape), shape.height], drillPoint });
   }
   if (shape.kind === "polygon") {
@@ -790,6 +827,10 @@ export function shapeGeometrySignature(shape: WorkplaneShape): string {
     steps: shape.steps,
     sides: shape.sides,
     torusTubeRatio: shape.torusTubeRatio,
+    torusAngle: shape.torusAngle,
+    torusRingAngle: shape.torusRingAngle,
+    torusHollow: shape.torusHollow,
+    torusWall: shape.torusWall,
     bevel: shape.bevel,
     segments: shape.segments,
     topRadius: shape.topRadius,
@@ -1349,9 +1390,9 @@ export function syncShapeObjectDimensions(object: THREE.Group, shape: WorkplaneS
       shape.height / Math.max(0.001, shape.importedMesh.baseHeight),
       depth / Math.max(0.001, shape.importedMesh.baseDepth),
     );
-  } else if (shape.kind === "box" && !(shape.radius && shape.radius > 0) && shapeCornerReliefDiameter(shape) === 0) {
+  } else if (shape.kind === "box" && !(shape.radius && shape.radius > 0) && shapeCornerReliefDiameter(shape) === 0 && !shapeBoxFrame(shape)) {
     scale = new THREE.Vector3(width, shape.height, depth);
-  } else if ((shape.kind === "cylinder" && shapeDrillPointLength(shape) === 0) || shape.kind === "ellipse" || (shape.kind === "polygon" && !((shape.cornerFillet ?? 0) > 0))) {
+  } else if ((shape.kind === "cylinder" && shapeDrillPointLength(shape) === 0 && shapeCylinderSlice(shape) === undefined) || shape.kind === "ellipse" || (shape.kind === "polygon" && !((shape.cornerFillet ?? 0) > 0))) {
     // A drilled hole is no unit body (Discussion #621): it was built at its size and is built again when that changes.
     const fit = regularPolygonFootprintScale(width, depth, polygonSidesForShape(shape), polygonFlatAngleForShape(shape));
     scale = new THREE.Vector3(fit.x, shape.height, fit.z);
@@ -2343,7 +2384,8 @@ export function createShapeObject(
     case "box": {
       // A box hole with corner relief (Discussion #2296) is built at its size, like the old rounded box.
       const relief = shapeCornerReliefDiameter(shape);
-      const sized = Boolean(shape.radius && shape.radius > 0) || relief > 0;
+      const frame = shapeBoxFrame(shape);
+      const sized = Boolean(shape.radius && shape.radius > 0) || relief > 0 || Boolean(frame);
       addMesh(
         group,
         sharedShapeGeometry(
@@ -2352,7 +2394,9 @@ export function createShapeObject(
             ? new RoundedBoxGeometry(width, height, depth, Math.max(1, shape.steps ?? 10), shape.radius)
             : relief > 0
               ? createCornerReliefBoxGeometry(width, height, depth, relief)
-              : new THREE.BoxGeometry(1, 1, 1),
+              : frame
+                ? createBoxFrameGeometry(width, height, depth, frame)
+                : new THREE.BoxGeometry(1, 1, 1),
         ),
         shape.imagePlate && !shape.hole ? createImagePlateMaterials(shape, material, onTextureReady) : material,
         shape,
@@ -2380,6 +2424,12 @@ export function createShapeObject(
       // Seitenzahl bzw. Fussabdruck. Die Geometrie bleibt ein Einheitskoerper
       // und wird ueber die Maschenskalierung in den Rahmen gesetzt - so baut
       // ein Zug am Anfasser nicht jedes Mal ein neues Vieleck.
+      const slice = shapeCylinderSlice(shape);
+      if (slice !== undefined) {
+        // A slice of a cylinder (from twelve o'clock clockwise) is the sector of that angle, built at its size.
+        addMesh(group, sharedShapeGeometry(geometryCacheKey, () => createSectorGeometry({ width, depth, height, sectorAngle: slice })), material, shape);
+        break;
+      }
       const sides = polygonSidesForShape(shape);
       const drillPoint = shape.kind === "cylinder" ? shapeDrillPointLength(shape) : 0;
       if (drillPoint > 0) {
@@ -2906,6 +2956,20 @@ export function createRulerMaterials(shape: WorkplaneShape, sideMaterial: THREE.
   return [sideMaterials[0], sideMaterials[1], topMaterial, sideMaterials[2], sideMaterials[3], sideMaterials[4]];
 }
 
+/** The last pictures of image plates, decoded: few, as each is a whole picture in memory. */
+const decodedImagePlates = new Map<string, HTMLImageElement>();
+const MAX_DECODED_IMAGE_PLATES = 3;
+
+function rememberDecodedImagePlate(dataUrl: string, image: HTMLImageElement) {
+  decodedImagePlates.delete(dataUrl);
+  decodedImagePlates.set(dataUrl, image);
+  while (decodedImagePlates.size > MAX_DECODED_IMAGE_PLATES) {
+    const oldest = decodedImagePlates.keys().next().value;
+    if (oldest === undefined) break;
+    decodedImagePlates.delete(oldest);
+  }
+}
+
 export function createImagePlateMaterials(shape: WorkplaneShape, sideMaterial: THREE.MeshStandardMaterial, onTextureReady?: () => void) {
   const sideMaterials = Array.from({ length: 5 }, (_, index) => (index === 0 ? sideMaterial : cloneOwnMaterial(sideMaterial)));
   // A reference image (#680) is drawn as see-through as it is set; its thin sides go with it.
@@ -2932,11 +2996,31 @@ export function createImagePlateMaterials(shape: WorkplaneShape, sideMaterial: T
   });
 
   if (shape.imagePlate?.dataUrl) {
-    const texture = imageTextureLoader.load(shape.imagePlate.dataUrl, () => {
+    const dataUrl = shape.imagePlate.dataUrl;
+    const decoded = decodedImagePlates.get(dataUrl);
+    let texture: THREE.Texture;
+    if (decoded) {
+      // Decoded already (the plate redrawn for a new see-through value, a slider step each): the picture is taken as it is.
+      decodedImagePlates.delete(dataUrl);
+      decodedImagePlates.set(dataUrl, decoded);
+      texture = new THREE.Texture(decoded);
       texture.needsUpdate = true;
-      topMaterial.needsUpdate = true;
-      onTextureReady?.();
-    });
+      // Told as a loaded picture is told, once the plate is built: a view that draws only when asked draws it then.
+      queueMicrotask(() => onTextureReady?.());
+    } else {
+      let disposed = false;
+      texture = imageTextureLoader.load(dataUrl, (loaded) => {
+        rememberDecodedImagePlate(dataUrl, loaded.image);
+        // A plate redrawn or taken away while its picture loaded: its texture is gone, and is not to be sent again.
+        if (disposed) return;
+        texture.needsUpdate = true;
+        topMaterial.needsUpdate = true;
+        onTextureReady?.();
+      });
+      texture.addEventListener("dispose", () => {
+        disposed = true;
+      });
+    }
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     texture.wrapS = THREE.ClampToEdgeWrapping;
@@ -3953,10 +4037,15 @@ export function createWedgeGeometry(width: number, height: number, depth: number
   return geometry.toNonIndexed();
 }
 
-export function createTorusGeometry(width: number, height: number, depth: number, shape: Pick<WorkplaneShape, "sides" | "steps" | "torusTubeRatio">) {
+export function createTorusGeometry(width: number, height: number, depth: number, shape: Pick<WorkplaneShape, "sides" | "steps" | "torusTubeRatio" | "torusAngle" | "torusRingAngle" | "torusHollow" | "torusWall">) {
   const { tubeRadius, majorRadius, outerDiameter, verticalScale } = torusRadii(width, depth, height, torusTubeRatio({ ...shape, width, depth, height }));
   const { ringSides, tubeSteps } = torusTessellation(shape, width, depth, height);
-  const geometry = torusBaseGeometry(majorRadius, tubeRadius, tubeSteps, ringSides);
+  const angle = normalizeTorusAngle(shape.torusAngle);
+  const cavity = torusCavityRadius(tubeRadius, shape.torusHollow, shape.torusWall);
+  const ringAngle = normalizeTorusAngle(shape.torusRingAngle);
+  const geometry = torusIsFullSolid(angle, cavity, ringAngle)
+    ? torusBaseGeometry(majorRadius, tubeRadius, tubeSteps, ringSides)
+    : torusSectionGeometry(majorRadius, tubeRadius, cavity, angle, tubeSteps, ringSides, ringAngle);
   geometry.scale(width / outerDiameter, verticalScale, depth / outerDiameter);
   return geometry.index ? geometry.toNonIndexed() : geometry;
 }

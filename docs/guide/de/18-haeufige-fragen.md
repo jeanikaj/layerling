@@ -16,7 +16,7 @@ Mehr dazu: [Wo deine Entwürfe liegen](chapter:dateien-und-speichern#wo-deine-en
 
 ### Meine Entwürfe sind weg. Was ist passiert?
 
-Entwürfe liegen in einem Browser auf einem Rechner. Sie sind weg, wenn die Daten des Browsers für die Seite gelöscht wurden, und in einem anderen Browser oder auf einem anderen Rechner erscheinen sie nicht. Safari auf Mac, iPhone und iPad löscht die Daten einer Seite nach sieben Tagen ohne Besuch, außer layerling ist als App installiert. Hast du eine Sicherung, holt {{ui:dashboard.restoreBackup}} auf der Startseite die Entwürfe zurück, mit Ordnern und Bildern.
+Entwürfe liegen in einem Browser auf einem Rechner. Sie sind weg, wenn die Daten des Browsers für die Seite gelöscht wurden, und in einem anderen Browser oder auf einem anderen Rechner erscheinen sie nicht. Safari auf Mac, iPhone und iPad löscht die Daten einer Seite nach sieben Tagen ohne Besuch, außer layerling ist als App installiert. Hast du eine Sicherung, holt {{ui:dashboard.restoreBackup}} auf der Startseite die Entwürfe zurück, mit Ordnern und Bildern. Steht die Karte eines Entwurfs noch da, sein Inhalt aber fehlt, öffnet layerling ihn nicht leer, damit nichts darübergespeichert wird; hol ihn mit {{ui:dashboard.restoreBackup}} oder {{ui:backups.title}} zurück.
 
 Mehr dazu: [Deine Daten, deine Sicherung](chapter:dateien-und-speichern#deine-daten-deine-sicherung)
 
@@ -196,7 +196,7 @@ Mehr dazu: [Sichern und Weitergeben](chapter:dateien-und-speichern#sichern-und-w
 
 ### Mein Entwurf ist zu groß zum Speichern. Was nun?
 
-Sein Verlauf und seine Netze brauchen zusammen zu viel Platz. layerling hat es schon mit weniger Verlaufsschritten versucht, bevor es das meldet. Lösche den Verlauf in der Verlaufsansicht, vereinfache die schwersten importierten Netze, oder speichere eine .lyl nur mit dem aktuellen Stand. Der rote Hinweis dazu im Editor hat den Knopf {{ui:historyView.delete}}, du musst die Verlaufsansicht dafür nicht öffnen. Sagt die Meldung, dass ein Objekt zu groß ist, dann ist ein einzelnes Netz oder eine importierte Datei mehr, als eine Projektdatei fassen kann: Dann steht nicht der Verlauf im Weg, und es hilft nur, dieses Netz zu vereinfachen oder das Objekt herauszunehmen.
+Sein Verlauf und seine Netze brauchen zusammen zu viel Platz. Das Limit liegt bei 64 MB für die Projektdaten als reiner Text, vor dem Packen; es ist nicht die Größe der Datei auf der Platte, die gepackt bis 512 MB groß sein darf. Der Text muss in einem Stück in den Browser-Tab gelesen und zu Objekten gemacht werden, das braucht ein Mehrfaches seiner Größe an Speicher, und ein Tab bekommt nur wenige GB, egal wie viel RAM der Rechner hat. layerling hat es schon mit weniger Verlaufsschritten versucht, bevor es das meldet. Lösche den Verlauf in der Verlaufsansicht, vereinfache die schwersten importierten Netze, oder speichere eine .lyl nur mit dem aktuellen Stand. Der rote Hinweis dazu im Editor hat den Knopf {{ui:historyView.delete}}, du musst die Verlaufsansicht dafür nicht öffnen. Sagt die Meldung, dass ein Objekt zu groß ist, dann ist ein einzelnes Netz oder eine importierte Datei mehr, als eine Projektdatei fassen kann: Dann steht nicht der Verlauf im Weg, und es hilft nur, dieses Netz zu vereinfachen oder das Objekt herauszunehmen.
 
 Mehr dazu: [Sichern und Weitergeben](chapter:dateien-und-speichern#sichern-und-weitergeben) und [Ein importiertes Netz vereinfachen](chapter:dateien-und-speichern#ein-importiertes-netz-vereinfachen)
 
@@ -255,6 +255,12 @@ Mehr dazu: [Importieren](chapter:dateien-und-speichern#importieren)
 Eine SVG in mehreren Farben kommt als ein Körper je Farbe herein, deshalb lässt sich ihre Füllung nicht für alle auf einmal einstellen. Wähle alle ihre Teile aus und klicke in der Ansichtsleiste auf {{ui:camera.sketchFromOutline}}: Ihr gemeinsamer Umriss von oben wird eine neue Skizze, und {{ui:sketch.finishSketch}} macht daraus einen Körper. In seinen Eigenschaften lässt {{ui:prop.sketchSilhouette}} die Löcher weg, und {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} macht daraus eine äußere Linie. Die Farbteile bleiben, wie sie sind.
 
 Mehr dazu: [Füllung und Silhouette](chapter:skizzen#fuellung-und-silhouette)
+
+### Wie mache ich ein hohles importiertes Modell massiv?
+
+Ein Modell, das mit Wand und leerem Innenraum exportiert wurde, besteht aus zwei Oberflächen: der äußeren und der inneren Schale. Wähle es aus und klicke auf {{ui:inspector.separateParts}} (auch im Menü per Rechtsklick): Die innere Schale wird zu einem eigenen Körper. Wähle sie aus und lösche sie, dann bleibt die äußere Schale als massiver Körper übrig. Ein Schnitt ist nicht nötig.
+
+Mehr dazu: [Teile trennen](chapter:koerper-und-aussparungen#teile-trennen)
 
 ## Verrunden und Fasen
 

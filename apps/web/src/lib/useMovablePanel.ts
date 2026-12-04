@@ -29,6 +29,12 @@ export type MovablePanelOptions = {
    * a click from a drag by how far the pointer went.
    */
   handleIgnores?: string;
+  /**
+   * How far the pointer may go, in pixels, before a press on the handle becomes a move. A handle that is a button itself
+   * names the slop it still takes as a click: the camera bar's fold button folded on a press that wandered a few pixels
+   * while the bar also moved and kept that spot (Antigravity, 04.12.2026). By default any movement is a move.
+   */
+  dragSlop?: number;
   /** The whole panel stays inside the area, not only its title bar - for a bar of buttons, where a hidden button is lost. */
   keepInside?: boolean;
   /**
@@ -77,15 +83,17 @@ export const PANEL_MOVED_EVENT = "layerling:panel-moved";
  * docks it again. Spread `handleProps` on the title bar, put `panelRef` and
  * `style` on the panel.
  */
-export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageKey: string, { floatingStyle, dockedAt, area, handleIgnores = NOT_A_HANDLE, keepInside = false, below, fitUsualSpot = false, keptHeight, watchSize = false }: MovablePanelOptions = {}) {
+export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageKey: string, { floatingStyle, dockedAt, area, handleIgnores = NOT_A_HANDLE, dragSlop = 0, keepInside = false, below, fitUsualSpot = false, keptHeight, watchSize = false }: MovablePanelOptions = {}) {
   const panelRef = useRef<T>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const placementRef = useRef(placement);
   placementRef.current = placement;
-  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; left: number; top: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; left: number; top: number; moved?: boolean } | null>(null);
   /** The spot the panel was dragged away from, when it was docked. */
   const dockRef = useRef<PanelPosition | null>(null);
   const [dragging, setDragging] = useState(false);
+  // Moved by the pointer in this drag: a click on the handle (to fold the panel) moves nothing.
+  const [dragMoved, setDragMoved] = useState(false);
   const areaRef = useRef(area);
   areaRef.current = area;
   const belowRef = useRef(below);
@@ -294,16 +302,24 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
   const onPointerMove = useCallback((event: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <= dragSlop) return;
+      drag.moved = true;
+      setDragMoved(true);
+    }
     announceRef.current = true;
     setPlacement(place({ left: drag.left + event.clientX - drag.startX, top: drag.top + event.clientY - drag.startY }));
-  }, [place]);
+  }, [place, dragSlop]);
 
   const endDrag = useCallback((event: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     setDragging(false);
+    setDragMoved(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    // A click moved nothing: where the panel stands (perhaps put there by the page, not the user) is not kept as chosen.
+    if (!drag.moved) return;
     const dropped = placementRef.current?.position;
     if (!dropped) return;
     const measured = measure();
@@ -352,6 +368,8 @@ export function useMovablePanel<T extends HTMLElement = HTMLDivElement>(storageK
     /** True once the panel has been moved away from where the stylesheet puts it. */
     moved: placement !== null,
     dragging,
+    /** True while a drag has really moved the panel. */
+    dragMoved,
     currentPosition,
     moveTo,
     release,

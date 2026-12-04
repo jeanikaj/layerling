@@ -40,7 +40,7 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
    * A touch screen sends no drag events: there a favourite is held for a moment, then moved onto another one. Held and
    * let go without moving, the press opens the favourite's menu instead (the long press of the toolbar).
    */
-  const touchRef = useRef<{ pointerId: number; id: string; x: number; y: number; timer: number; lifted: boolean; button: Element | null } | null>(null);
+  const touchRef = useRef<{ pointerId: number; id: string; x: number; y: number; timer: number; lifted: boolean; moved: boolean } | null>(null);
   const swallowClickRef = useRef(false);
   // On an iPad a long press on a draggable element starts the system's own drag and cancels the pointer, which ended
   // both the move and the long-press menu: a touch screen moves favourites by holding them instead.
@@ -74,8 +74,7 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
     if (event.pointerType !== "touch") return;
     // A move moves the slot in the page, and then the browser often sends no click at all: a new touch starts clean.
     swallowClickRef.current = false;
-    const button = (event.target as Element).closest("button");
-    const touch = { pointerId: event.pointerId, id, x: event.clientX, y: event.clientY, timer: 0, lifted: false, button };
+    const touch = { pointerId: event.pointerId, id, x: event.clientX, y: event.clientY, timer: 0, lifted: false, moved: false };
     touch.timer = window.setTimeout(() => {
       touch.lifted = true;
       setLifted(id);
@@ -91,7 +90,11 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
       if (far) endTouch();
       return;
     }
-    if (far) capturePointer(touch.button, event.pointerId);
+    // Held by the slot itself: a touch on its edge, beside the button, still ends here when it is let go elsewhere.
+    if (far) {
+      touch.moved = true;
+      capturePointer(event.currentTarget, event.pointerId);
+    }
     const slot = slotAt(event.clientX, event.clientY);
     const target = slot?.dataset.favoriteSlot ?? null;
     setOver(target && target !== touch.id ? target : null);
@@ -99,7 +102,8 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
   const onTouchUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const touch = touchRef.current;
     if (!touch || touch.pointerId !== event.pointerId) return;
-    const moved = touch.lifted && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > TOUCH_SLOP;
+    // Once dragged, it stays a drag: brought back to where it began, the tap is no click on the button either.
+    const moved = touch.lifted && touch.moved;
     endTouch();
     if (!moved) return;
     swallowClickRef.current = true;
@@ -262,26 +266,30 @@ function FloatingBar({ items, favorites }: { items: FavoriteItem[]; favorites: F
   // up out of the view under the ribbon, its handle out of reach. Then it is pulled inside, without remembering the spot.
   // When the window has room again the pull is let go, and the bar is back at its usual spot (a bar the user moved stays).
   const { moved, moveTo, release, currentPosition, panelRef } = move;
-  const pulledRef = useRef(false);
-  if (move.dragging) pulledRef.current = false;
+  // Where the bar's left edge stood at its usual spot, from the view's left, while it is pulled inside; null when not pulled.
+  const pulledRef = useRef<number | null>(null);
+  // Moved by hand: from now on where the user put it. A click on the handle (folding the bar) leaves it pulled in.
+  if (move.dragMoved) pulledRef.current = null;
   useLayoutEffect(() => {
     const panel = panelRef.current;
     const stage = panel?.closest<HTMLElement>(".workplane-stage");
-    if (!panel || !stage || (moved && !pulledRef.current)) return;
+    if (!panel || !stage || (moved && pulledRef.current === null)) return;
     const fit = () => {
       const box = panel.getBoundingClientRect();
       const area = stage.getBoundingClientRect();
       if (moved) {
-        // The usual spot stands 56 px above the view's foot (ribbonButtons.css).
-        if (pulledRef.current && box.height + 56 <= area.height - 1) {
-          pulledRef.current = false;
+        // The usual spot stands 56 px above the view's foot (ribbonButtons.css). Let go only when the bar fits there both
+        // ways: a bar pulled in from the right edge would otherwise be let go at once and pulled in again, round and round.
+        const usualLeft = pulledRef.current;
+        if (usualLeft !== null && box.height + 56 <= area.height - 1 && area.left + usualLeft + box.width <= area.right + 1) {
+          pulledRef.current = null;
           release();
         }
         return;
       }
       if (box.top >= area.top - 1 && box.bottom <= area.bottom + 1 && box.right <= area.right + 1) return;
       const position = currentPosition();
-      if (position && moveTo({ left: position.left, top: position.top })) pulledRef.current = true;
+      if (position && moveTo({ left: position.left, top: position.top })) pulledRef.current = box.left - area.left;
     };
     fit();
     if (typeof ResizeObserver === "undefined") return;

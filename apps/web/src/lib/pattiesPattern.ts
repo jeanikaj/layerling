@@ -1634,17 +1634,34 @@ function pegboardFigures(context: Context): PattiesLoop[] {
  */
 function motifFigures(context: Context): PattiesLoop[] {
   const { settings, region } = context;
-  const full = (context.pitch - settings.gap) / 2;
   const outlines = pattiesMotifOutlines(settings.motif, settings.motifLoops).map((loop) => turned(loop, (settings.turn * Math.PI) / 180));
   const others = settings.alternate === "mirror"
     ? outlines.map((loop) => loop.map((p) => ({ x: -p.x, y: p.y })).reverse())
     : settings.alternate === "turn"
       ? outlines.map((loop) => turned(loop, Math.PI))
       : outlines;
+  // Each figure is as large as lets it come no closer than a bar to the figures round it, whatever its outline. That
+  // holds on a flat plate with every figure at full size; round a ring, on a fan or with a bulge the figures are bent
+  // or shrunk on the way, so there they stay in their circle.
+  const flat = region.period === null && region.grow === SAME_SIZE && settings.bulge === 0;
+  const room = region.maxV - region.minV;
+  const reachX = Math.max(1e-9, ...outlines.flat().map((p) => Math.abs(p.x)), ...others.flat().map((p) => Math.abs(p.x)));
+  const reachY = Math.max(1e-9, ...outlines.flat().map((p) => Math.abs(p.y)), ...others.flat().map((p) => Math.abs(p.y)));
+  const fitted = (bar: number) => {
+    const circle = (context.pitch - bar) / 2;
+    if (!flat) return circle;
+    // The even and the odd rows fit alike: the neighbours of one are the mirror image of the other's. Where the
+    // plate's edge does not cut the figures, none may grow beyond its own column or taller than the plate.
+    const cap = settings.cutEdge ? circle * 2 : Math.max(circle, Math.min(circle * 2, circle / reachX, room / 2 / reachY));
+    return motifFitRadius(outlines, others, context.pitch, bar, cap);
+  };
+  const full = fitted(settings.gap);
+  // With the plate's edge cutting the figures, the rows keep the room of a circle; otherwise the tallest figure's.
+  const tall = settings.cutEdge ? context.pitch - settings.gap : Math.max(context.pitch - settings.gap, 2 * full * reachY);
   const figures: PattiesLoop[] = [];
-  for (const centre of staggeredCentres(context, Math.max(full * 2, 0), (context.pitch * Math.sqrt(3)) / 2)) {
+  for (const centre of staggeredCentres(context, Math.max(tall, 0), (context.pitch * Math.sqrt(3)) / 2)) {
     const k = context.shrink(centre.v - context.pitch / 2, centre.v + context.pitch / 2);
-    const r = ((context.pitch - settings.gap * k) / 2) * bulgeScale(settings, region, centre.u, centre.v);
+    const r = (k === 1 ? full : (context.pitch - settings.gap * k) / 2) * bulgeScale(settings, region, centre.u, centre.v);
     if (r < MIN_FIGURE * k) continue;
     const parts = (centre.odd ? others : outlines).map((outline) => placed(outline, centre.u, centre.v, r));
     // A figure of several parts is kept whole or not at all: two toes of a paw without the paw are no figure.
@@ -1655,6 +1672,73 @@ function motifFigures(context: Context): PattiesLoop[] {
     for (const part of parts) MOTIF_PARTS.set(part, parts);
   }
   return figures;
+}
+
+const MOTIF_FITS = new Map<string, number>();
+
+/**
+ * The scale at which a figure of a honeycomb lattice stands `bar` from the figures round it at its closest point:
+ * the two in its row are `own`, the four in the rows above and below are `other`, and the next ring is checked too,
+ * as a long figure reaches past the first. A circle of that radius would leave the same bar; a hexagon or a heart
+ * is larger than the circle and its sides are a bar apart too. The loops stay inside the unit circle, or the
+ * circle's radius is returned.
+ */
+function motifFitRadius(own: readonly PattiesLoop[], other: readonly PattiesLoop[], pitch: number, bar: number, cap: number) {
+  const key = `${pitch}:${bar}:${cap}:${own.map((l) => l.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(" ")).join("|")}#${other === own ? "" : other.map((l) => l.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(" ")).join("|")}`;
+  const known = MOTIF_FITS.get(key);
+  if (known !== undefined) return known;
+  const step = (pitch * Math.sqrt(3)) / 2;
+  const neighbours: { dx: number; dy: number; loops: readonly PattiesLoop[] }[] = [
+    { dx: pitch, dy: 0, loops: own },
+    { dx: -pitch, dy: 0, loops: own },
+    { dx: 0, dy: 2 * step, loops: own },
+    { dx: 0, dy: -2 * step, loops: own },
+    ...[1, -1].flatMap((sign) => [
+      { dx: pitch / 2, dy: sign * step, loops: other },
+      { dx: -pitch / 2, dy: sign * step, loops: other },
+      { dx: 1.5 * pitch, dy: sign * step, loops: other },
+      { dx: -1.5 * pitch, dy: sign * step, loops: other },
+    ]),
+  ];
+  const clear = (radius: number) => {
+    const here = own.map((loop) => loop.map((p) => ({ x: p.x * radius, y: p.y * radius })));
+    return neighbours.every(({ dx, dy, loops }) =>
+      groupsApart(here, loops.map((loop) => loop.map((p) => ({ x: dx + p.x * radius, y: dy + p.y * radius }))), bar - 1e-9));
+  };
+  const circle = (pitch - bar) / 2;
+  let result = circle;
+  if (clear(circle)) {
+    // Walk outwards to the first radius that no longer keeps the bar, so a figure that passes its neighbour at a
+    // larger size is not taken for clear; then close in on the limit.
+    const limit = Math.max(circle, Math.min(circle * 2, cap));
+    let low = circle, high = limit;
+    const stepSize = circle / 8;
+    let broke = false;
+    for (let radius = circle + stepSize; radius < limit - 1e-9; radius += stepSize) {
+      if (clear(radius)) low = radius;
+      else {
+        high = radius;
+        broke = true;
+        break;
+      }
+    }
+    // Where the walk ends at the limit, the limit itself has to be clear too, or the search goes on below it.
+    if (!broke && limit > low) {
+      if (clear(limit)) low = high = limit;
+      else high = limit;
+    }
+    if (high > low) {
+      for (let i = 0; i < 14; i += 1) {
+        const middle = (low + high) / 2;
+        if (clear(middle)) low = middle;
+        else high = middle;
+      }
+    }
+    result = low;
+  }
+  if (MOTIF_FITS.size > 200) MOTIF_FITS.clear();
+  MOTIF_FITS.set(key, result);
+  return result;
 }
 
 /** The parts of a motif that stands in one place, for each of them: the plate's edge keeps them all or none. */

@@ -32,6 +32,8 @@ import type { WorkplaneShape } from "@/types/layerling";
 import type { HeightColourPlan } from "@/lib/threemfImport";
 import { cylinderToEllipsePatch } from "@/lib/cylinderToEllipse";
 import { pointInDrillPoint, shapeDrillPointAngle } from "@/lib/drillPoint";
+import { shapeBoxFrame } from "@/lib/boxFrame";
+import { shapeCylinderSlice } from "@/lib/cylinderAngle";
 import { shapeCornerReliefDiameter } from "@/lib/cornerRelief";
 import { tubeBeforeEdgeTreatments } from "@/lib/edgeTreatmentHistory";
 import { type Vec3, type MeshData, type Cuboid, type ShapeUpdatePatch, type ManifoldSolid, CUTTER_PADDING, CUTTER_LATERAL_PADDING, POINT_TOLERANCE, CUTTER_RESIDUAL_INSET, MIN_SHAPE_DIMENSION, IMPORTED_FALLBACK_BOOLEAN_TRIANGLE_LIMIT, COPLANAR_BOOLEAN_RESCUE_DEGREES, cleanModelDimension, getManifoldRuntime, transformMesh, meshForShape, groupedContentMesh, deformFrameOf, appendMeshData, formatTriangleCount, shapeAabb, boundsForShapesOfVertices, boundsForCuboids, meshAabb, geometryFromMeshData, positionsFromGeometryDrawRange, boundsForPositions, positionsDifferFromMeshData, geometryDiffersFromMeshData, positionsBoundaryEdges, meshDataPositions, midpoint, localGroupBounds } from "@/lib/editorMeshCore";
@@ -232,6 +234,33 @@ function holeShapeInverseRotation(shape: WorkplaneShape) {
 /** One vector for every ask: nothing below keeps it or asks again while it is in use. */
 const holeShapeLocalPoint = new THREE.Vector3();
 
+/**
+ * A point of a box frame's bars or of a cylinder's slice, in the shape's own frame (`local` about its middle, `localY` up
+ * from its bottom): the frame is solid where at most one of the three coordinates is inside the opening, the slice where
+ * the point is inside the cylinder and its angle, from twelve o'clock (-z) clockwise, is within the slice.
+ */
+function pointInsidePartialHole(shape: WorkplaneShape, local: THREE.Vector3, localY: number, strictInterior: boolean) {
+  const inset = strictInterior ? CUTTER_RESIDUAL_INSET : -POINT_TOLERANCE;
+  const halfWidth = shapeWidth(shape) / 2;
+  const halfDepth = shapeDepth(shape) / 2;
+  const yInset = strictInterior ? Math.min(inset, shape.height * 0.25) : inset;
+  if (localY <= yInset || localY >= shape.height - yInset) return false;
+  const frame = shapeBoxFrame(shape);
+  if (frame) {
+    const xInset = strictInterior ? Math.min(inset, halfWidth * 0.25) : inset;
+    const zInset = strictInterior ? Math.min(inset, halfDepth * 0.25) : inset;
+    if (Math.abs(local.x) >= halfWidth - xInset || Math.abs(local.z) >= halfDepth - zInset) return false;
+    const inOpening = (Math.abs(local.x) < frame.x / 2 ? 1 : 0) + (Math.abs(localY - shape.height / 2) < frame.z / 2 ? 1 : 0) + (Math.abs(local.z) < frame.y / 2 ? 1 : 0);
+    return inOpening <= 1;
+  }
+  const slice = shapeCylinderSlice(shape);
+  const nx = local.x / Math.max(POINT_TOLERANCE, halfWidth - (strictInterior ? Math.min(inset, halfWidth * 0.25) : inset));
+  const nz = local.z / Math.max(POINT_TOLERANCE, halfDepth - (strictInterior ? Math.min(inset, halfDepth * 0.25) : inset));
+  if (nx * nx + nz * nz > 1) return false;
+  const angle = ((Math.atan2(local.x, -local.z) + 2 * Math.PI) % (2 * Math.PI)) * (180 / Math.PI);
+  return angle <= (slice ?? 360) + (strictInterior ? -0.5 : 0.5);
+}
+
 function pointInsideHoleShape(point: Vec3, shape: WorkplaneShape, strictInterior = false) {
   if (shape.importedMesh || shape.groupedShapes?.length) {
     return pointInsideCuboid(point, holeShapeBounds(shape), strictInterior ? CUTTER_RESIDUAL_INSET : -POINT_TOLERANCE);
@@ -241,7 +270,12 @@ function pointInsideHoleShape(point: Vec3, shape: WorkplaneShape, strictInterior
   const local = holeShapeLocalPoint
     .set(point[0] - shape.x, point[1] - (shape.elevation ?? 0) - centerY, point[2] - shape.z)
     .applyMatrix4(holeShapeInverseRotation(shape));
+  // The shape is built turned, then mirrored (primitiveTransformMatrix), so the point is mirrored back after the turn.
+  local.x *= mirrorSign(shape.mirrorX);
+  local.y *= mirrorSign(shape.mirrorY);
+  local.z *= mirrorSign(shape.mirrorZ);
   const localY = local.y + centerY;
+  if (shapeBoxFrame(shape) || shapeCylinderSlice(shape) !== undefined) return pointInsidePartialHole(shape, local, localY, strictInterior);
   const halfWidth = shapeWidth(shape) / 2;
   const halfDepth = shapeDepth(shape) / 2;
   if (strictInterior) {
@@ -345,7 +379,7 @@ function isAxisAlignedBoxCutter(shape: WorkplaneShape) {
   // treat it as one dropped the deformation when grouping (Eichhornkobel,
   // forum, 27.09.2026).
   // A box hole with corner relief (Discussion #2296) is no cuboid either, nor is a box with a rounded radius.
-  return shape.kind === "box" && straightX && straightY && straightZ && !shapeHasShapeDeform(shape) && shapeCornerReliefDiameter(shape) === 0 && !isRoundedLegacyBox(shape);
+  return shape.kind === "box" && straightX && straightY && straightZ && !shapeHasShapeDeform(shape) && shapeCornerReliefDiameter(shape) === 0 && !isRoundedLegacyBox(shape) && !shapeBoxFrame(shape);
 }
 
 function cuboidsToMesh(name: string, cuboids: Cuboid[], centerX: number, centerZ: number, baseY = 0): MeshData {
@@ -789,7 +823,8 @@ function primitiveManifoldForShape(runtime: ManifoldToplevel, shape: WorkplaneSh
 
   // A box hole with corner relief (Discussion #2296) has a circle on each corner the kernel's cube has not: it takes its mesh.
   // So does a box with a rounded radius.
-  if (shape.kind === "box" && shapeCornerReliefDiameter(shape) === 0 && !isRoundedLegacyBox(shape)) {
+  // A box frame or a cylinder cut to a slice is no cube or full cylinder either: both take their meshes.
+  if (shape.kind === "box" && shapeCornerReliefDiameter(shape) === 0 && !isRoundedLegacyBox(shape) && !shapeBoxFrame(shape)) {
     return transformedPrimitiveManifold(runtime.Manifold.cube(1, true), primitiveTransformMatrix(shape, new THREE.Vector3(width, height, depth)), created);
   }
 
@@ -803,7 +838,7 @@ function primitiveManifoldForShape(runtime: ManifoldToplevel, shape: WorkplaneSh
   }
 
   // A drilled hole ends in a cone (Discussion #621), which the kernel's cylinder has not: it takes its mesh.
-  if ((shape.kind === "cylinder" && shapeDrillPointAngle(shape) === undefined) || shape.kind === "ellipse" || shape.kind === "cone") {
+  if ((shape.kind === "cylinder" && shapeDrillPointAngle(shape) === undefined && shapeCylinderSlice(shape) === undefined) || shape.kind === "ellipse" || shape.kind === "cone") {
     // The body the display mesh draws (geometryMeshForShape), corner for corner: as many sides as the mesh has, the
     // first corner in front on +Z where THREE.CylinderGeometry puts it, and the kernel's first one on its +X.
     const drawnSides = roundSideCount(shape.sides, width, depth);
@@ -2512,7 +2547,8 @@ async function manifoldBooleanMeshShape(selection: WorkplaneShape[], triangleLim
     const canUseResidualInteriorValidation =
       !hasImportedOperand && holes.every((hole) => hole.kind === "box" && !hole.importedMesh && !hole.groupedShapes?.length && shapeCornerReliefDiameter(hole) === 0 && !isRoundedLegacyBox(hole)
         // A tapered, twisted or leaning box hole fills only part of its box: the triangles left in that box are no sign of a failed cut.
-        && !shapeHasShapeDeform(hole));
+        && !shapeHasShapeDeform(hole)
+        && !shapeBoxFrame(hole));
     if (canUseResidualInteriorValidation) {
       const remainingInteriorTriangles = positionsInteriorTriangleCount(positions, residualValidationShapes, true);
       if (sourceCutTriangles > 0 && remainingInteriorTriangles > Math.max(12, Math.floor(sourceCutTriangles * 0.35))) {
@@ -3115,6 +3151,10 @@ function importedBooleanMeshShape(selection: WorkplaneShape[], groupChildren?: W
 }
 
 function boxedBooleanMeshShape(selection: WorkplaneShape[], groupChildren?: WorkplaneShape[]): WorkplaneShape | null {
+  // An open box frame is no cuboid: it takes the general cut.
+  if (selection.some((shape) => shapeBoxFrame(shape))) {
+    return null;
+  }
   const solids = selection.filter((shape) => !shape.hole && shape.kind === "box" && !shape.locked);
   const holes = selection.filter((shape) => shape.hole && shape.kind === "box");
   if (solids.length === 0 || holes.length === 0) {

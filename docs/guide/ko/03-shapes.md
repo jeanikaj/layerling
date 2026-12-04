@@ -42,6 +42,10 @@ layerling의 모든 파트는 도형에서 시작합니다. 도형을 조합하�
 
 {{ui:shape.sector}} 도형은 시침이 12시 방향에서 시계 방향으로 움직이듯 {{ui:prop.sectorAngle}}(1~360°)만큼 잘라낸 원반입니다. {{ui:prop.innerDiameter}} 값을 주면 링이나 부채꼴 고리 모양이 되며(0이면 속이 찬 상태 유지), {{ui:prop.sectorEndRadius}} 값은 양 끝단을 반원까지 둥글게 만듭니다. 이를 통해 모니터 거치대처럼 회전하며 고정되는 부품의 곡선형 장공을 만들 수 있습니다. 지름과 높이는 원기둥과 같은 방식으로 설정합니다. 외곽 프레임은 항상 전체 원을 기준으로 유지되므로 원의 중심을 축으로 회전합니다.
 
+{{ui:shape.cylinder}}도 같은 방식으로 잘라낼 수 있습니다. {{ui:prop.cylinderAngle}}를 360°보다 작게 하면 12시 방향에서 시계 방향으로 케이크 조각 같은 부분이 남습니다. 이때 면 수처럼 조각에는 효과가 없는 설정은 숨겨집니다. 조각도 정확한 솔리드로 남습니다.
+
+{{ui:prop.boxFrame}}를 켜면 {{ui:shape.box}}가 한 번에 열린 프레임이 되어 12개 모서리를 따라 있는 막대만 남습니다. {{ui:prop.boxFrameX}}, {{ui:prop.boxFrameY}}, {{ui:prop.boxFrameZ}}로 개구부 크기를 정하며, 개구부는 세 방향 모두로 관통합니다. 너비, 길이, 높이에서 남는 부분이 막대가 되고 처음에는 2 mm 두께입니다. 경사, 좁아짐, 테이퍼가 있는 상자는 프레임이 될 수 없으므로 그때는 스위치가 회색입니다. 프레임도 정확한 솔리드로 남아 필렛과 STEP에 쓸 수 있습니다.
+
 {{ui:shape.polygon}} 도형에는 {{ui:prop.sides}} 아래에 {{ui:prop.cornerFillet}} 슬라이더와 모델 위의 드래그 점이 있어 {{ui:shape.roundedBox}}처럼 사용할 수 있습니다. 변의 수에 상관없이 모든 모서리에 동일한 반지름이 적용됩니다. 단위가 밀리미터이므로 다각형을 한쪽으로 늘려도 모서리의 둥근 정도가 균일하게 유지됩니다. 최대값은 인접한 두 모깎기가 만나는 지점이며, 0으로 설정하면 일반 다각형이 됩니다.
 
 {{ui:prop.polygonFlat}} 스위치를 켜면 다각형이 변 하나 길이의 절반만큼 회전하여 꼭짓점 대신 평평한 변이 정면을 향하게 됩니다. 길이와 너비는 다각형을 감싸는 외곽 프레임을 기준으로 측정됩니다. 예를 들어 팔각형은 보통 네 꼭짓점이 프레임에 닿아 꼭짓점 간 거리를 측정하지만, 이 스위치를 켜면 네 평평한 면이 프레임에 닿아 스패너 치수처럼 평면 간 거리를 측정하게 됩니다. 육각형의 경우 평평한 면이 좌우 대신 앞뒤에 놓입니다. 스위치를 전환해도 바디의 실제 모양은 그대로 유지되며 치수 수치만 기준에 맞춰 바뀝니다.
@@ -96,6 +100,8 @@ layerling의 모든 파트는 도형에서 시작합니다. 도형을 조합하�
 원기둥, 원뿔, 파이프, 타원 또는 구멍 같은 둥근 도형에는 속성에 {{ui:prop.sidesFollowSize}} 스위치와 {{ui:prop.sides}} 슬라이더가 있습니다. {{ui:shape.torus}} 도형에는 링 둘레를 결정하는 {{ui:prop.torusSides}} 슬라이더와 튜브 단면을 결정하는 {{ui:prop.torusSteps}} 슬라이더 두 개가 있습니다. 여기서도 사용자가 직접 값을 고정하기 전까지는 크기에 맞춰 면 수가 따라 변하므로 큰 토러스에서도 각진 면이 보이지 않습니다. 이렇게 작동하는 이유는 화면 표시와 STL, 3MF, OBJ 내보내기에서 layerling이 원을 수많은 작은 직선 변으로 이루어진 다각형으로 그리기 때문입니다. 변(면)이 많을수록 매끄러워지지만 삼각형 개수도 그만큼 늘어납니다.
 
 {{ui:prop.torusTube}} 값은 위에서 보았을 때 튜브가 얼마나 굵은지 정합니다. 높이는 튜브를 위아래로 누르거나 늘릴 뿐이므로 납작한 링도 가운데 구멍이 유지되며, 튜브 두께가 전체 크기의 절반이 되면 구멍이 닫힙니다. 그보다 더 두꺼워지면 튜브가 링보다 넓어져 바깥쪽은 둥글게 유지되면서 구멍이 있던 위아래 중앙에 보조개처럼 오목한 자국이 남고, 전체 크기와 같아지면 구 모양이 됩니다. 핸들을 드래그하면 튜브 두께도 함께 비례하여 커집니다. 튜브 두께와 토러스의 높이가 정확히 같은 토러스만 모따기, 모깎기 및 STEP 내보내기가 가능한 정밀 바디로 유지됩니다.
+
+{{ui:prop.torusAngle}}(1~360°)는 파이프의 일부만 남깁니다. 틈은 위에서 열리고 양쪽으로 똑같이 아래로 넓어지므로 180°에서는 윗면이 평평한 아래쪽 절반이 남습니다. 바닥은 항상 남으므로 토러스는 판 위에 놓입니다. {{ui:prop.torusRingAngle}}는 위에서 보았을 때 12시 방향에서 시계 방향으로 링의 일부만 남기며 양 끝은 평평합니다. 두 각도는 함께 쓸 수 있습니다. {{ui:prop.torusHollow}}를 켜면 튜브처럼 파이프 속이 비고, 벽 두께는 {{ui:prop.torusWall}}로 정합니다(처음에는 1 mm, 파이프 속이 차 있으면 회색).
 
 **면의 수가 중요한 경우**
 
@@ -287,7 +293,7 @@ layerling의 모든 파트는 도형에서 시작합니다. 도형을 조합하�
 
 {{ui:shape.patties}} 도형은 유약이나 페인트용 스텐실, 도장(스탬프), 점토에 무늬를 밀어 넣는 텍스처 매트, 냄비 받침, 통풍구 그릴 등 패턴이 담긴 평평한 판을 만드는 도형입니다. 라이브러리의 {{ui:library.section.decorative}} 섹션에 있습니다. 이 판은 설정값에 따라 매번 새로 생성되므로 저장한 뒤에도 언제든지 모든 옵션을 변경할 수 있습니다.
 
-- {{ui:prop.pattiesPattern}}: {{ui:patties.pattern.warp}}, {{ui:patties.pattern.dots}}, {{ui:patties.pattern.petals}}, {{ui:patties.pattern.scales}}, {{ui:patties.pattern.waves}}, {{ui:patties.pattern.cells}}, {{ui:patties.pattern.bricks}}, {{ui:patties.pattern.triangles}}, {{ui:patties.pattern.diamonds}}, {{ui:patties.pattern.weave}}, {{ui:patties.pattern.herringbone}}, {{ui:patties.pattern.rays}}, {{ui:patties.pattern.pegboard}} 또는 {{ui:patties.group.figures}} 중 선택합니다. 패턴을 선택하면 알맞은 기본값으로 세팅되며, 아래쪽에는 그 패턴이 사용하는 옵션 줄만 표시됩니다. 항목 아래의 한 줄 안내는 판에 몇 개의 무늬가 들어갔는지와 전체 면적 중 차지하는 비율을 알려 줍니다.
+- {{ui:prop.pattiesPattern}}: {{ui:patties.pattern.warp}}, {{ui:patties.pattern.dots}}, {{ui:patties.pattern.petals}}, {{ui:patties.pattern.scales}}, {{ui:patties.pattern.waves}}, {{ui:patties.pattern.cells}}, {{ui:patties.pattern.bricks}}, {{ui:patties.pattern.triangles}}, {{ui:patties.pattern.diamonds}}, {{ui:patties.pattern.weave}}, {{ui:patties.pattern.herringbone}}, {{ui:patties.pattern.rays}}, {{ui:patties.pattern.pegboard}}. {{ui:patties.group.patterns}} 아래의 패턴은 모양이 서로 맞물리고, {{ui:patties.group.figures}} 아래에는 하트, 물방울, 달, 십자, 잎, 발바닥, 육각형, 별이 있으며 각각 독립된 도형입니다. 패턴을 선택하면 알맞은 기본값으로 세팅되며, 아래쪽에는 그 패턴이 사용하는 옵션 줄만 표시됩니다. 항목 아래의 한 줄 안내는 판에 몇 개의 무늬가 들어갔는지와 전체 면적 중 차지하는 비율을 알려 줍니다.
 - {{ui:prop.pattiesMode}}: 무늬를 판에 관통하여 뚫거나, 판 위에 양각으로 올리거나, 판에 음각으로 파내거나, 판 없이 무늬 도형만 단독으로 생성합니다. 판 없이 생성한 무늬를 구멍(Hole)으로 바꿔 다른 바디와 그룹화하면 그 바디에 해당 패턴을 깎아낼 수 있습니다.
 - {{ui:prop.pattiesGap}}: 무늬와 무늬 사이에 남는 판 살의 최소 폭(mm)입니다. 어느 곳에서도 이 폭보다 얇아지지 않으므로 스텐실이 조각나지 않고 하나로 연결된 채 출력됩니다. 일반 노즐의 한 줄 폭은 0.4 mm입니다. {{ui:prop.pattiesFrame}} 값은 패턴 둘레의 솔리드 테두리 폭입니다.
 - {{ui:prop.pattiesBulge}}: 0보다 크면 한 초점을 기준으로 무늬가 가장 크고 멀어질수록 작아지며, 0보다 작으면 그 반대로 변합니다. 아래의 두 초점 행으로 그 기준점 위치를 옮깁니다.

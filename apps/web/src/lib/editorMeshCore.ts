@@ -8,8 +8,8 @@ import { weldFlatOnGrid } from "@/lib/gridWeld";
 import { numberLocale } from "@/lib/i18n";
 import { sphereTessellation } from "@/lib/sphereTessellation";
 import { torusTessellation } from "@/lib/torusTessellation";
-import { torusBaseGeometry } from "@/lib/torusGeometry";
-import { torusRadii, torusTubeRatio } from "@/lib/torusShape";
+import { torusBaseGeometry, torusSectionGeometry } from "@/lib/torusGeometry";
+import { normalizeTorusAngle, torusCavityRadius, torusIsFullSolid, torusRadii, torusTubeRatio } from "@/lib/torusShape";
 import { createGearGeometry } from "@/lib/gearGeometry";
 import { createHirthGeometry } from "@/lib/hirthGeometry";
 import { createPattiesGeometry } from "@/lib/pattiesGeometry";
@@ -35,6 +35,8 @@ import { createPortGeometry } from "@/lib/portGeometry";
 import { createScrewHoleGeometry } from "@/lib/screwHoleGeometry";
 import { shapeDrillPointAngle, shapeDrillPointLength } from "@/lib/drillPoint";
 import { createCornerReliefBoxGeometry, shapeCornerReliefDiameter } from "@/lib/cornerRelief";
+import { createBoxFrameGeometry, shapeBoxFrame } from "@/lib/boxFrame";
+import { shapeCylinderSlice } from "@/lib/cylinderAngle";
 import { createHoneycombGeometry } from "@/lib/honeycombGeometry";
 import { createRoundedBoxGeometry } from "@/lib/roundedBoxGeometry";
 import { createBentTubeGeometry } from "@/lib/bentTubeGeometry";
@@ -409,10 +411,15 @@ function createBooleanWedgeGeometry(width: number, height: number, depth: number
   return geometry;
 }
 
-function createBooleanTorusGeometry(width: number, height: number, depth: number, shape: Pick<WorkplaneShape, "sides" | "steps" | "torusTubeRatio">) {
+function createBooleanTorusGeometry(width: number, height: number, depth: number, shape: Pick<WorkplaneShape, "sides" | "steps" | "torusTubeRatio" | "torusAngle" | "torusRingAngle" | "torusHollow" | "torusWall">) {
   const { tubeRadius, majorRadius, outerDiameter, verticalScale } = torusRadii(width, depth, height, torusTubeRatio({ ...shape, width, depth, height }));
   const { ringSides, tubeSteps } = torusTessellation(shape, width, depth, height);
-  const geometry = torusBaseGeometry(majorRadius, tubeRadius, tubeSteps, ringSides);
+  const angle = normalizeTorusAngle(shape.torusAngle);
+  const cavity = torusCavityRadius(tubeRadius, shape.torusHollow, shape.torusWall);
+  const ringAngle = normalizeTorusAngle(shape.torusRingAngle);
+  const geometry = torusIsFullSolid(angle, cavity, ringAngle)
+    ? torusBaseGeometry(majorRadius, tubeRadius, tubeSteps, ringSides)
+    : torusSectionGeometry(majorRadius, tubeRadius, cavity, angle, tubeSteps, ringSides, ringAngle);
   geometry.scale(width / Math.max(0.001, outerDiameter), verticalScale, depth / Math.max(0.001, outerDiameter));
   return geometry;
 }
@@ -435,7 +442,10 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
         // A box hole with corner relief (Discussion #2296) is its outline pushed up, a circle on each corner.
         : shapeCornerReliefDiameter(shape) > 0
           ? createCornerReliefBoxGeometry(width, height, depth, shapeCornerReliefDiameter(shape))
-          : new THREE.BoxGeometry(width, height, depth);
+          // An open frame: an opening cut through the box in all three directions.
+          : shapeBoxFrame(shape)
+            ? createBoxFrameGeometry(width, height, depth, shapeBoxFrame(shape)!)
+            : new THREE.BoxGeometry(width, height, depth);
       break;
     case "ruler":
       // Reines Messwerkzeug, keine echte Formgeometrie - derselbe schlichte
@@ -448,6 +458,11 @@ function geometryMeshForShape(shape: WorkplaneShape): MeshData | null {
       break;
     case "cylinder":
     case "ellipse":
+      // A slice of a cylinder is the sector of that angle (from twelve o'clock clockwise).
+      if (shapeCylinderSlice(shape) !== undefined) {
+        geometry = createSectorGeometry({ width, depth, height, sectorAngle: shapeCylinderSlice(shape) });
+        break;
+      }
       // A cylinder set as a hole may end in a drill point below its bottom (Discussion #621).
       geometry = createPrismGeometry(width, height, depth, roundSideCount(shape.sides, width, depth), shape.segments ?? 1, shapeDrillPointLength(shape));
       break;
@@ -932,6 +947,29 @@ function framingMeshForShape(shape: WorkplaneShape): MeshData {
   return meshForShape(shape);
 }
 
+/** The parts groupedContentMesh takes: the visible ones, a solid bundle's holes left out unless `withHoles`. */
+function groupedContentChildren(shape: WorkplaneShape, withHoles: boolean) {
+  const leaveOutHoles = !withHoles && bundleLeavesOutHoles(shape);
+  return (shape.groupedShapes ?? []).filter((child) => !child.hidden && !(leaveOutHoles && child.hole));
+}
+
+/**
+ * Where each part's vertices lie in groupedContentMesh (and so in the group's own mesh, which keeps their order): the
+ * parts in that order, threads last, each with its range. A sketch shows each part's outline from it (#778).
+ */
+export function groupedContentRanges(shape: WorkplaneShape): { child: WorkplaneShape; start: number; end: number }[] {
+  const stretch = groupedContentScale(shape, localGroupBounds(shape.groupedShapes ?? []));
+  const children = groupedContentChildren(shape, false);
+  const ordered = [...children.filter((child) => child.kind !== "thread"), ...children.filter((child) => child.kind === "thread")];
+  let start = 0;
+  return ordered.map((child) => {
+    const count = meshForShape(child.kind === "thread" ? groupedThreadAtStretch(child, stretch) : child).vertices.length;
+    const range = { child, start, end: start + count };
+    start += count;
+    return range;
+  });
+}
+
 /**
  * A group's parts in its own frame, stretched to its size, before its own taper, twist and placement (transformMesh).
  * A solid bundle's holes are left out, unless `withHoles` asks for the whole frame (its box, its taper's extent).
@@ -941,11 +979,10 @@ export function groupedContentMesh(shape: WorkplaneShape, withHoles = false): Me
   const faces: [number, number, number][] = [];
   const children = shape.groupedShapes ?? [];
   const stretch = groupedContentScale(shape, localGroupBounds(children));
-  const leaveOutHoles = !withHoles && bundleLeavesOutHoles(shape);
   // A thread is not stretched with the group: it is built again at the size the stretch gives it, as Ungroup builds
   // it, so its turns keep their shape instead of coming out squeezed or pulled (Discussion #1066).
   const rebuilt: MeshData[] = [];
-  children.filter((child) => !child.hidden && !(leaveOutHoles && child.hole)).forEach((child) => {
+  groupedContentChildren(shape, withHoles).forEach((child) => {
     if (child.kind === "thread") rebuilt.push(meshForShape(groupedThreadAtStretch(child, stretch)));
     else appendMeshData(vertices, faces, withHoles ? framingMeshForShape(child) : meshForShape(child));
   });
